@@ -1,7 +1,7 @@
 {
-    "name": "Solar System / 太阳系",
-    "short_name": "Solar System",
-    "description": "一个可交互的 3D 太阳系模型。",
+    "name": "三维场景集",
+    "short_name": "场景选择",
+    "description": "可探索的七个三维场景，包括太阳系、奥特曼英雄立体图鉴和潮汐游乐岛。",
     "start_url": "./",
     "scope": "./",
     "display": "standalone",

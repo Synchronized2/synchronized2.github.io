@@ -2,102 +2,56 @@
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#030407">
-    <meta name="description" content="一个可交互的 3D 太阳系与银河系。探索太阳、八大行星、月球以及我们的银河家园。">
-    <title>Solar System / 太阳系</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b20">
+    <meta name="description" content="探索七个三维场景，包括潮汐游乐岛、奥特曼英雄立体图鉴、太阳系和蓬莱仙岛。">
+    <title>场景选择</title>
     <link rel="icon" href="images/solar-icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="css/main.css?v=14">
+    <link rel="stylesheet" href="css/worlds.css?v=5">
 </head>
-<body>
-    <main class="solar-app" id="solarApp">
-        <canvas id="spaceCanvas" aria-label="可交互的 3D 太阳系"></canvas>
-
-        <header class="topbar">
-            <button class="brand" id="homeButton" type="button" aria-label="返回太阳系全景">
-                <span class="brand-orbit" aria-hidden="true"><i></i></span>
-                <span><strong>SOLAR SYSTEM</strong><small>INTERACTIVE ORRERY</small></span>
-            </button>
-            <div class="status" aria-label="模拟状态">
-                <span class="status-dot" aria-hidden="true"></span>
-                <span id="simulationStatus">REAL-TIME MODEL</span>
-                <span class="status-divider"></span>
-                <time id="solarDate">--</time>
+<body class="worlds">
+    <main class="world-picker">
+        <h1>想去哪里？</h1>
+        <nav class="world-grid" aria-label="选择场景">
+            <a class="world-card space-card" href="solar.html">
+                <img src="images/textures/2k_earth_daymap.jpg" alt="">
+                <div><h2>太阳系</h2><p>穿过行星轨道，去看月球与银河。</p><span>进入太阳系 <b aria-hidden="true">↗</b></span></div>
+            </a>
+            <a class="world-card island-card" href="penglai.html">
+                <div class="landscape" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div><h2>蓬莱仙岛</h2><p>云海之上，循着灯笼去听雨。</p><span>进入蓬莱 <b aria-hidden="true">↗</b></span></div>
+            </a>
+            <a class="world-card sakura-card" href="sakura.html">
+                <div class="sakura-card-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <div><h2>春日樱花站台</h2><p>花瓣落在轨道上，粉色列车正等着出发。</p><span>进入站台 <b aria-hidden="true">↗</b></span></div>
+            </a>
+            <a class="world-card ultra-card" href="ultra.html">
+                <div class="ultra-card-book" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div><h2>奥特曼英雄立体图鉴</h2><p>翻开精装书，探索三位英雄的立体档案。</p><span>翻开图鉴 <b aria-hidden="true">↗</b></span></div>
+            </a>
+            <a class="world-card park-card" href="park.html">
+                <div class="park-card-art" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div><h2>潮汐游乐岛</h2><p>坐上摩天轮看海，沿珊瑚红轨道俯冲。</p><span>登岛游玩 <b aria-hidden="true">↗</b></span></div>
+            </a>
+        </nav>
+        <section class="guest-worlds" aria-labelledby="guest-title">
+            <div class="guest-worlds-heading">
+                <h2 id="guest-title">开源场景</h2>
+                <a href="https://github.com/random4300/vibe-coding-projects" rel="noopener noreferrer">Vibe 大赏 · 原作 ↗</a>
             </div>
-            <div class="toolbar" aria-label="场景控制">
-                <button class="icon-button active" id="orbitButton" type="button" aria-pressed="true" aria-label="显示轨道" title="显示或隐藏轨道">
-                    <span class="orbit-icon" aria-hidden="true"></span>
-                </button>
-                <button class="icon-button active" id="labelButton" type="button" aria-pressed="true" aria-label="显示行星名称" title="显示或隐藏行星名称">
-                    <span class="label-icon" aria-hidden="true">Aa</span>
-                </button>
-                <button class="icon-button" id="pauseButton" type="button" aria-pressed="false" aria-label="暂停运行" title="暂停或继续运行">
-                    <span id="pauseIcon" aria-hidden="true">Ⅱ</span>
-                </button>
-            </div>
-        </header>
-
-        <section class="scene-title" aria-labelledby="pageTitle">
-            <span class="eyebrow">THE LOCAL NEIGHBORHOOD</span>
-            <h1 id="pageTitle">太阳系</h1>
-            <p>从太阳出发，穿过八颗行星的漫长轨道。</p>
+            <nav class="world-grid guest-grid" aria-label="选择开源场景">
+                <a class="world-card guest-card yunagi-card" href="scenes/yunagi-street/index.html">
+                    <img class="world-preview" src="scenes/yunagi-street/preview.jpg" alt="" loading="lazy" decoding="async">
+                    <div><h3>夕凪の街角</h3><p>看红白电车穿过街角，在晴暮与雨天之间切换。</p><span>进入街角 <b aria-hidden="true">↗</b></span></div>
+                </a>
+                <a class="world-card guest-card violets-card" href="scenes/black-hole-and-violets/index.html">
+                    <img class="world-preview" src="scenes/black-hole-and-violets/preview.jpg" alt="" loading="lazy" decoding="async">
+                    <div><h3>黑洞与紫罗兰</h3><p>在随风起伏的紫罗兰间，望向地平线上的金色吸积盘。</p><span>观看花海 <b aria-hidden="true">↗</b></span></div>
+                </a>
+            </nav>
         </section>
-
-        <nav class="planet-index" id="planetIndex" aria-label="选择天体"></nav>
-        <div class="planet-labels" id="planetLabels" aria-hidden="true"></div>
-
-        <section class="focus-intro" id="focusIntro" aria-live="polite">
-            <span class="focus-serial" id="focusSerial">03</span>
-            <div>
-                <small id="focusType">PLANET FOCUS</small>
-                <strong id="focusName">地球</strong>
-                <p id="focusTagline">一颗拥有海洋与生命的蓝色星球</p>
-            </div>
-        </section>
-
-        <aside class="planet-sheet" id="planetSheet" aria-hidden="true">
-            <div class="sheet-accent" id="sheetAccent"></div>
-            <div class="sheet-header">
-                <div>
-                    <span class="sheet-index" id="sheetIndex">03 / PLANET</span>
-                    <h2 id="sheetTitle">地球</h2>
-                    <p id="sheetLatin">EARTH</p>
-                </div>
-                <button class="close-button" id="closeSheetButton" type="button" aria-label="关闭行星资料" title="关闭">×</button>
-            </div>
-            <p class="sheet-description" id="sheetDescription"></p>
-            <dl class="planet-stats">
-                <div><dt id="statLabelDistance">距太阳</dt><dd id="statDistance">--</dd></div>
-                <div><dt id="statLabelYear">公转周期</dt><dd id="statYear">--</dd></div>
-                <div><dt id="statLabelDiameter">直径</dt><dd id="statDiameter">--</dd></div>
-                <div><dt id="statLabelMoons">卫星</dt><dd id="statMoons">--</dd></div>
-            </dl>
-            <button class="reset-view" id="resetViewButton" type="button">返回太阳系全景</button>
-        </aside>
-
-        <div class="time-control" aria-label="时间速度">
-            <button id="slowerButton" type="button" aria-label="减慢时间" title="减慢">−</button>
-            <div><span>TIME SCALE</span><strong id="speedValue">1×</strong></div>
-            <button id="fasterButton" type="button" aria-label="加快时间" title="加快">＋</button>
-        </div>
-
-        <p class="interaction-hint"><span aria-hidden="true">↔</span> 拖动观察 · 滚轮缩放 · 点击天体</p>
-
-        <div class="loading-screen" id="loadingScreen">
-            <span class="loading-sun" aria-hidden="true"></span>
-            <div><strong>正在进入太阳系</strong><span>CALIBRATING ORBITS</span></div>
-            <i></i>
-        </div>
-
-        <div class="webgl-fallback" id="webglFallback" hidden>
-            <strong>无法启动 3D 场景</strong>
-            <p>请检查网络连接并确认浏览器已启用 WebGL。</p>
-        </div>
-        <noscript><p class="noscript">需要启用 JavaScript 才能观察太阳系。</p></noscript>
     </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" defer></script>
-    <script src="js/solar-system.js?v=14" defer></script>
+    <script src="js/site.js?v=1" defer></script>
 </body>
 </html>

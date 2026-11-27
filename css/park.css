@@ -1,0 +1,205 @@
+:root {
+    font-family: "DM Sans", "Microsoft YaHei", sans-serif;
+    color: #fff8e7;
+    background: #163d48;
+    color-scheme: dark;
+    --ink: #142c35;
+    --cream: #fff0ce;
+    --glass: #102b36e8;
+    --edge: #f7e4b44d;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; cursor: pointer; color: inherit; }
+button:focus-visible, a:focus-visible { outline: 2px solid #ffcb70; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.park {
+    position: relative;
+    min-height: 310px;
+    height: 100vh;
+    height: 100dvh;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+#park-view, .park-labels, .park-status { position: absolute; inset: 0; width: 100%; height: 100%; }
+#park-view { display: block; touch-action: none; cursor: grab; }
+#park-view:active { cursor: grabbing; }
+.park-labels { pointer-events: none; }
+
+.park-header {
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 30px max(24px, env(safe-area-inset-left));
+    background: linear-gradient(180deg, #102b36ad, transparent);
+    pointer-events: none;
+}
+
+.park-header a, .park-header button { pointer-events: auto; }
+.park-back { color: #fff0ce; font-size: 13px; text-underline-offset: .25em; }
+.park h1 {
+    font-family: "Songti SC", "SimSun", serif;
+    margin: 8px 0 0;
+    font-size: clamp(27px, 4.1vw, 52px);
+    font-weight: 700;
+    line-height: 1.1;
+    text-shadow: 0 2px 16px #10243180;
+}
+
+.park-weather, .park-dock, .park-riding {
+    display: flex;
+    gap: 3px;
+    padding: 4px;
+    background: var(--glass);
+    border: 1px solid var(--edge);
+    border-radius: 11px;
+    box-shadow: 0 7px 24px #081b2940;
+}
+
+.park-weather button, .park-dock button, .park-riding button, .park-status button {
+    padding: 8px 12px;
+    min-height: 36px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    white-space: nowrap;
+    font-size: 13px;
+}
+
+.park button[aria-pressed="true"], .park-riding button:hover, .park-weather button:hover, .park-dock button:hover {
+    color: var(--ink);
+    background: var(--cream);
+}
+
+.park-marker {
+    position: absolute;
+    pointer-events: auto;
+    transform: translate(-50%, -100%);
+    background: #183740eb;
+    border: 1px solid #ffe6a991;
+    padding: 5px 10px;
+    border-radius: 18px;
+    color: #fff4d1;
+    font-size: 12px;
+    white-space: nowrap;
+    box-shadow: 0 3px 9px #1736425e;
+}
+
+.park-marker::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    width: 1px;
+    height: 10px;
+    background: #ffe6a9;
+}
+
+.park-marker:hover { color: var(--ink); background: var(--cream); }
+
+.park-ticket {
+    position: absolute;
+    z-index: 2;
+    top: clamp(105px, 19vh, 180px);
+    left: max(24px, env(safe-area-inset-left));
+    width: min(280px, 35vw);
+    padding: 23px;
+    border: 1px solid var(--edge);
+    border-top: 3px solid var(--ride-color, #f3c780);
+    border-radius: 5px 5px 12px 12px;
+    background: var(--glass);
+    box-shadow: 0 12px 48px #06192355;
+}
+
+.park-close { position: absolute; top: 8px; right: 11px; border: 0; background: transparent; font-size: 25px; }
+.park-ride-kind { color: #eac981; font-size: 12px; margin: 0; }
+.park-ticket h2 { font-family: "Songti SC", "SimSun", serif; margin: 8px 0; font-size: 28px; }
+#park-ride-copy { color: #e3ede9; margin: 0 0 18px; font-size: 13px; line-height: 1.65; }
+.park-board { display: flex; justify-content: space-between; width: 100%; border-radius: 7px; border: 0; padding: 10px 12px; color: var(--ink); background: var(--cream); }
+.park-board:hover, .park-status button:hover { background: #ffcf7c; }
+
+.park-riding { position: absolute; z-index: 2; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); align-items: center; }
+.park-riding span { padding: 0 9px; white-space: nowrap; font-size: 13px; }
+.park-drive {
+    position: absolute;
+    z-index: 2;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(84px, calc(env(safe-area-inset-bottom) + 60px));
+    display: flex;
+    gap: 5px;
+}
+.park-drive button {
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    background: var(--glass);
+    width: 42px;
+    height: 42px;
+    font-size: 19px;
+    touch-action: none;
+    user-select: none;
+}
+.park-drive button:active { color: var(--ink); background: var(--cream); }
+.park:has(.park-riding:not([hidden])) .park-footer { visibility: hidden; }
+
+.park-footer {
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    display: grid;
+    justify-items: center;
+    padding: 18px 12px max(8px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, #102b36ad, transparent);
+    pointer-events: none;
+}
+
+.park-dock { justify-content: center; flex-wrap: wrap; max-width: 100%; pointer-events: auto; }
+.park-dock button[data-visited]::after { content: " ✓"; color: #96d9ae; }
+.park-dock button[aria-pressed="true"][data-visited]::after { color: #276d55; }
+#park-hint { margin: 7px 0 0; font-size: 12px; text-align: center; }
+
+.park-status {
+    z-index: 3;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 12px;
+    padding: 36px;
+    text-align: center;
+    background: radial-gradient(ellipse at center, #346c74, #163d48 66%);
+}
+.park-status p { margin: 0; }
+.park-spinner { width: 40px; height: 40px; border: 1px solid #ffebba55; border-top: 3px solid #ffdc92; border-radius: 50%; animation: turn 1s linear infinite; }
+.park-status button { background: var(--cream); color: var(--ink); }
+.park-status.failed { z-index: 1; }
+.park-status.failed .park-spinner { display: none; }
+.park:has(.park-status.failed) .park-footer, .park:has(.park-status.failed) .park-weather { display: none; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+@media (max-width: 680px) {
+    .park-header { padding-inline: 12px; gap: 8px; }
+    .park-weather { max-width: 190px; justify-content: flex-end; }
+    .park-weather button { padding-inline: 7px; min-height: 34px; font-size: 12px; }
+    .park-marker { font-size: 11px; padding-inline: 6px; }
+    .park-ticket { top: auto; bottom: max(110px, calc(env(safe-area-inset-bottom) + 106px)); left: 12px; width: min(240px, 56vw); padding: 13px; }
+    .park-ticket h2 { font-size: 21px; }
+    #park-ride-copy { margin-bottom: 9px; line-height: 1.5; }
+    .park-dock button { padding: 4px 9px; min-height: 34px; font-size: 12px; }
+}
+@media (max-height: 460px) {
+    .park-header { padding-top: 7px; }
+    .park h1 { font-size: 24px; margin-top: 3px; }
+    .park-ticket { top: 63px; bottom: auto; padding: 10px 14px; }
+    .park-ticket h2 { font-size: 20px; }
+    #park-ride-copy { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .park-spinner { animation: none; }
+}

@@ -1,6 +1,8 @@
-# Solar System
+# 三维场景集
 
-一个可交互的 3D 太阳系与银河系静态网页，使用 Three.js 在浏览器中实时渲染。包含太阳、八大行星与月球的独立聚焦、公转与自转、真实表面纹理、地球昼夜灯光与云层、银河系旋臂与太阳位置、星空、小行星带、行星环、天体资料和响应式触控操作。
+太阳系包含八大行星、月球和银河系。蓬莱仙岛默认进入夏季雨夜，可拖动、缩放、点击取景，切换四季与昼夜。古筝与环境声可独立开启。春日樱花站台包含可点击发车的粉色列车、售货机、发光站牌，以及强风模式。
+
+[潮汐游乐岛](./park.html)提供六座可登乘的设施、全岛俯瞰和乘坐视角，可切换日落、晴昼、夜游和下雪。碰碰车支持方向键、WASD 和屏幕方向按钮。
 
 ## 本地预览
 
@@ -16,6 +18,13 @@ python -m http.server 4173
 
 页面通过 jsDelivr 加载 Three.js，因此首次打开时需要网络连接。天体纹理均保存在仓库内，不依赖第三方纹理服务器。
 
+## 集成的开源场景
+
+- [《夕凪の街角》](./scenes/yunagi-street/index.html)支持旋转、缩放、平移、天气切换和动画暂停。首次运行从 jsDelivr 加载 Three.js。
+- [《黑洞与紫罗兰》](./scenes/black-hole-and-violets/index.html)使用 WebGL 2。滚轮、捏合或加减键调整焦距。打开地址时添加 `?quality=low` 可降低画质。
+
+两部作品源自碳基生物的《Vibe 大赏》，集成版本固定在提交 `8a5d8ef`。作品代码使用 MIT 许可，第三方资源各自的许可随作品保存。 [上游源码与说明](https://github.com/random4300/vibe-coding-projects/tree/8a5d8ef6eded063b7a9aba215918d029b7d4570b)
+
 ## 开源参考
 
 - [Three.js](https://github.com/mrdoob/three.js)（MIT）：WebGL 场景、几何体与 ShaderMaterial；太阳的程序化流动表面参考官方 `webgl_shader_lava` 示例思路重新实现。
@@ -24,5 +33,7 @@ python -m http.server 4173
 - [NASA Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/)：行星直径、自转方向、轴倾角与扁率等物理参数参考。
 
 太阳噪声、粒子、轨道与交互效果在浏览器中实时生成；天体表面使用上述署名纹理。
+
+蓬莱古筝伴奏使用七个真实古筝采样，在浏览器中移调和演奏。采样由 XSXB-Band-Samples 整理，上游为 Pufermufin 的 Freesound 录音，使用 CC0 1.0。首次播放时按需加载。 [采样来源](https://github.com/sparklecatta-lang/XSXB-Band-Samples/tree/4ce222ecff5f6f1e38470b1e8b22eb31b1a3a040/samples/guzheng) · [原录音](https://freesound.org/people/Pufermufin/sounds/396868/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 线上地址：<https://synchronized2.github.io/>

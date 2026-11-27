@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#070c1b">
+    <title>奥特曼英雄立体图鉴 · ULTRA HERO ARCHIVE</title>
+    <link rel="stylesheet" href="css/ultra.css?v=1">
+    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" defer></script>
+    <script type="module" src="js/ultra/main.js?v=1"></script>
+</head>
+<body>
+    <header class="archive-header">
+        <a href="./">← 场景选择</a>
+        <span>ULTRA HERO ARCHIVE</span>
+        <button id="sound" type="button" aria-pressed="false">音效</button>
+    </header>
+    <main class="archive" id="archive">
+        <div class="archive-stage" id="archive-stage">
+            <canvas id="book" tabindex="0" aria-label="三维立体书。使用左右方向键翻页。" aria-describedby="gesture"></canvas>
+            <section class="archive-intro" id="intro">
+                <p>THE LEGEND OF LIGHT</p>
+                <h1>奥特曼英雄<br>立体图鉴</h1>
+                <p>翻开精装图鉴，探索迪迦、赛罗与银河的立体档案。</p>
+                <button id="open" type="button">翻开图鉴 <span aria-hidden="true">↗</span></button>
+            </section>
+            <p id="startup" role="status">正在装订图鉴…</p>
+            <noscript><p>请启用 JavaScript 以阅读图鉴。</p></noscript>
+        </div>
+        <section class="reading" id="reading" hidden>
+            <div class="reading-text">
+                <h2 id="chapter-title"></h2>
+                <p id="chapter-copy"></p>
+                <dl id="hero-stats"></dl>
+                <a id="source" rel="noopener" target="_blank" hidden>圆谷官方资料 ↗</a>
+            </div>
+            <div class="reading-controls">
+                <div class="control-row" id="model-controls" hidden>
+                    <button type="button" id="pose">待机 / 切换姿势</button>
+                    <button type="button" id="model-pause" aria-pressed="false">静止</button>
+                    <button type="button" id="special">能量演示</button>
+                    <button type="button" id="hotspot">查看热点</button>
+                    <span class="model-note">原创 3D 展示体</span>
+                </div>
+                <div class="control-row" id="forms" hidden></div>
+                <div class="control-row" id="quiz" hidden></div>
+                <p id="feedback" role="status"></p>
+            </div>
+        </section>
+        <footer class="archive-footer">
+            <div class="control-row">
+                <button type="button" id="previous" aria-label="上一章">‹</button>
+                <output id="page-number" aria-live="polite">封面</output>
+                <button type="button" id="next" aria-label="下一章">›</button>
+                <button type="button" id="contents" aria-expanded="false" aria-controls="toc">目录</button>
+                <button type="button" id="reset-camera">阅读视角</button>
+                <button type="button" id="immersive" aria-pressed="false">沉浸</button>
+                <button type="button" id="auto" aria-pressed="false">自动翻阅</button>
+            </div>
+            <p id="gesture">点击封面打开 · 拖动纸页翻阅 · 拖动人物旋转 · 滚轮缩放</p>
+        </footer>
+        <nav id="toc" class="toc" aria-label="章节目录" hidden></nav>
+    </main>
+</body>
+</html>

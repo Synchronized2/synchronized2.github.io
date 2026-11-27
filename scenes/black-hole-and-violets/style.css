@@ -1,0 +1,50 @@
+:root {
+  color-scheme: dark;
+  background: #100e1c;
+  color: #e1d5dc;
+  font-family: "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+}
+body { margin: 0; }
+[hidden] { display: none !important; }
+
+.experience {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#world {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.back-link {
+  position: absolute;
+  z-index: 2;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #645b76;
+  border-radius: 999px;
+  background: #171324eb;
+  color: #f4e9f0;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  background: #332741;
+  border-color: #d7beda;
+}
+
+.back-link:focus-visible {
+  outline: 2px solid #f4e9f0;
+  outline-offset: 3px;
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e1c">
+  <meta name="description" content="宇航员站在暮色中的紫罗兰花海，望向地平线上的黑洞。浏览器实时渲染的 WebGL 2 场景。">
+  <title>黑洞与紫罗兰</title>
+  <link rel="icon" href="assets/eclipse.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="../../css/scene-loading.css?v=1">
+</head>
+<body>
+  <main class="experience" aria-label="黑洞与紫罗兰交互式数字场景">
+    <canvas id="world" aria-busy="true" aria-keyshortcuts="+ -"
+      aria-label="一位背对镜头的宇航员站在紫色花海中，远处是流动的黑洞吸积盘"></canvas>
+    <div class="scene-loading scene-loading--violets" id="scene-loading" data-state="pending">
+      <img class="scene-loading__preview" src="preview.jpg" alt="" aria-hidden="true" fetchpriority="low">
+      <div class="scene-loading__card">
+        <strong class="scene-loading__title">黑洞与紫罗兰</strong>
+        <p class="scene-loading__status" role="status">正在加载花海与星空…</p>
+        <div class="scene-loading__bar" aria-hidden="true"></div>
+        <a class="scene-loading__retry" href="" hidden>重新加载</a>
+        <noscript><p>请启用 JavaScript 以进入场景。</p></noscript>
+      </div>
+    </div>
+    <a class="back-link" href="../../"><span aria-hidden="true">←</span> 返回展厅</a>
+  </main>
+  <script src="../../js/scene-loading.js?v=1"></script>
+  <script type="module" id="scene-entry" src="src/main.js?v=2"></script>
+</body>
+</html>
