@@ -30,6 +30,9 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #e9b
 .park-card-art i:first-child{position:absolute;z-index:1;left:16%;top:13%;width:38%;aspect-ratio:1;border-radius:50%;border:3px solid #ffe5ab;background:repeating-conic-gradient(from 5deg,#f9e5bb 0deg 1deg,transparent 1.5deg 30deg);box-shadow:0 0 13px #ffe8a799;transform:scaleX(.91)}
 .park-card-art i:nth-child(2){position:absolute;z-index:1;left:23%;top:28%;width:25%;height:24%;background:#f1d8a9;clip-path:polygon(48% 0,54% 0,95% 100%,86% 100%,51% 13%,16% 100%,7% 100%)}
 .park-card-art i:nth-child(3){position:absolute;z-index:1;right:10%;top:34%;width:40%;height:21%;border-radius:65% 80% 0 0;border-top:4px solid #f5907f;transform:rotate(-10deg);background:repeating-linear-gradient(90deg,transparent 0 10%,#f9ecc577 10% 12%);clip-path:ellipse(56% 106% at 50% 100%)}
+.christmas-card{background:#090607}
+.christmas-card img{position:absolute;z-index:-2;inset:0;width:100%;height:84%;object-fit:cover;object-position:50% 53%}
+.christmas-card::after{background:linear-gradient(0deg,#0c080b 6%,#0c080b88 42%,transparent 71%)}
 .guest-worlds{margin-top:clamp(44px,7vw,92px)}
 .guest-worlds-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px 20px;margin-bottom:18px}
 .guest-worlds-heading h2,.guest-card h3{font-family:"Songti SC","Noto Serif CJK SC","SimSun",serif;font-weight:400;margin:0}

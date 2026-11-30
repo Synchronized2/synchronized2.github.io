@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v20";
+const CACHE_NAME = "solar-system-v22";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -11,6 +11,13 @@ const APP_SHELL = [
     "./css/worlds.css?v=3",
     "./css/worlds.css?v=4",
     "./css/worlds.css?v=5",
+    "./css/worlds.css?v=6",
+    "./christmas.html",
+    "./css/christmas.css?v=2",
+    "./js/vendor/three-r149.min.js",
+    "./js/christmas.js?v=2",
+    "./images/christmas-preview.webp",
+    "./fonts/christmas/explora-latin-400-normal.woff2",
     "./park.html",
     "./css/park.css?v=1",
     "./js/park.js?v=1",

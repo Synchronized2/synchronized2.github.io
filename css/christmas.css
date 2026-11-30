@@ -1,0 +1,78 @@
+@font-face {
+    font-family: Explora;
+    src: url("../fonts/christmas/explora-latin-400-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+}
+
+:root { color-scheme: dark; background: #060505; }
+body { margin: 0; }
+
+.christmas {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #060505 url("../images/christmas-preview.webp") center 58% / cover no-repeat;
+}
+
+#christmas-view {
+    display: block;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    touch-action: none;
+    cursor: grab;
+}
+
+#christmas-view.is-ready { visibility: visible; }
+#christmas-view:active { cursor: grabbing; }
+#christmas-view:focus-visible { outline: 1px solid #e7c89d; outline-offset: -3px; }
+
+.christmas h1 {
+    position: absolute;
+    top: 11.8%;
+    left: 7.15%;
+    margin: 0;
+    color: #ebd6df;
+    font: 400 clamp(44px, min(5.4vw, 10vh), 126px) / 1 Explora, "Segoe Script", cursive;
+    -webkit-text-stroke: .28px #d9c0ce;
+    text-shadow: 0 0 3px #f9d7e9a6, 0 0 9px #c1829c7d;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.christmas-back, .christmas-playback {
+    position: fixed;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    padding: 7px 10px;
+    border-radius: 4px;
+    color: #c2adba;
+    background: #080607b3;
+    font: 12px / 1.35 "Microsoft YaHei", sans-serif;
+    text-decoration: none;
+    opacity: .54;
+}
+
+.christmas-back { left: max(20px, env(safe-area-inset-left)); }
+.christmas-playback {
+    right: max(20px, env(safe-area-inset-right));
+    border: 1px solid #e7c89d55;
+    cursor: pointer;
+}
+.christmas-back:hover, .christmas-playback:hover,
+.christmas-back:focus-visible, .christmas-playback:focus-visible { color: #fff5f9; opacity: 1; }
+.christmas-back:focus-visible, .christmas-playback:focus-visible { outline: 1px solid #e7c89d; outline-offset: 3px; }
+
+.christmas-status {
+    position: absolute;
+    inset: auto 16px 58px;
+    margin: 0;
+    color: #ebd6df;
+    text-align: center;
+    font: 13px / 1.5 "Microsoft YaHei", sans-serif;
+}
+
+@media (max-aspect-ratio: 1/1) {
+    .christmas h1 { top: 12%; left: 6.5%; font-size: clamp(41px, 10vw, 66px); }
+}
