@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v34";
+const CACHE_NAME = "solar-system-v35";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",

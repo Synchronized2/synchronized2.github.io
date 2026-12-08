@@ -63,9 +63,9 @@ function stairHeight(angle) {
     return T.MathUtils.clamp((Math.floor(angle / stairAngle + .5) + 1) * stairRise, 0, treehouse.rise);
 }
 
-export function walkingSurface(x, z, currentHeight) {
+function treeSurface(x, z, minimum, maximum, preferred = maximum) {
     let selected = null;
-    let difference = .28;
+    let difference = Infinity;
     const dx = x - treehouse.x;
     const dz = z - treehouse.z;
     const radius = Math.hypot(dx, dz);
@@ -75,8 +75,8 @@ export function walkingSurface(x, z, currentHeight) {
         const first = angle > TAU - stairAngle / 2 ? angle - TAU : angle;
         for (let step = first; step < treehouse.turn - stairAngle / 2; step += TAU) {
             const height = stairHeight(step);
-            const delta = Math.abs(currentHeight - height);
-            if (delta <= difference) {
+            const delta = Math.abs(preferred - height);
+            if (height >= minimum && height <= maximum && delta <= difference) {
                 selected = height;
                 difference = delta;
             }
@@ -84,12 +84,25 @@ export function walkingSurface(x, z, currentHeight) {
     }
     const landingAngle = wrapAngle(angle - wrapAngle(treehouse.turn - stairAngle / 2));
     if (landingAngle <= terraceSweep && radius >= 2.10 && radius <= 4.08 &&
-        Math.abs(treehouse.rise - currentHeight) <= difference) {
+        treehouse.rise >= minimum && treehouse.rise <= maximum &&
+        Math.abs(treehouse.rise - preferred) <= difference) {
         selected = treehouse.rise;
     }
+    return selected;
+}
+
+export function walkingSurface(x, z, currentHeight) {
+    const selected = treeSurface(x, z, currentHeight - .28, currentHeight + .28, currentHeight);
     if (selected !== null) return selected;
     const ground = walkHeight(x, z);
     return canWalk(x, z) && Math.abs(currentHeight - ground) <= .28 ? ground : null;
+}
+
+export function treeJumpLanding(x, z, minimum, maximum) {
+    const steps = treeSurface(x, z, minimum, maximum);
+    if (steps !== null) return steps;
+    const ground = walkHeight(x, z);
+    return canWalk(x, z) && ground >= minimum && ground <= maximum ? ground : null;
 }
 
 export function keepTreeOutsideCamera(aim, eye) {

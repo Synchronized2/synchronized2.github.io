@@ -1,4 +1,4 @@
-import { createWorld, walkHeight, walkingSurface, keepTreeOutsideCamera, treehouseChime, places, inLake, lake, dockPoint, spawn,
+import { createWorld, walkHeight, walkingSurface, keepTreeOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
     stumpAt, treasureStart, treasures } from "./zootopia-world.js";
 import { airfield, createFlight, keepHangarOutsideCamera } from "./zootopia-flight.js";
 import { createSky, sunDirection } from "./zootopia-sky.js";
@@ -119,6 +119,7 @@ function begin() {
     let turning = 0;
     let walkYaw = Math.PI;
     const jump = { progress: 1, height: 0, peak: .99, landing: 0, from: 0 };
+    let treeJump = null;
     let perch = 0;
     let nearbyResident;
     let weatherIndex = 0;
@@ -450,6 +451,7 @@ function begin() {
             if (room) leaveRoom();
             jump.progress = 1;
             jump.height = jump.landing = perch = 0;
+            treeJump = null;
             player.position.set(place.x, walkHeight(place.x, place.z), place.z);
             walkYaw = Math.PI;
             player.rotation.y = walkYaw;
@@ -513,7 +515,7 @@ function begin() {
         joystick.hidden = panelOpen || mode !== "walk";
         jumpButton.hidden = panelOpen || mode !== "walk";
         get("keys").hidden = mode === "intro";
-        const outdoorsOnTree = mode === "walk" && !room && player.position.y - jump.height - perch > 1.0;
+        const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
         const location = mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
@@ -524,7 +526,12 @@ function begin() {
 
     function startJump() {
         if (mode !== "walk" || jump.progress < 1 || !mapPanel.hidden || !guide.hidden) return;
-        const { x, z } = player.position;
+        const { x, y, z } = player.position;
+        if (!room && y - perch > .60) {
+            treeJump = { startHeight: y, velocity: 6.6, clearedRail: false };
+            jump.progress = jump.landing = 0;
+            return;
+        }
         const inHangar = Math.abs(x - airfield.hangarX) < airfield.hangarWidth / 2 &&
             Math.abs(z - airfield.hangarZ) < airfield.hangarDepth / 2;
         jump.peak = room || inHangar ? .74 : .99;
@@ -643,7 +650,7 @@ function begin() {
         const p = player.position;
         const climbing = !room && p.y > .6;
         const running = playerKeys.has("ShiftLeft") || playerKeys.has("ShiftRight");
-        const speed = climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
+        const speed = treeJump ? 3.6 : climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
         const oldX = p.x, oldZ = p.z;
         const surface = room ? (x, z) => {
             const local = x - world.rooms[room].room.position.x;
@@ -651,6 +658,12 @@ function begin() {
             if (local > 3.80 && Math.abs(z - .1) < 1.8) return null;
             return Math.hypot(local + 1.44, z - .65) > .89 ? .045 : null;
         } : (x, z, height) => {
+            if (treeJump) {
+                if (!canWalk(x, z)) return null;
+                if (treeJump.clearedRail || height >= treeJump.startHeight + .91) return height;
+                const takeoff = treeJump.startHeight;
+                return walkingSurface(x, z, takeoff) === null ? null : height;
+            }
             const stump = stumpAt(x, z);
             if (stump && jump.height + perch < stump.height - .025) return null;
             return walkingSurface(x, z, height);
@@ -737,9 +750,32 @@ function begin() {
         }
     }
 
+    function updateTreeJump(dt, horizontal, forward) {
+        const p = player.position;
+        const flight = treeJump;
+        walk(dt, horizontal, forward);
+        if (walkingSurface(p.x, p.z, flight.startHeight) === null) flight.clearedRail = true;
+
+        const gravity = 18;
+        const height = p.y + (flight.velocity - gravity * dt / 2) * dt;
+        flight.velocity -= gravity * dt;
+        const landing = flight.velocity < 0 ? treeJumpLanding(p.x, p.z, height, p.y) : null;
+        if (landing !== null) {
+            p.y = landing;
+            treeJump = null;
+            jump.progress = jump.landing = 1;
+            jump.height = 0;
+            return;
+        }
+        p.y = height;
+        jump.progress = T.MathUtils.clamp(.5 - flight.velocity / 13.2, 0, .89);
+        const below = treeJumpLanding(p.x, p.z, -.5, height) ?? 0;
+        jump.height = Math.max(0, height - below);
+    }
+
     function updateCamera(dt, snap = false) {
         player.getWorldPosition(anchor);
-        if (mode === "walk") anchor.y -= jump.height * .52 * Math.min(zoom, 1);
+        if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
         if (mode === "intro") {
             const angle = cameraYaw + .11;
             const distance = (camera.aspect < .9 ? Math.max(50, 32 / camera.aspect) : 41) * zoom;
@@ -884,7 +920,10 @@ function begin() {
         const horizontal = Number(isDown("right")) - Number(isDown("left"));
         const forward = Number(isDown("up")) - Number(isDown("down"));
         if (mode === "walk") {
-            updateWalking(dt, horizontal || stick.horizontal, forward || stick.forward);
+            const moveX = horizontal || stick.horizontal;
+            const moveZ = forward || stick.forward;
+            if (treeJump) updateTreeJump(dt, moveX, moveZ);
+            else updateWalking(dt, moveX, moveZ);
         } else if (mode === "boat") {
             cruise(dt, horizontal, forward);
         }

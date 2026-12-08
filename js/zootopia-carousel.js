@@ -132,10 +132,10 @@ export function buildCarousel(outside, kit, glowing, planks) {
     let angle = 0, speed = 0, stop = null;
     return {
         root, rider: mounts[0],
-        get angle() { return angle; },
+        get angle() { return rotor.rotation.y; },
         get returning() { return stop !== null; },
         stopAtEntrance() {
-            const distance = angle < .42 ? -angle : fullTurn - angle;
+            const distance = angle === 0 ? 0 : fullTurn - angle;
             const duration = T.MathUtils.clamp(Math.abs(distance) / 1.18 + .53, .8, 5.9);
             const tangent = distance > 0 ? Math.min(1.35, speed * duration / distance) : 0;
             stop = { start: angle, distance, duration, elapsed: 0, tangent };
@@ -157,7 +157,7 @@ export function buildCarousel(outside, kit, glowing, planks) {
                 speed = T.MathUtils.damp(speed, rideSpeed, 2.2, dt);
                 angle = (angle + speed * dt) % fullTurn;
             }
-            rotor.rotation.y = angle;
+            rotor.rotation.y = angle === 0 ? 0 : -angle;
             const lift = T.MathUtils.smoothstep(Math.abs(speed), 0, rideSpeed);
             for (const [i, { horse }] of mounts.entries()) {
                 horse.position.y = .40 + Math.sin(angle * 4 + i * 1.17) * .246 * lift;
