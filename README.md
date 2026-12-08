@@ -1,8 +1,8 @@
 # 三维场景集
 
-太阳系包含八大行星、月球和银河系。蓬莱仙岛默认进入夏季雨夜，可拖动、缩放、点击取景，切换四季与昼夜。古筝与环境声可独立开启。春日樱花站台包含可点击发车的粉色列车、售货机、发光站牌，以及强风模式。
-
-[潮汐游乐岛](./park.html)提供六座可登乘的设施、全岛俯瞰和乘坐视角，可切换日落、晴昼、夜游和下雪。碰碰车支持方向键、WASD 和屏幕方向按钮。
+- [动物乌托邦](./zootopia.html)可以跟着小兔在小镇寻宝、骑木马、坐摩天轮、开船和驾驶双翼机。
+- [太阳系](./solar.html)包含八大行星、月球和银河系。
+- [星尘圣诞树](./christmas.html)以粒子塑造动态的三维圣诞树。
 
 ## 本地预览
 
@@ -16,7 +16,7 @@ python -m http.server 4173
 
 项目不需要后端、数据库或构建步骤。推送到 GitHub 仓库并开启 GitHub Pages 后即可直接访问。
 
-页面通过 jsDelivr 加载 Three.js，因此首次打开时需要网络连接。天体纹理均保存在仓库内，不依赖第三方纹理服务器。
+天体纹理保存在仓库内。需要 jsDelivr 的场景会在打开时从该服务加载 Three.js。
 
 ## 集成的开源场景
 
@@ -33,7 +33,5 @@ python -m http.server 4173
 - [NASA Planetary Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/)：行星直径、自转方向、轴倾角与扁率等物理参数参考。
 
 太阳噪声、粒子、轨道与交互效果在浏览器中实时生成；天体表面使用上述署名纹理。
-
-蓬莱古筝伴奏使用七个真实古筝采样，在浏览器中移调和演奏。采样由 XSXB-Band-Samples 整理，上游为 Pufermufin 的 Freesound 录音，使用 CC0 1.0。首次播放时按需加载。 [采样来源](https://github.com/sparklecatta-lang/XSXB-Band-Samples/tree/4ce222ecff5f6f1e38470b1e8b22eb31b1a3a040/samples/guzheng) · [原录音](https://freesound.org/people/Pufermufin/sounds/396868/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 线上地址：<https://synchronized2.github.io/>

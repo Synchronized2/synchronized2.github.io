@@ -1,7 +1,7 @@
 {
     "name": "三维场景集",
     "short_name": "场景选择",
-    "description": "可探索的九个场景，包括动物乌托邦、星尘圣诞树、太阳系和潮汐游乐岛。",
+    "description": "五个互动场景，包括动物乌托邦、太阳系、星尘圣诞树、夕凪の街角、黑洞与紫罗兰。",
     "start_url": "./",
     "scope": "./",
     "display": "standalone",
