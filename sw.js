@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v22";
+const CACHE_NAME = "solar-system-v33";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -12,6 +12,15 @@ const APP_SHELL = [
     "./css/worlds.css?v=4",
     "./css/worlds.css?v=5",
     "./css/worlds.css?v=6",
+    "./css/worlds.css?v=7",
+    "./zootopia.html",
+    "./css/zootopia.css",
+    "./js/zootopia.js",
+    "./js/zootopia-world.js",
+    "./js/zootopia-flight.js",
+    "./js/zootopia-carousel.js",
+    "./js/zootopia-sky.js",
+    "./images/zootopia-preview.webp",
     "./christmas.html",
     "./css/christmas.css?v=2",
     "./js/vendor/three-r149.min.js",

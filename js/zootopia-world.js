@@ -1,0 +1,1625 @@
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls } from "./zootopia-flight.js";
+import { moonDirection } from "./zootopia-sky.js";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js";
+
+const T = window.THREE;
+const TAU = Math.PI * 2;
+const colors = {
+    cream: 0xf9e0af, gold: 0xd5a75b, teal: 0x397c73, darkTeal: 0x254d47,
+    pink: 0xe9ac9e, rose: 0xa55c60, wood: 0x91634a, bark: 0x6e5040,
+    leaf: 0x638754, path: 0xbba788, milk: 0xfff5df, eye: 0x30241e
+};
+
+export const places = {
+    castle: { name: "兔兔城堡", x: -5, z: -2.6, label: [-5, 12.2, -8], action: "进兔兔城堡" },
+    treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "进风铃树屋" },
+    wheel: { name: "星愿摩天轮", x: 12, z: 2.75, label: [12, 15.4, -1], action: "登上摩天轮" },
+    carousel: { name: "云朵木马", x: carouselGround.boardingX, z: carouselGround.z,
+        label: [carouselGround.x, 5.7, carouselGround.z], action: "骑木马" },
+    dock: { name: "云湾码头", x: 8.15, z: 15.4, label: [9.4, 1.8, 15.4], action: "开小船" },
+    airfield: { name: "风铃飞行站", x: airfield.parkX, z: airfield.runwayZ - 1.72, label: [-13.6, 5.35, 15.45], action: "登机起飞" }
+};
+
+export const spawn = { x: 0, z: 16.7 };
+export const lake = { x: 22, z: 16, rx: 14, rz: 12.5 };
+export const dockPoint = { x: 10.05, z: 15.7 };
+export const inLake = (x, z, margin = 0) => ((x - lake.x) / (lake.rx - margin)) ** 2 + ((z - lake.z) / (lake.rz - margin)) ** 2 < 1;
+const onPier = (x, z) => x >= 6.4 && x <= 9.45 && Math.abs(z - 15.4) <= 1.17;
+const wheelCenter = { x: 12, z: -1.1 };
+const wheelDeck = { front: 4.63, back: 2.51, width: 2.63, stepDepth: .36, stepRise: .074, steps: 3 };
+const treehouse = { x: -16, z: 2.25, radius: 3.17, width: 1.58, turn: TAU * 1.25, rise: 6.32, steps: 71 };
+const wrapAngle = angle => (angle + TAU) % TAU;
+const stairRise = treehouse.rise / treehouse.steps;
+const stairAngle = treehouse.turn / treehouse.steps;
+const terraceSweep = .87;
+export const treehouseChime = {
+    x: treehouse.x + Math.sin(treehouse.turn + .53) * 3,
+    z: treehouse.z + Math.cos(treehouse.turn + .53) * 3,
+    y: treehouse.rise
+};
+
+export const stumpCourse = [
+    { x: 2.68, z: 12.73, height: .35, radius: .57 },
+    { x: 4.25, z: 12.76, height: .46, radius: .57 },
+    { x: 5.83, z: 12.54, height: .57, radius: .61 }
+];
+export const treasureStart = { x: 1.57, z: 12.75 };
+const lastStump = stumpCourse.at(-1);
+export const treasures = [
+    { id: "bridge", name: "石桥星", x: lastStump.x, y: 1.68, z: lastStump.z, floor: .49, reach: .58,
+        clue: "石桥南岸有三根木桩。从矮的开始跳，星星在最后一根上。" },
+    { id: "tree", name: "风铃星", x: treehouse.x + Math.sin(treehouse.turn + .32) * 3.57,
+        y: treehouse.rise + 1.08, z: treehouse.z + Math.cos(treehouse.turn + .32) * 3.57,
+        floor: treehouse.rise - .16, reach: .68, clue: "到风铃树屋，沿外面的旋梯上到观景露台。" },
+    { id: "dock", name: "云湾星", x: 8.6, y: 1.19, z: 16.08, floor: -.1, reach: .64,
+        clue: "沿小路去云湾码头，看看小船旁的栈板。" }
+];
+
+export function stumpAt(x, z) {
+    return stumpCourse.find(stump => (x - stump.x) ** 2 + (z - stump.z) ** 2 < stump.radius ** 2);
+}
+
+function stairHeight(angle) {
+    return T.MathUtils.clamp((Math.floor(angle / stairAngle + .5) + 1) * stairRise, 0, treehouse.rise);
+}
+
+export function walkingSurface(x, z, currentHeight) {
+    let selected = null;
+    let difference = .28;
+    const dx = x - treehouse.x;
+    const dz = z - treehouse.z;
+    const radius = Math.hypot(dx, dz);
+    const angle = wrapAngle(Math.atan2(dx, dz));
+    if (radius >= treehouse.radius - treehouse.width / 2 + .13 &&
+        radius <= treehouse.radius + treehouse.width / 2 - .13) {
+        const first = angle > TAU - stairAngle / 2 ? angle - TAU : angle;
+        for (let step = first; step < treehouse.turn - stairAngle / 2; step += TAU) {
+            const height = stairHeight(step);
+            const delta = Math.abs(currentHeight - height);
+            if (delta <= difference) {
+                selected = height;
+                difference = delta;
+            }
+        }
+    }
+    const landingAngle = wrapAngle(angle - wrapAngle(treehouse.turn - stairAngle / 2));
+    if (landingAngle <= terraceSweep && radius >= 2.10 && radius <= 4.08 &&
+        Math.abs(treehouse.rise - currentHeight) <= difference) {
+        selected = treehouse.rise;
+    }
+    if (selected !== null) return selected;
+    const ground = walkHeight(x, z);
+    return canWalk(x, z) && Math.abs(currentHeight - ground) <= .28 ? ground : null;
+}
+
+export function keepTreeOutsideCamera(aim, eye) {
+    if (aim.y >= 9.3 || Math.hypot(aim.x - treehouse.x, aim.z - treehouse.z) > 8.5) return;
+    const dx = eye.x - aim.x;
+    const dz = eye.z - aim.z;
+    const ox = aim.x - treehouse.x;
+    const oz = aim.z - treehouse.z;
+    const a = dx * dx + dz * dz;
+    const b = ox * dx + oz * dz;
+    const c = ox * ox + oz * oz - 2.03 ** 2;
+    const discriminant = b * b - a * c;
+    if (a < .001 || c < 0 || discriminant < 0) return;
+    const hit = (-b - Math.sqrt(discriminant)) / a;
+    if (hit <= 0 || hit > 1) return;
+    const safe = Math.max(.008, hit - .035);
+    if (safe * Math.sqrt(a) > 1.45) {
+        eye.lerp(aim, 1 - safe);
+    } else {
+        const radial = Math.hypot(ox, oz);
+        const tangent = dz * ox - dx * oz >= 0 ? 1.58 : -1.58;
+        eye.set(aim.x - tangent * oz / radial, Math.max(eye.y, aim.y + .68), aim.z + tangent * ox / radial);
+    }
+}
+
+function cobbleGeometry(offset) {
+    const outline = new T.Shape();
+    for (const [i, [x, z]] of [[-.38,-.46],[.27,-.46],[.46,-.25],[.43,.29],[.31,.45],[-.31,.44],[-.46,.22],[-.45,-.29]].entries()) {
+        const px = x + Math.sin(i * 2.4 + offset) * .035;
+        const pz = z + Math.cos(i * 2.1 + offset) * .046;
+        if (i === 0) outline.moveTo(px, pz);
+        else outline.lineTo(px, pz);
+    }
+    outline.closePath();
+    const stone = new T.ExtrudeGeometry(outline, { depth: .66, bevelSize: .053, bevelThickness: .14, bevelSegments: 1 });
+    stone.rotateX(-Math.PI / 2);
+    stone.translate(0, -.33, 0);
+    return stone;
+}
+
+function leafGeometry() {
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.Float32BufferAttribute([
+        0, 0, 0, -.37, .40, .12, -.28, .76, .29, .04, 1, .52,
+        .34, .64, .26, .32, .30, .12, 0, .49, .27
+    ], 3));
+    geometry.setIndex([0, 6, 1, 1, 6, 2, 2, 6, 3, 3, 6, 4, 4, 6, 5, 5, 6, 0]);
+    geometry.computeVertexNormals();
+    return geometry;
+}
+
+function roundedBox(radius) {
+    const geometry = new T.BoxGeometry(1, 1, 1, 8, 8, 8);
+    const positions = geometry.attributes.position;
+    const normals = geometry.attributes.normal;
+    const point = new T.Vector3(), core = new T.Vector3(), direction = new T.Vector3();
+    const half = .5 - radius;
+    for (let i = 0; i < positions.count; i++) {
+        point.fromBufferAttribute(positions, i);
+        core.copy(point).clampScalar(-half, half);
+        direction.subVectors(point, core).normalize();
+        point.copy(core).addScaledVector(direction, radius);
+        positions.setXYZ(i, point.x, point.y, point.z);
+        normals.setXYZ(i, direction.x, direction.y, direction.z);
+    }
+    return geometry;
+}
+
+function shingleGeometry() {
+    const outline = new T.Shape();
+    outline.moveTo(-.5, -.48);
+    outline.lineTo(.36, -.48);
+    outline.quadraticCurveTo(.56, 0, .36, .48);
+    outline.lineTo(-.5, .48);
+    const tile = new T.ExtrudeGeometry(outline, { depth: .60, bevelSegments: 1, bevelSize: .026, bevelThickness: .13, curveSegments: 4 });
+    return tile.rotateX(-Math.PI / 2).translate(0, -.30, 0);
+}
+
+export function walkHeight(x, z) {
+    if (Math.abs(x) < 2.1 && Math.abs(z - 8) < 3.3) {
+        return .55 * Math.max(0, Math.cos((z - 8) * Math.PI / 6.6));
+    }
+    const stationZ = z - wheelCenter.z;
+    if (Math.abs(x - wheelCenter.x) <= wheelDeck.width / 2 && stationZ >= wheelDeck.back && stationZ <= wheelDeck.front) {
+        const level = Math.floor((wheelDeck.front - stationZ) / wheelDeck.stepDepth) + 1;
+        return Math.min(level, wheelDeck.steps + 1) * wheelDeck.stepRise;
+    }
+    return airfieldWalkHeight(x, z);
+}
+
+export function canWalk(x, z) {
+    if (x < -23 || x > 34 || z < -22 || z > 24) return false;
+    if (inLake(x, z, -.12) && !onPier(x, z)) return false;
+    if (x < 13 && Math.abs(z - 8) < 2.12 && Math.abs(x) > 1.46) return false;
+    if (x > -10 && x < 0 && z > -12.7 && z < -3.3) return false;
+    if (Math.hypot(x + 16, z - 2.25) < 2.35) return false;
+    if (Math.hypot(x - carouselGround.x, z - carouselGround.z) < carouselGround.platform + .10) return false;
+    if (Math.abs(x - wheelCenter.x) < 7.2 && z > -2.75 && z < wheelCenter.z + wheelDeck.back) return false;
+    for (const [cx, cz] of [[1.9, -7.9], [-12.3, -8.7], [-20, -4.8], [21, -9]]) {
+        if (Math.abs(x - cx) < 1.74 && Math.abs(z - cz) < 1.95) return false;
+    }
+    return clearOfHangarWalls(x, z);
+}
+
+function modeling() {
+    const geometries = {
+        box: new T.BoxGeometry(), rounded: roundedBox(.20), sphere: new T.SphereGeometry(1, 16, 12),
+        shingle: shingleGeometry(),
+        cobble: cobbleGeometry(0), cobbleWide: cobbleGeometry(2.5), leaf: leafGeometry(),
+        pebble: new T.IcosahedronGeometry(1, 1),
+        cylinder: new T.CylinderGeometry(1, 1, 1, 20),
+        rod: new T.CylinderGeometry(1, 1, 1, 9),
+        cone: new T.ConeGeometry(1, 1, 24)
+    };
+    const materials = new Map();
+    const up = new T.Vector3(0, 1, 0);
+    const vector = new T.Vector3();
+    const dummy = new T.Object3D();
+    const batches = new Map();
+    let seed = 382419;
+    function random() {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+    }
+    function mat(color) {
+        if (color?.isMaterial) return color;
+        if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: .88 }));
+        return materials.get(color);
+    }
+    function group(parent, x = 0, y = 0, z = 0) {
+        const node = new T.Group();
+        node.position.set(x, y, z);
+        parent.add(node);
+        return node;
+    }
+    function mesh(parent, shape, color, x, y, z, sx, sy, sz, shadow = false) {
+        const node = new T.Mesh(geometries[shape] ?? shape, mat(color));
+        node.position.set(x, y, z);
+        node.scale.set(sx, sy, sz);
+        node.castShadow = shadow;
+        node.receiveShadow = true;
+        parent.add(node);
+        return node;
+    }
+    function batch(parent, shape, color, x, y, z, sx, sy, sz, angle = 0, shadow = false) {
+        const materialKey = color?.isMaterial ? "mat-" + color.id : color;
+        const key = [parent.id, shape, materialKey, shadow].join("/");
+        if (!batches.has(key)) batches.set(key, { parent, shape, color, shadow, transforms: [] });
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, angle, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        batches.get(key).transforms.push(dummy.matrix.clone());
+    }
+    function flush() {
+        for (const { parent, shape, color, shadow, transforms } of batches.values()) {
+            const set = new T.InstancedMesh(geometries[shape], mat(color), transforms.length);
+            transforms.forEach((matrix, i) => set.setMatrixAt(i, matrix));
+            set.castShadow = shadow;
+            set.receiveShadow = true;
+            parent.add(set);
+        }
+        batches.clear();
+    }
+    function bar(parent, a, b, radius, color, shadow = false) {
+        vector.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const stick = mesh(parent, "rod", color, (a[0] + b[0]) * .5, (a[1] + b[1]) * .5, (a[2] + b[2]) * .5, radius, vector.length(), radius, shadow);
+        stick.quaternion.setFromUnitVectors(up, vector.normalize());
+        return stick;
+    }
+    return { mesh, group, batch, flush, bar, random };
+}
+
+function arch(width, height) {
+    const shape = new T.Shape();
+    const radius = width / 2;
+    shape.moveTo(-radius, 0);
+    shape.lineTo(radius, 0);
+    shape.lineTo(radius, height - radius);
+    shape.absarc(0, height - radius, radius, 0, Math.PI, false);
+    shape.closePath();
+    return new T.ShapeGeometry(shape, 16);
+}
+
+function heart(size) {
+    const shape = new T.Shape();
+    shape.moveTo(0, -.70);
+    shape.bezierCurveTo(-1, -.02, -1.04, .75, -.48, .79);
+    shape.bezierCurveTo(-.25, .81, -.07, .70, 0, .50);
+    shape.bezierCurveTo(.07, .70, .25, .81, .48, .79);
+    shape.bezierCurveTo(1.04, .75, 1, -.02, 0, -.70);
+    return new T.ShapeGeometry(shape, 18).scale(size, size, 1);
+}
+
+function paperTexture(random, base, mode) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 256, 256);
+    if (mode === "stone") {
+        const patina = ctx.createRadialGradient(87, 109, 15, 87, 109, 165);
+        patina.addColorStop(0, "#fff8e4");
+        patina.addColorStop(.65, "#e7e1d1");
+        patina.addColorStop(1, "#bfb8a7");
+        ctx.fillStyle = patina;
+        ctx.fillRect(0, 0, 256, 256);
+    }
+    for (let i = 0; i < 3100; i++) {
+        ctx.fillStyle = i % 2 ? "rgba(255,238,210,.10)" : "rgba(53,35,34,.08)";
+        ctx.fillRect(random() * 256, random() * 256, 1 + random() * 5, 1 + random() * 2);
+    }
+    if (mode === "roof") {
+        for (let row = 0; row < 8; row++) {
+            const top = row * 32;
+            for (let col = -1; col < 8; col++) {
+                const left = col * 32 + (row % 2) * 16;
+                ctx.beginPath();
+                ctx.moveTo(left, top);
+                ctx.lineTo(left, top + 19);
+                ctx.quadraticCurveTo(left + 16, top + 40, left + 32, top + 19);
+                ctx.lineTo(left + 32, top);
+                ctx.fillStyle = random() < .5 ? "rgba(42,78,73,.32)" : "rgba(117,155,144,.27)";
+                ctx.fill();
+                ctx.strokeStyle = "rgba(24,60,54,.35)";
+                ctx.stroke();
+            }
+        }
+    }
+    const texture = new T.CanvasTexture(canvas);
+    texture.encoding = T.sRGBEncoding;
+    texture.wrapS = texture.wrapT = T.RepeatWrapping;
+    const repetitions = mode === "stone" ? 1 : mode === "roof" ? 2 : 4;
+    texture.repeat.set(repetitions, repetitions);
+    return new T.MeshStandardMaterial({ map: texture, roughness: .94 });
+}
+
+function buildBuildings(outside, kit, glowing, planks) {
+    const { mesh, group, bar, batch, random } = kit;
+    const roof = paperTexture(random, "#568783", "roof");
+    const plaster = paperTexture(random, "#e7ad9f");
+    function archWindow(parent, x, y, z, w, h) {
+        mesh(parent, arch(w + .27, h + .22), 0xc89c80, x, y - .06, z, 1, 1, 1);
+        mesh(parent, arch(w + .15, h + .11), colors.darkTeal, x, y - .025, z + .028, 1, 1, 1);
+        mesh(parent, arch(w, h), glowing, x, y, z + .044, 1, 1, 1);
+        mesh(parent, "box", colors.darkTeal, x, y + h * .48, z + .067, .068, h * .93, .09);
+        mesh(parent, "box", colors.darkTeal, x, y + h * .46, z + .067, w, .06, .09);
+        mesh(parent, "rounded", colors.teal, x, y - .045, z + .052, w + .29, .115, .25, true);
+    }
+    function heartWindow(parent, x, y, z, size, color = glowing) {
+        mesh(parent, heart(size + .1), colors.teal, x, y, z, 1, 1, 1);
+        mesh(parent, heart(size), color, x, y, z + .032, 1, 1, 1);
+        mesh(parent, "box", colors.teal, x, y, z + .047, .09, size * 1.33, .07);
+        mesh(parent, "box", colors.teal, x, y, z + .047, size * 1.2, .075, .07);
+        mesh(parent, "rounded", colors.teal, x, y - size * .70, z + .051, size * 1.45, .088, .21, true);
+    }
+    function door(parent, x, y, z, width, height) {
+        mesh(parent, arch(width + .4, height + .24), colors.cream, x, y - .11, z, 1, 1, 1);
+        mesh(parent, arch(width, height), 0x34615a, x, y, z + .04, 1, 1, 1);
+        const radius = width * .57;
+        const spring = height - width * .5;
+        const stoneColors = [0xba9f8c, 0xcbaf9b, 0xab9586];
+        for (let i = 0; i <= 10; i++) {
+            const angle = i * Math.PI / 10;
+            const block = mesh(parent, "box", stoneColors[i % 3], x + Math.cos(angle) * radius,
+                y + spring + Math.sin(angle) * radius, z + .091, .19, .23, .19, true);
+            block.rotation.z = angle;
+        }
+        for (const side of [-1, 1]) {
+            for (let row = 0; row < 5; row++) {
+                mesh(parent, "box", stoneColors[row % 3], x + side * radius, y + spring * (row + .48) / 5,
+                    z + .091, .19, spring / 5 - .026, .19, true);
+            }
+        }
+        for (const side of [-1, 1]) {
+            const leaf = group(parent, x + side * width * .235, y + height * .43, z + .075);
+            mesh(leaf, "box", 0x46796c, 0, 0, 0, width * .39, height * .55, .048);
+            mesh(leaf, heart(width * .082), colors.gold, 0, height * .14, .03, 1, 1, 1);
+            mesh(leaf, "box", colors.gold, side * width * .12, -height * .15, .033, width * .13, .045, .032);
+        }
+        mesh(parent, "box", colors.darkTeal, x, y + height * .44, z + .08, .041, height * .84, .064);
+        for (const side of [-1, 1]) mesh(parent, "sphere", colors.gold, x + side * .22, y + height * .41, z + .12, .095, .096, .08);
+    }
+    function gable(parent, x, z, width, wallTop, peak, length, detailed = false) {
+        const profile = new T.Shape([new T.Vector2(-width / 2, 0), new T.Vector2(width / 2, 0), new T.Vector2(0, peak)]);
+        const triangle = new T.ExtrudeGeometry(profile, { depth: length, bevelEnabled: false });
+        mesh(parent, triangle, plaster, x, wallTop, z - length / 2, 1, 1, 1, true);
+        const widthWithOverhang = width / 2 + .35;
+        const pitch = Math.atan2(peak + .16, widthWithOverhang);
+        const slope = Math.hypot(peak + .16, widthWithOverhang);
+        for (const side of [-1, 1]) {
+            const eave = group(parent, x + side * widthWithOverhang / 2, wallTop + peak / 2 + .12, z);
+            eave.rotation.z = -side * pitch;
+            mesh(eave, "box", detailed ? colors.darkTeal : roof, 0, 0, 0, slope, .18, length + .57, true);
+            mesh(eave, "box", colors.teal, 0, .015, length / 2 + .29, slope + .06, .22, .18);
+            if (detailed) {
+                const rows = Math.ceil(slope / .40);
+                const tiles = Math.ceil((length + .43) / .45);
+                const step = slope / rows;
+                const tileWidth = (length + .43) / tiles;
+                const shades = [0x426e6a, 0x477775, 0x57817d, 0x4c7774];
+                for (let row = 0; row < rows; row++) {
+                    for (let col = 0; col <= tiles; col++) {
+                        const shift = (row % 2) * .5;
+                        const start = Math.max(0, col + shift - .5);
+                        const end = Math.min(tiles, col + shift + .5);
+                        if (end <= start) continue;
+                        batch(eave, "shingle", shades[(row * 7 + col * 3 + (row % 3)) % 4],
+                            side * ((row + .5) * step - slope / 2), .126, ((start + end) / 2 - tiles / 2) * tileWidth,
+                            step * 1.13, .065, (end - start) * tileWidth * .975, side < 0 ? Math.PI : 0);
+                    }
+                }
+            }
+        }
+        if (detailed) bar(parent, [x, wallTop + peak + .22, z - length / 2 - .24],
+            [x, wallTop + peak + .22, z + length / 2 + .33], .125, colors.teal, true);
+    }
+    function turret(parent, x, z, radius, height) {
+        mesh(parent, "cylinder", plaster, x, height * .5, z, radius, height, radius, true);
+        mesh(parent, "cylinder", colors.cream, x, .23, z, radius + .067, .45, radius + .067);
+        mesh(parent, "cone", roof, x, height + radius * .69, z, radius * 1.19, radius * 1.65, radius * 1.19, true);
+        mesh(parent, "sphere", colors.gold, x, height + radius * 1.54, z, .17, .22, .17);
+        archWindow(parent, x, height * .53, z + radius, radius * .68, radius * 1.04);
+    }
+    const castle = group(outside, -5, 0, -8);
+    mesh(castle, "box", plaster, 0, 2.83, 0, 8.65, 5.66, 8.75, true);
+    mesh(castle, "box", colors.cream, 0, .32, 0, 8.86, .51, 8.99);
+    mesh(castle, "box", colors.teal, 0, 5.60, 0, 8.99, .18, 9);
+    for (const side of [-1, 1]) {
+        gable(castle, side * 2.19, 0, 4.37, 5.66, 2.85, 8.8, true);
+        turret(castle, side * 4.24, -2.9, 1.22, side < 0 ? 7.9 : 6.7);
+        heartWindow(castle, side * 2.70, 3.12, 4.42, .77);
+        archWindow(castle, side * 2.19, 6.40, 4.42, 1.1, 1.20);
+        const box = group(castle, side * 2.75, 1.39, 4.55);
+        mesh(box, "rounded", colors.rose, 0, 0, 0, 1.51, .33, .43, true);
+        mesh(box, "rounded", 0xb47864, 0, .123, .11, 1.57, .083, .28);
+        for (let i = 0; i < 10; i++) {
+            const x = (i - 4.5) * .137;
+            const y = .19 + Math.sin(i * 2.3) * .065;
+            batch(box, "leaf", 0x678451, x, .10, .134, .145, .18, .15, i * 2.4);
+            batch(box, "sphere", i % 3 ? 0xe596a0 : 0xffdbc3, x, y + .075, .157 + Math.cos(i * 2.3) * .084, .089, .079, .094);
+        }
+    }
+    door(castle, 0, .18, 4.44, 1.75, 2.45);
+    heartWindow(castle, 0, 3.44, 4.46, .39);
+    for (const side of [-1, 1]) {
+        const sconce = group(castle, side * 1.65, 2.03, 4.53);
+        bar(sconce, [0,.25,0], [0,.25,.28], .043, colors.darkTeal);
+        mesh(sconce, "rounded", glowing, 0, -.02, .25, .23, .32, .22);
+        mesh(sconce, "cone", colors.teal, 0, .205, .25, .174, .17, .174);
+        mesh(sconce, "cylinder", colors.gold, 0, -.20, .25, .155, .08, .155);
+    }
+    for (const x of [-3.78, 3.78]) {
+        for (let row = 0; row < 7; row++) {
+            batch(castle, "box", row % 2 ? 0xd5b29a : 0xc9a28b, x, .65 + row * .69, 4.39,
+                row % 2 ? .33 : .62, .25, .14);
+        }
+    }
+    for (let i = 0; i < 3; i++) mesh(castle, "box", i % 2 ? colors.path : colors.cream, 0, .06 + i * .055, 5.15 - i * .21, 2.83 - i * .24, .14, .40);
+
+    const tree = group(outside, treehouse.x, 0, treehouse.z);
+    const bark = paperTexture(random, "#785c48");
+    const trunk = new T.LatheGeometry([[0,0],[1.48,0],[1.16,1.4],[.95,3.5],[.85,5.7],[.87,7.6],[.56,10],[0,10.4]]
+        .map(([x, y]) => new T.Vector2(x, y)), 24);
+    mesh(tree, trunk, bark, 0, 0, 0, 1, 1, 1, true);
+    for (let i = 0; i < 7; i++) {
+        const angle = i * TAU / 7;
+        const x = Math.cos(angle), z = Math.sin(angle);
+        bar(tree, [x * .64, 8.05, z * .72], [x * 4.5, 10.66, z * 4.5], .41, colors.bark, true);
+        bar(tree, [x * .8, 1.15, z * .8], [x * 2.3, .12, z * 2.1], .37, colors.bark);
+        for (let j = 0; j < 10; j++) {
+            const tint = [0x436b44, 0x638955, 0x819c62][j % 3];
+            batch(tree, "pebble", tint, x * 3.4 + (random() - .5) * 3.8, 10.3 + random() * 2.4, z * 3.3 + (random() - .5) * 3.8,
+                1 + random() * 1.25, .58 + random() * .76, .98 + random() * .92, random() * TAU, true);
+        }
+    }
+    for (const [level, radius] of [[.12, 2.18], [3.22, 1.91], [6.32, 1.96]]) {
+        mesh(tree, "cylinder", colors.wood, 0, level, 0, radius + .12, .18, radius + .12);
+        mesh(tree, "cylinder", level < 1 ? 0xb88866 : 0xe5c692, 0, level + 1.05, 0, radius * .94, 2.2, radius * .94, true);
+        mesh(tree, "cone", roof, 0, level + 2.38, 0, radius * 1.11, 1.44, radius * 1.11, true);
+        for (const angle of [0, TAU / 3, TAU * 2 / 3]) {
+            const facade = group(tree, 0, level, 0);
+            facade.rotation.y = angle;
+            if (level < 1 && angle === 0) door(facade, 0, .01, radius * .94, 1.25, 1.95);
+            else archWindow(facade, 0, .46, radius * .94, .86, 1.27);
+        }
+        for (let i = 0; i < 18; i++) {
+            const a = i * TAU / 18;
+            const r = radius * .943;
+            if (Math.abs(Math.cos(a)) > .88) continue;
+            batch(tree, "box", i % 2 ? 0xa27651 : 0xc1986b, Math.sin(a) * r, level + 1.04,
+                Math.cos(a) * r, .076, 1.97, .06, a);
+        }
+    }
+    const outerRail = [];
+    const innerRail = [];
+    for (let i = 0; i < treehouse.steps; i++) {
+        const angle = i * stairAngle;
+        const height = (i + 1) * stairRise;
+        const radius = treehouse.radius;
+        batch(tree, "box", planks[i % planks.length], Math.sin(angle) * radius, height - .076,
+            Math.cos(angle) * radius, .445, .152, treehouse.width, angle);
+        const outer = radius + treehouse.width * .52;
+        const inner = radius - treehouse.width * .51;
+        if (i === 0 || i % 4 === 0 || i === treehouse.steps - 1) {
+            outerRail.push(new T.Vector3(Math.sin(angle) * outer, height + .88, Math.cos(angle) * outer));
+            innerRail.push(new T.Vector3(Math.sin(angle) * inner, height + .77, Math.cos(angle) * inner));
+            for (const r of [inner, outer]) {
+                const x = Math.sin(angle) * r, z = Math.cos(angle) * r;
+                batch(tree, "rod", colors.wood, x, height + .41, z, .044, .88, .044);
+                if (i % 8 === 0) batch(tree, "sphere", colors.gold, x, height + .91, z, .064, .064, .064);
+            }
+        }
+        if (i % 8 === 4) {
+            const x = Math.sin(angle), z = Math.cos(angle);
+            bar(tree, [x * 1.38, height - .86, z * 1.38], [x * 3.36, height - .16, z * 3.36], .075, colors.bark);
+            mesh(tree, "sphere", glowing, x * (outer + .035), height + .40, z * (outer + .035), .085, .105, .085);
+        }
+    }
+    for (const rail of [outerRail, innerRail]) {
+        mesh(tree, new T.TubeGeometry(new T.CatmullRomCurve3(rail), 82, .049, 6, false),
+            colors.wood, 0, 0, 0, 1, 1, 1);
+    }
+    const landing = treehouse.turn - stairAngle / 2;
+    const deck = new T.Shape();
+    for (const [radius, reverse] of [[4.24, false], [1.94, true]]) {
+        for (let i = 0; i <= 20; i++) {
+            const angle = landing + (reverse ? 20 - i : i) * terraceSweep / 20;
+            const x = Math.sin(angle) * radius, z = -Math.cos(angle) * radius;
+            if (!reverse && i === 0) deck.moveTo(x, z);
+            else deck.lineTo(x, z);
+        }
+    }
+    deck.closePath();
+    mesh(tree, new T.ExtrudeGeometry(deck, { depth: .19, bevelEnabled: false }), colors.wood,
+        0, treehouse.rise - .19, 0, 1, 1, 1, true).rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 19; i++) {
+        const a = landing + (i + .5) * terraceSweep / 19;
+        const radius = 3.08;
+        batch(tree, "box", planks[i % planks.length], Math.sin(a) * radius, treehouse.rise - .013,
+            Math.cos(a) * radius, .129, .034, 2.124, a);
+    }
+    const deckRail = [];
+    for (let i = 0; i <= 10; i++) {
+        const a = landing + i * terraceSweep / 10;
+        const x = Math.sin(a) * 4.20, z = Math.cos(a) * 4.20;
+        deckRail.push(new T.Vector3(x, treehouse.rise + .93, z));
+        batch(tree, "rod", colors.wood, x, treehouse.rise + .44, z, .052, .90, .052);
+        if (i % 3 === 0) mesh(tree, "sphere", glowing, x, treehouse.rise + 1.01, z, .092, .104, .092);
+    }
+    mesh(tree, new T.TubeGeometry(new T.CatmullRomCurve3(deckRail), 22, .055, 7, false),
+        colors.wood, 0, 0, 0, 1, 1, 1);
+    const end = landing + terraceSweep;
+    bar(tree, [Math.sin(end) * 2, treehouse.rise + .93, Math.cos(end)*2],
+        [Math.sin(end) * 4.2, treehouse.rise + .93, Math.cos(end)*4.2], .052, colors.wood);
+    const chime = group(tree, treehouseChime.x - treehouse.x, treehouse.rise + 2.35, treehouseChime.z - treehouse.z);
+    bar(tree, [Math.sin(treehouse.turn + .53) * 1.91, treehouse.rise + 2.36, Math.cos(treehouse.turn + .53) * 1.91],
+        [chime.position.x, chime.position.y, chime.position.z], .068, colors.bark);
+    mesh(chime, "cone", colors.teal, 0, 0, 0, .245, .155, .245);
+    const chimeTubes = [];
+    for (let i = 0; i < 5; i++) {
+        const a = TAU * i / 5;
+        const tube = group(chime, Math.sin(a) * .158, -.06, Math.cos(a) * .158);
+        const length = .31 + i * .067;
+        mesh(tube, "rod", colors.wood, 0, -.145, 0, .012, .29, .012);
+        mesh(tube, "cylinder", i % 2 ? colors.gold : 0xe3c68c, 0, -.29 - length / 2, 0, .042, length, .042);
+        chimeTubes.push(tube);
+    }
+    bar(chime, [0,0,0], [0,-.95,0], .012, colors.wood);
+    mesh(chime, heart(.107), colors.rose, 0, -.97, .009, 1, 1, 1);
+    const sign = group(tree, -1.18, 0, 3.56);
+    mesh(sign, "rod", colors.bark, 0, .57, 0, .043, 1.16, .043);
+    mesh(sign, "rounded", colors.teal, 0, 1.06, 0, .79, .28, .115);
+    mesh(sign, "rounded", colors.cream, .006, 1.067, .063, .35, .044, .018);
+    for (const side of [-1, 1]) {
+        bar(sign, [.18,1.067,.073], [.055,1.067 + side * .088,.073], .023, colors.cream);
+    }
+    for (const [x, z, color] of [[1.9, -7.9, 0xd6b481], [-12.3, -8.7, 0xc99389], [-20, -4.8, 0xbba784], [21, -9, 0xcfa489]]) {
+        const cottage = group(outside, x, 0, z);
+        mesh(cottage, "box", color, 0, 1.49, 0, 2.95, 3, 3.35, true);
+        gable(cottage, 0, 0, 3.15, 3, 1.22, 3.4);
+        archWindow(cottage, -.61, 1.21, 1.681, .72, 1.02);
+        archWindow(cottage, .61, 1.21, 1.681, .72, 1.02);
+    }
+    const shelter = group(outside, 5.2, 0, 18.2);
+    mesh(shelter, "box", colors.wood, 0, .06, 0, 2.73, .12, 1.38);
+    for (const x of [-1.2, 1.2]) {
+        for (const z of [-.57, .57]) mesh(shelter, "box", colors.wood, x, 1.03, z, .14, 2.13, .14);
+    }
+    mesh(shelter, "box", roof, 0, 2.05, 0, 3.13, .17, 1.6, true).rotation.x = -.13;
+    mesh(shelter, "box", colors.cream, 0, .43, -.44, 1.81, .15, .37);
+    mesh(shelter, "sphere", glowing, 0, 1.85, .14, .11, .14, .11);
+    return { archWindow, door, heartWindow, chime, chimeTubes };
+}
+
+function buildLandscape(outside, kit, glowing) {
+    const { mesh, group, batch, bar, random } = kit;
+    const stoneMap = paperTexture(random, "#f6eadd", "stone").map;
+    const stones = [0xb3a48e, 0xc7b79b, 0xa29d8a, 0xc0ad91, 0xa99f8b].map(color =>
+        new T.MeshStandardMaterial({ color, map: stoneMap, roughness: .97 }));
+    // A flat height field with cutouts for the lake and the stream.
+    const ground = new T.BufferGeometry();
+    const xyz = [];
+    const shade = [];
+    const uv = [];
+    const tint = new T.Color();
+    for (let z = -62; z < 63; z++) {
+        for (let x = -65; x < 65; x++) {
+            if (inLake(x + .5, z + .5) || (x >= -25 && x < 13 && z >= 6 && z < 10)) continue;
+            xyz.push(x, -.03, z, x, -.03, z + 1, x + 1, -.03, z, x, -.03, z + 1, x + 1, -.03, z + 1, x + 1, -.03, z);
+            uv.push(x / 6, z / 6, x / 6, (z + 1) / 6, (x + 1) / 6, z / 6,
+                x / 6, (z + 1) / 6, (x + 1) / 6, (z + 1) / 6, (x + 1) / 6, z / 6);
+            const verge = .90 + Math.sin(x * .29 + z * .36) * .12 + Math.cos(z * .49 - x * .46) * .10;
+            tint.setHex(0x527942).multiplyScalar(verge + random() * .047);
+            for (let i = 0; i < 6; i++) shade.push(tint.r, tint.g, tint.b);
+        }
+    }
+    ground.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    ground.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
+    ground.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    ground.computeVertexNormals();
+    const grass = paperTexture(random, "#e1e0cb");
+    grass.vertexColors = true;
+    mesh(outside, ground, grass, 0, 0, 0, 1, 1, 1);
+
+    const water = new T.ShaderMaterial({
+        uniforms: {
+            time: { value: 0 }, light: { value: 1 },
+            sky: { value: new T.Color(0xd3e3d0) },
+            zenith: { value: new T.Color(0x78b1c5) },
+            skyLight: { value: new T.Color(0xffe8c5) },
+            lamp: { value: 0 }, night: { value: 0 }, lunar: { value: moonDirection },
+            lakeOval: { value: new T.Vector4(lake.x, lake.z, lake.rx, lake.rz) }
+        },
+        vertexShader: `
+            varying vec3 world;
+            void main() {
+                world = (modelMatrix * vec4(position,1.0)).xyz;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+            }`,
+        fragmentShader: `
+            varying vec3 world;
+            uniform float time, light, lamp, night;
+            uniform vec3 sky, zenith, skyLight, lunar;
+            uniform vec4 lakeOval;
+
+            float lanternReflection(vec2 point, vec2 source, float ripples) {
+                vec2 facing = normalize(cameraPosition.xz - source + vec2(.00001));
+                vec2 offset = point - source;
+                float away = dot(offset, facing);
+                float across = dot(offset, vec2(-facing.y, facing.x)) + ripples * .37;
+                return exp(-across * across * 1.5 - away * away * .13) * smoothstep(-1.4, 1.2, away);
+            }
+
+            void main() {
+                vec2 p = world.xz;
+                vec2 skew = vec2(sin(p.y*.54+time*.69), cos(p.x*.47-time*.37));
+                float swell = sin(dot(p,vec2(.98,2.78))+skew.x*1.7-time*1.13);
+                float ripple = cos(dot(p,vec2(-2.86,2.47))+skew.y*1.92+time*1.57);
+                float detail = sin(dot(p,vec2(6.7,5.9))+swell*1.19-time*2.4);
+                vec3 n = normalize(vec3(.070*swell+.024*detail,1.0,.073*ripple+.030*detail));
+                vec3 view = normalize(cameraPosition-world);
+                float grazing = pow(1.0-clamp(dot(view,n),0.0,1.0),3.0);
+                float skySheen = .12 + grazing*.48;
+                float edge = length((p-lakeOval.xy)/lakeOval.zw);
+                float shoal = smoothstep(.58,1.01,edge);
+                if (p.x < 10.0 && abs(p.y-8.0) < 2.1) {
+                    shoal = smoothstep(1.1,2.0,abs(p.y-8.0));
+                }
+                vec3 pool = mix(vec3(.022,.105,.115),vec3(.095,.217,.175),shoal);
+                vec3 reflection = reflect(-view,n);
+                float gleam = pow(max(0.0,dot(reflection,normalize(vec3(-.56,.79,.25)))),24.0);
+                vec3 reflectedSky = mix(sky, zenith, smoothstep(-.05,.7,reflection.y));
+                vec3 color = pool*light + reflectedSky*skySheen*(.53+.055*swell+.048*ripple);
+                color += skyLight*gleam*light*.34;
+                if (night > .025) {
+                    float bearing = atan(reflection.z, reflection.x);
+                    float height = .135 + .052 * sin(bearing * 2.0 - time * .105);
+                    float aurora = exp(-abs(reflection.y - height) * 8.0) * (.56 + .44 * cos(bearing + 1.92));
+                    float moon = pow(max(0.0, dot(reflection, lunar)), 74.0);
+                    color += (vec3(.013,.074,.051) * aurora + vec3(.15,.21,.34) * moon) * night * (.32 + grazing * .68);
+                }
+                float foam = exp(-abs(edge-.975)*65.0)*smoothstep(.18,.82,swell*.6+ripple*.4);
+                if (p.x > 8.9) color += vec3(.084,.119,.096)*foam*light;
+                if (lamp > .025) {
+                    float sparkle = pow(max(0.0, .55 + .23*swell + .17*ripple + .12*detail), 2.7);
+                    float gold = lanternReflection(p, vec2(9.2,14.8), ripple)
+                        + .72 * lanternReflection(p, vec2(-1.9,10.0), ripple)
+                        + .51 * lanternReflection(p, vec2(12.0,5.55), ripple);
+                    color += vec3(.40,.195,.062) * lamp * gold * sparkle;
+                }
+                gl_FragColor = vec4(color,1.0);
+                #include <encodings_fragment>
+            }`
+    });
+    mesh(outside, new T.CircleGeometry(1, 88), water, lake.x, -.305, lake.z, lake.rx + .58, lake.rz + .69, 1).rotation.x = -Math.PI / 2;
+    mesh(outside, new T.PlaneGeometry(38, 4), water, -6, -.304, 8, 1, 1, 1).rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 132; i++) {
+        const a = i / 132 * TAU;
+        const x = lake.x + Math.cos(a) * lake.rx, z = lake.z + Math.sin(a) * lake.rz;
+        if (Math.abs(z - 15.4) < 2 && x < 10) continue;
+        const size = .13 + random() * .42;
+        batch(outside, "pebble", [0xb4b19a, 0x989d83, 0xc5ae92][i % 3], x, -.08, z, size * 1.65, size * .69, size, a);
+    }
+    for (let i = 0; i < 68; i++) {
+        const x = -21.8 + i * .44;
+        if (Math.abs(x) < 2.4) continue;
+        for (const side of [-1, 1]) {
+            const z = 8 + side * (1.93 + random() * .22);
+            batch(outside, "pebble", i % 2 ? 0x9e9e80 : 0xbdb098, x, -.065, z, .28 + random() * .24, .13 + random() * .14, .32, random() * 4);
+        }
+    }
+    for (let row = 0; row < 19; row++) {
+        const z = 4.75 + row * .36;
+        const y = walkHeight(0, z);
+        for (let col = 0; col < 7; col++) {
+            batch(outside, (row + col) % 2 ? "cobble" : "cobbleWide", stones[(row + col) % stones.length],
+                (col - 3) * .48, y - .057, z, .469, .16, .347, (random() - .5) * .075);
+        }
+        batch(outside, "box", 0x756e5c, 0, y - .125, z, 3.41, .163, .401);
+        for (const side of [-1, 1]) {
+            batch(outside, "cobbleWide", [0xa09882, 0xb4aa94, 0x938976][row % 3], side * 1.83, y + .22, z, .31, .55, .374);
+            batch(outside, "cobble", 0xc4b59b, side * 1.83, y + .49, z, .38, .12, .377);
+        }
+    }
+    const paths = [
+        [[0, 20], [0, 11], [0, 4.25], [-4.8, -.8], [-5, -2.6]],
+        [[-1, 4.1], [-6.7, 3.1], [-12, 5.4], [-16, 5.2]],
+        [[-1, 4.3], [3.8, 3.6], [8.5, 3.55], [12, 3.72]],
+        [[0, 11.3], [2.8, 13.3], [6.5, 15.4], [8.15, 15.4]],
+        [[0, 16.7], [-4, 17.45], [-8.05, 18.53], [-11.25, 19.03], [-13.6, 18.12]],
+        [[0, 15.3], [-.77, 14.15], [-1.64, carouselGround.z], [carouselGround.boardingX + .27, carouselGround.z]]
+    ];
+    for (const path of paths) {
+        const curve = new T.CatmullRomCurve3(path.map(([x, z]) => new T.Vector3(x, 0, z)));
+        const steps = Math.ceil(curve.getLength() / .44);
+        for (let i = 0; i <= steps; i++) {
+            const p = curve.getPointAt(i / steps);
+            if (Math.abs(p.x) < 2.05 && Math.abs(p.z - 8) < 3.48) continue;
+            const dir = curve.getTangentAt(i / steps);
+            const angle = Math.atan2(dir.x, dir.z);
+            if (!inLake(p.x, p.z) && !airfieldWalkHeight(p.x, p.z) && (p.x >= 13 || Math.abs(p.z - 8) >= 2.12)) {
+                batch(outside, "box", 0x746b55, p.x, -.031, p.z, 2.28, .076, .492, angle);
+            }
+            for (let col = -2; col <= 2; col++) {
+                const side = col * .50 + (i % 2 ? .07 : -.07);
+                const x = p.x + dir.z * side, z = p.z - dir.x * side;
+                if (inLake(x, z) || airfieldWalkHeight(x, z) || Math.abs(z - 8) < 1.9 && x < 13) continue;
+                batch(outside, (i + col) % 2 ? "cobble" : "cobbleWide", stones[(i * 3 + col + 2) % stones.length],
+                    x, .019 + random() * .008, z, .49 + random() * .034, .066, .425 + random() * .04, angle + (random() - .5) * .18);
+            }
+        }
+    }
+    for (const [x, z] of [[-1.9, 11.7], [1.9, 4.4], [-3.3, -1.4], [-7.6, -1.4], [-11.2, 4.1], [-14.1, 6.1], [5.2, 4.2], [9.3, 4.8], [6.18, 14.18], [1.8, 15.85], [-7.42, 16.97]]) {
+        mesh(outside, "rod", colors.darkTeal, x, .98, z, .055, 2.04, .055);
+        mesh(outside, "rod", glowing, x, 2.04, z, .151, .33, .151);
+        mesh(outside, "cone", colors.darkTeal, x, 2.265, z, .227, .21, .227);
+        mesh(outside, "cylinder", colors.gold, x, 1.84, z, .18, .075, .18);
+        mesh(outside, "sphere", colors.gold, x, 2.375, z, .062, .063, .062);
+        mesh(outside, "cylinder", 0x897b62, x, .12, z, .22, .24, .22);
+        for (let i = 0; i < 4; i++) {
+            const angle = Math.PI / 4 + i * Math.PI / 2;
+            batch(outside, "rod", colors.darkTeal, x + Math.cos(angle) * .168, 2.025,
+                z + Math.sin(angle) * .168, .016, .385, .016);
+        }
+    }
+
+    const leaves = [0x426b3e, 0x567746, 0x759251, 0x8ca462].map(color =>
+        new T.MeshStandardMaterial({ color, side: T.DoubleSide, roughness: .92 }));
+    for (const [x, z] of [[-1.63,14.4],[1.8,13.4],[-2.1,10.8],[2.4,4.75],[-3.3,3.9],[-5.5,2.9],[-4.1,1.3],[-7.8,-.5]]) {
+        for (let i = 0; i < 43; i++) {
+            const angle = random() * TAU;
+            const radius = Math.sqrt(random()) * .91;
+            const px = x + Math.cos(angle) * radius;
+            const pz = z + Math.sin(angle) * radius;
+            if (!canWalk(px, pz)) continue;
+            const height = .15 + random() * .31;
+            for (let j = 0; j < 3; j++) {
+                batch(outside, "leaf", leaves[(i + j) % leaves.length], px, -.022, pz, height * .82,
+                    height * (.82 + random() * .45), height * 1.02, angle + j * 2.4);
+            }
+        }
+    }
+
+    function treeAt(x, z, size) {
+        const tone = [0x3a6241, 0x4e7747, 0x678845, 0x82a25b];
+        batch(outside, "rod", colors.bark, x, size * .52, z, size * .13, size * 1.04, size * .13);
+        for (let i = 0; i < 6; i++) {
+            const angle = i * 2.399;
+            const spread = size * (.29 + random() * .34);
+            batch(outside, "pebble", tone[i % 4], x + Math.cos(angle) * spread, size * (.93 + random() * .65), z + Math.sin(angle) * spread,
+                size * (.53 + random() * .45), size * (.44 + random() * .36), size * (.54 + random() * .34), angle, true);
+        }
+    }
+    for (let i = 0; i < 244; i++) {
+        const x = (random() - .5) * 117;
+        const z = (random() - .5) * 118;
+        const inApproach = x > -35 && x < airfield.west && Math.abs(z - airfield.runwayZ) < 5.4;
+        if ((x > -25 && x < 35 && z > -18 && z < 27) || inLake(x, z, -1.4) || inApproach) continue;
+        treeAt(x, z, 1.6 + random() * 4);
+    }
+    for (const [x, z,size] of [[-20,-12,3.5],[-13,-15,2.9],[2,-13,4.5],[18,-8,3.8],[26,-2,3],[-10.8,10.9,2.2],[-19.3,12,3.3],[-21,14.9,3.1],[5.7,23.7,2.3],[33,6,2.3],[27,29,3.6],[14,27,2.4],[36,11,3.1]]) {
+        treeAt(x, z, size);
+    }
+    for (const [x, z] of [[-18,14],[-10,12.6],[-10,11],[-14,-2],[-1,-5],[4,-8],[19,4],[22,2],[25,1],[29,3],[34,8],[37,14],[17,28],[24,30],[31,27]]) {
+        for (let i = 0; i < 7; i++) {
+            const angle = i * 2.4;
+            const radius = Math.sqrt(random()) * 1.55;
+            const px = x + Math.cos(angle) * radius, pz = z + Math.sin(angle) * radius;
+            if (inLake(px, pz, -.08)) continue;
+            const size = .27 + random() * .55;
+            batch(outside, "pebble", [0x3e6d45, 0x4f7545, 0x6e914d][i % 3], px, size * .62, pz,
+                size * 1.15, size * .68, size, angle, true);
+        }
+    }
+    for (const [x, z] of [[-3.9, .4], [-7.4, .4], [3.4, 1.4], [-12.7, 5.2], [-18.7, 6.2], [8.1, 4.9], [15.5, 4.4], [-2.7, 11.4], [3.4, 16.4], [-7.35, 17.07], [6.0, 14.2], [-11, -1]]) {
+        for (let i = 0; i < 25; i++) {
+            const a = random() * TAU;
+            const r = Math.sqrt(random()) * 1.35;
+            const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+            if (inLake(px, pz) || !canWalk(px, pz)) continue;
+            const height = .13 + random() * .34;
+            batch(outside, "pebble", i % 2 ? 0x597a48 : 0x82a15d, px, height * .27, pz, .25, height * .58, .22, a);
+            batch(outside, "box", 0x55774b, px, height / 2, pz, .025, height, .025, a);
+            if (i % 3) {
+                const pollen = [.09, .09, .10, .092, .08];
+                const petals = [0xffe9cb, 0xeab5c4, 0xd7bcea, 0xf7d2af][i % 4];
+                for (let j = 0; j < 5; j++) {
+                    const turn = j * TAU / 5;
+                    batch(outside, "sphere", petals, px + Math.sin(turn) * .075, height, pz + Math.cos(turn) * .075, pollen[j], .042, .062, turn);
+                }
+                batch(outside, "sphere", 0xe5b465, px, height + .023, pz, .047, .039, .047);
+            }
+        }
+    }
+    for (let i = 0; i < 27; i++) {
+        const x = -3.8 - random() * 15;
+        const z = 6.4 + random() * 3.2;
+        batch(outside, "cylinder", i % 3 ? 0x57815c : 0x8bb879, x, -.279, z, .18 + random() * .29, .026, .21, random() * TAU);
+        if (i % 4 === 0) batch(outside, "sphere", 0xe9a9b1, x, -.20, z, .125, .10, .115);
+    }
+    for (let i = 0; i < 14; i++) {
+        const angle = (i / 14) * TAU;
+        const x = Math.sin(angle) * 94, z = Math.cos(angle) * 92;
+        mesh(outside, "pebble", i % 3 ? 0x778a75 : 0x8b9c85, x, -2, z, 13 + random()*15, 9 + random()*14, 16 + random()*12);
+    }
+    return { water, paths };
+}
+
+function buildWheel(outside, kit, glowing, planks) {
+    const { mesh, group, bar, batch } = kit;
+    const wheel = group(outside, wheelCenter.x, 0, wheelCenter.z);
+    const radius = 6;
+    const axle = 8.04;
+    const cabinOffset = 1.76;
+    const rotor = group(wheel, 0, axle, 0);
+    const rideLamps = [0xffd896, 0xffedc7, 0xf8b78e].map(color =>
+        new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .24, roughness: .51 }));
+    mesh(wheel, "cylinder", 0xa29073, 0, -.15, 0, 7.25, .27, 3.36);
+    mesh(wheel, "cylinder", colors.path, 0, -.029, 0, 6.96, .04, 3.23);
+    for (const x of [-4.15, 4.15]) {
+        for (const z of [-1.55, .75]) {
+            bar(wheel, [x, .12, z], [0, axle, .72 * Math.sign(z)], .18, colors.teal, true);
+            mesh(wheel, "rounded", colors.darkTeal, x, .18, z, .63, .38, .59, true);
+            mesh(wheel, "cylinder", colors.gold, x, .385, z, .13, .045, .13);
+        }
+    }
+    bar(wheel, [-2.27, 3.31, -1.06], [2.27, 3.31, -1.06], .101, colors.teal);
+    bar(wheel, [0, axle, -1.36], [0, axle, .83], .36, colors.gold);
+    for (const z of [-.28, .28]) {
+        mesh(rotor, new T.TorusGeometry(radius, .085, 9, 90), colors.teal, 0, 0, z, 1, 1, 1, true);
+        mesh(rotor, new T.TorusGeometry(radius - .27, .037, 7, 80), colors.gold, 0, 0, z, 1, 1, 1);
+    }
+    mesh(rotor, "sphere", colors.gold, 0, 0, .53, .58, .58, .26);
+    mesh(rotor, new T.TorusGeometry(.48, .046, 7, 42), colors.cream, 0, 0, .70, 1, 1, 1);
+    const crest = heart(.41);
+    mesh(rotor, crest, colors.rose, 0, 0, .80, 1, 1, 1);
+    const cabins = [];
+    const cabinShell = new T.LatheGeometry([[0,-1.01],[.38,-1.01],[.57,-.94],[.68,-.83],[.73,-.72],[0,-.71]]
+        .map(([r,y]) => new T.Vector2(r,y)), 30);
+    const canopy = new T.LatheGeometry([[0,.643],[.77,.651],[.76,.68],[.56,.711],[.36,.763],[.18,.86],[.045,.91]]
+        .map(([r,y]) => new T.Vector2(r,y)), 30);
+    const occupants = [0xe1a3a1, 0x75a595, 0xe0bd89, 0xa295b0];
+    const rails = new T.TorusGeometry(.70, .021, 8, 40).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 10; i++) {
+        const a = i * TAU / 10;
+        const x = Math.sin(a) * radius, y = -Math.cos(a) * radius;
+        bar(rotor, [0, 0, .27], [x, y, .27], .036, colors.gold);
+        bar(rotor, [0, 0, -.27], [x, y, -.27], .036, colors.gold);
+        const pivot = group(rotor, x, y, cabinOffset);
+        const cabin = group(pivot, 0, -.84, 0);
+        const trim = occupants[i % occupants.length];
+        bar(rotor, [x, y, .29], [x, y, cabinOffset + .02], .069, colors.gold);
+        mesh(pivot, "sphere", colors.gold, 0, -.021, 0, .12, .115, .09);
+        mesh(cabin, cabinShell, trim, 0, 0, 0, 1, 1, .94, true);
+        mesh(cabin, canopy, trim, 0, 0, 0, 1, 1, .95, true);
+        mesh(cabin, rails, colors.cream, 0, -.711, 0, 1.04, 1, .96);
+        mesh(cabin, rails, colors.gold, 0, .650, 0, 1.087, 1, .967);
+        mesh(cabin, "sphere", colors.gold, 0, .886, 0, .064, .075, .064);
+        mesh(cabin, "sphere", glowing, 0, .552, 0, .079, .071, .079);
+        mesh(cabin, crest, colors.cream, 0, -.849, .655, .26, .26, .26).rotation.x = .52;
+        for (const side of [-1, 1]) {
+            for (const z of [-.365, .385]) {
+                bar(cabin, [side * .525, -.694, z], [side * .546, .658, z], .035, colors.gold);
+                mesh(cabin, "sphere", colors.cream, side * .526, -.31, z, .05, .032, .05);
+            }
+            bar(cabin, [side * .624, -.335, -.36], [side * .624, -.335, .37], .029, colors.cream);
+        }
+        mesh(cabin, "rounded", colors.wood, 0, -.576, -.255, 1.047, .218, .43);
+        mesh(cabin, "rounded", colors.cream, 0, -.447, -.249, 1.052, .091, .416);
+        mesh(cabin, "rounded", colors.cream, 0, -.226, -.442, 1.044, .429, .093);
+        const seat = group(cabin, 0, -.55, -.168);
+        const view = group(cabin, 0, .25, .28);
+        cabins.push({ pivot, seat, view });
+    }
+    const haloPositions = [];
+    for (let i = 0; i < 96; i++) {
+        const a = i * TAU / 96;
+        const x = Math.sin(a) * radius, y = Math.cos(a) * radius;
+        batch(rotor, "sphere", rideLamps[Math.floor(i / 4) % rideLamps.length], x, y, .374, .059, .059, .052);
+        haloPositions.push(x, y, .43);
+    }
+    const haloArt = document.createElement("canvas");
+    haloArt.width = haloArt.height = 32;
+    const paint = haloArt.getContext("2d");
+    const gradient = paint.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gradient.addColorStop(0, "#fff");
+    gradient.addColorStop(.28, "rgba(255,255,255,.47)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    paint.fillStyle = gradient;
+    paint.fillRect(0, 0, 32, 32);
+    const haloMaterial = new T.PointsMaterial({
+        map: new T.CanvasTexture(haloArt), color: 0xffab64, size: .38, opacity: 0,
+        transparent: true, depthWrite: false, blending: T.AdditiveBlending
+    });
+    const halos = new T.Points(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(haloPositions, 3)), haloMaterial);
+    rotor.add(halos);
+    const { front, back, width, stepDepth, stepRise, steps } = wheelDeck;
+    for (let i = 0; i < steps; i++) {
+        const height = stepRise * (i + 1);
+        mesh(wheel, "rounded", planks[i], 0, height / 2, front - (i + .5) * stepDepth, width, height, stepDepth, true);
+    }
+    const deckHeight = (steps + 1) * stepRise;
+    const plankWidth = (front - steps * stepDepth - back) / 4;
+    for (let i = 0; i < 4; i++) {
+        const z = back + (i + .5) * plankWidth;
+        batch(wheel, "box", planks[i], 0, deckHeight / 2, z, width, deckHeight, plankWidth - .008);
+    }
+    for (const side of [-1, 1]) {
+        for (const z of [back + .03, (back + front) / 2, front - .09]) {
+            mesh(wheel, "rod", colors.teal, side * 1.36, .46, z, .049, .88, .049);
+            mesh(wheel, "sphere", rideLamps[0], side * 1.36, .93, z, .074, .073, .074);
+        }
+        bar(wheel, [side * 1.36, .87, front - .07], [side * 1.36, .87, back], .045, colors.gold);
+        mesh(wheel, "rod", colors.teal, side * 1.40, 1.23, front + .15, .076, 2.46, .076);
+        mesh(wheel, "sphere", rideLamps[1], side * 1.40, 2.47, front + .15, .104, .125, .104);
+    }
+    bar(wheel, [-1.40, 2.40, front + .15], [1.40, 2.40, front + .15], .055, colors.gold);
+    mesh(wheel, crest, colors.rose, 0, 2.48, front + .22, .54, .54, .54);
+    return { rotor, cabins, rideLamps, halos };
+}
+
+function boatWake(outside) {
+    const count = 20;
+    const lifespan = 2.1;
+    const trail = Array.from({ length: count }, () => ({ life: 0, x: 0, z: 0, yaw: 0, speed: 0 }));
+    const strength = new T.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(T.DynamicDrawUsage);
+    const geometry = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    geometry.setAttribute("strength", strength);
+    const material = new T.ShaderMaterial({
+        vertexShader: `
+            attribute float strength;
+            varying vec2 surface;
+            varying float opacity;
+            void main() {
+                surface = position.xz;
+                opacity = strength;
+                gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+            }`,
+        fragmentShader: `
+            varying vec2 surface;
+            varying float opacity;
+            void main() {
+                float spread = abs(surface.x);
+                float distance = abs(surface.y - (.47 - .89*spread));
+                float ribbon = 1.0 - smoothstep(.009,.101,distance);
+                float skirt = (1.0 - smoothstep(.63,1.0,spread))*smoothstep(.10,.27,spread);
+                float breakup = .76 + .24*sin(surface.y*20.0 + surface.x*15.0);
+                gl_FragColor = vec4(.73,.91,.83,ribbon*skirt*opacity*breakup);
+            }`,
+        transparent: true, depthWrite: false, toneMapped: false
+    });
+    const foam = new T.InstancedMesh(geometry, material, count);
+    foam.frustumCulled = false;
+    foam.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    outside.add(foam);
+    const transform = new T.Object3D();
+    let next = 0;
+    let interval = 0;
+    function clear() {
+        for (const item of trail) item.life = 0;
+        interval = 0;
+        foam.visible = false;
+    }
+    function update(dt, position, yaw, speed) {
+        interval -= dt;
+        if (Math.abs(speed) > .60 && interval <= 0) {
+            const heading = yaw + (speed < 0 ? Math.PI : 0);
+            const item = trail[next];
+            const x = position.x - Math.sin(heading) * 1.47;
+            const z = position.z - Math.cos(heading) * 1.47;
+            if (inLake(x, z)) {
+                Object.assign(item, { x, z, yaw: heading, life: lifespan, speed: Math.abs(speed) });
+                next = (next + 1) % count;
+            }
+            interval = .115;
+        }
+        let active = false;
+        for (let i = 0; i < trail.length; i++) {
+            const item = trail[i];
+            item.life = Math.max(0, item.life - dt);
+            const age = 1 - item.life / lifespan;
+            const alpha = (1 - age) ** 1.6 * Math.min(.38, item.speed * .085);
+            strength.setX(i, alpha);
+            if (alpha <= 0) continue;
+            active = true;
+            transform.position.set(item.x, -.292, item.z);
+            transform.rotation.y = item.yaw;
+            transform.scale.set(.71 + age * 1.24, 1, .31 + age * .40);
+            transform.updateMatrix();
+            foam.setMatrixAt(i, transform.matrix);
+        }
+        foam.visible = active;
+        if (active) {
+            foam.instanceMatrix.needsUpdate = true;
+            strength.needsUpdate = true;
+        }
+    }
+    clear();
+    return { clear, update };
+}
+
+function buildHarbor(outside, kit, glowing, planks) {
+    const { mesh, group, bar, batch } = kit;
+    const pier = group(outside, 6.4, 0, 15.4);
+    for (let i = 0; i < 14; i++) {
+        const x = .10 + i * .221;
+        batch(pier, "box", planks[i % planks.length], x, -.058, 0, .211, .17, 2.32 + Math.sin(i * 2.4) * .035);
+        for (const z of [-.94, .94]) batch(pier, "sphere", 0x574538, x, .028, z, .019, .007, .018);
+    }
+    for (const x of [.14, 1.46, 2.89]) {
+        for (const z of [-1.06, 1.06]) {
+            mesh(pier, "cylinder", colors.bark, x, -.18, z, .115, 1.44, .115, true);
+            mesh(pier, "sphere", colors.cream, x, .57, z, .120, .075, .120);
+        }
+    }
+    for (const x of [.14, 1.46]) {
+        const rope = new T.QuadraticBezierCurve3(new T.Vector3(x, .46, -1.06),
+            new T.Vector3(x + .71, .20, -1.068), new T.Vector3(x + 1.34, .46, -1.06));
+        mesh(pier, new T.TubeGeometry(rope, 16, .022, 6), 0xcbb590, 0, 0, 0, 1, 1, 1);
+    }
+    for (const x of [2.38, 2.78]) mesh(pier, "rod", 0x58625d, x, .11, -.57, .049, .16, .049);
+    mesh(pier, "rounded", 0x58625d, 2.58, .182, -.57, .55, .086, .091);
+    mesh(pier, "rounded", colors.darkTeal, .31, 1.34, -1.17, .82, .34, .14);
+    mesh(pier, heart(.122), colors.cream, .31, 1.35, -1.09, 1, 1, 1);
+    bar(pier, [.31,.10,-1.17], [.31,1.46,-1.17], .043, colors.bark);
+
+    const boat = group(outside, dockPoint.x, -.06, dockPoint.z);
+    const hull = new T.Shape();
+    hull.moveTo(0, 2);
+    hull.bezierCurveTo(1.05, 1.75, 1, -1.41, .73, -1.58);
+    hull.quadraticCurveTo(0, -1.81, -.73, -1.58);
+    hull.bezierCurveTo(-1, -1.41, -1.05, 1.75, 0, 2);
+    const body = new T.ExtrudeGeometry(hull, { depth: .57, bevelEnabled: true, bevelSegments: 3, bevelSize: .074, bevelThickness: .11 });
+    mesh(boat, body, 0x3e8179, 0, .13, 0, .95, 1, 1, true).rotation.x = Math.PI / 2;
+    const band = new T.ExtrudeGeometry(hull, { depth: .08, bevelEnabled: true, bevelSegments: 2, bevelSize: .034, bevelThickness: .029 });
+    mesh(boat, band, 0xf0d3a5, 0, .21, 0, 1.013, 1, 1, true).rotation.x = Math.PI / 2;
+    mesh(boat, new T.ShapeGeometry(hull), colors.bark, 0, .242, 0, .92, -.96, 1).rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 16; i++) {
+        const z = -1.56 + i * .218;
+        const width = 1.56 * Math.max(.08, Math.sqrt(Math.max(0, 1 - ((z + .09) / 2.08) ** 2)) - Math.max(0, z) * .28);
+        batch(boat, "box", planks[i % planks.length], 0, .252, z, width, .026, .209);
+    }
+    for (const side of [-1, 1]) {
+        for (const z of [-1.14, -.42, .39, 1.01]) {
+            mesh(boat, "rod", colors.gold, side * .67, .475, z, .032, .43, .032);
+            mesh(boat, "sphere", colors.gold, side * .768, .181, z, .044, .037, .036);
+        }
+        const rail = new T.CatmullRomCurve3([
+            new T.Vector3(side * .52, .65, -1.46), new T.Vector3(side * .706, .69, -.76),
+            new T.Vector3(side * .72, .69, .48), new T.Vector3(side * .63, .68, 1.08),
+            new T.Vector3(side * .39, .65, 1.53), new T.Vector3(0, .62, 1.89)
+        ]);
+        mesh(boat, new T.TubeGeometry(rail, 24, .039, 7), colors.cream, 0, 0, 0, 1, 1, 1);
+    }
+    for (const z of [-.79, .72]) {
+        mesh(boat, "rounded", colors.wood, 0, .38, z, 1.28, .20, .33);
+        mesh(boat, "rounded", z < 0 ? 0xd7a687 : 0xe0b899, 0, .489, z, 1.24, .077, .31);
+        for (const x of [-.48, .48]) mesh(boat, "box", colors.bark, x, .32, z, .10, .187, .15);
+    }
+    const helm = group(boat, 0, .32, .26);
+    mesh(helm, "rounded", colors.bark, 0, .30, 0, .276, .60, .31);
+    const tiller = group(helm, 0, .59, -.17);
+    mesh(tiller, new T.TorusGeometry(.163, .022, 7, 22), 0x9c6648, 0, 0, 0, 1, 1, 1);
+    for (let i = 0; i < 5; i++) {
+        const angle = i * TAU / 5;
+        bar(tiller, [0,0,0], [Math.cos(angle)*.195, Math.sin(angle)*.195, 0], .014, colors.gold);
+    }
+    mesh(tiller, "sphere", colors.cream, 0, 0, -.021, .046, .046, .020);
+    mesh(boat, "rod", colors.bark, 0, .63, 1.37, .047, .80, .047);
+    mesh(boat, "rounded", glowing, 0, 1.12, 1.37, .168, .22, .168);
+    mesh(boat, "cone", colors.darkTeal, 0, 1.276, 1.37, .136, .136, .136);
+    mesh(boat, "cylinder", colors.gold, 0, .988, 1.37, .112, .057, .112);
+    const lifebuoy = group(boat, -.77, .48, -.47);
+    lifebuoy.rotation.y = -Math.PI / 2;
+    mesh(lifebuoy, new T.TorusGeometry(.167, .033, 8, 30), colors.rose, 0, 0, 0, 1, 1, 1);
+    for (const angle of [.25, 1.82, 3.39, 4.96]) {
+        const strap = mesh(lifebuoy, "rounded", colors.milk, Math.cos(angle) * .164, Math.sin(angle) * .164, .016, .069, .049, .040);
+        strap.rotation.z = angle;
+    }
+    const dockRope = new T.QuadraticBezierCurve3(new T.Vector3(8.99, .187, 14.83),
+        new T.Vector3(9.38, .087, 14.65), new T.Vector3(9.66, .49, 14.99));
+    const mooring = mesh(outside, new T.TubeGeometry(dockRope, 18, .017, 6), 0xd6c19d, 0, 0, 0, 1, 1, 1);
+    return { boat, tiller, mooring, wake: boatWake(outside) };
+}
+
+function woodenPlanks(random) {
+    const grainCanvas = document.createElement("canvas");
+    grainCanvas.width = 128;
+    grainCanvas.height = 512;
+    const grain = grainCanvas.getContext("2d");
+    grain.fillStyle = "#e6c29f";
+    grain.fillRect(0, 0, 128, 512);
+    for (let i = 0; i < 92; i++) {
+        const x = random() * 128, y = random() * 512;
+        const length = 32 + random() * 440;
+        const bend = (random() - .5) * 19;
+        grain.beginPath();
+        grain.moveTo(x, y - length * .5);
+        grain.bezierCurveTo(x + bend, y - length * .20, x - bend, y + length * .29, x, y + length * .5);
+        grain.strokeStyle = i % 3 ? "rgba(114,69,44,.13)" : "rgba(255,242,216,.29)";
+        grain.lineWidth = .55 + random() * 1.7;
+        grain.stroke();
+    }
+    const wood = new T.CanvasTexture(grainCanvas);
+    wood.encoding = T.sRGBEncoding;
+    wood.anisotropy = 4;
+    return [0xc19676, 0xd0a081, 0xd7ad8a, 0xbd9274].map(color =>
+        new T.MeshStandardMaterial({ color, map: wood, roughness: .87 }));
+}
+
+function roomMaterials(random, planks) {
+    const plaster = [
+        paperTexture(random, "#d79d91"),
+        paperTexture(random, "#cba77e")
+    ];
+    const linen = paperTexture(random, "#e6d3b8");
+
+    const rugs = [["#b97774", "#713e45"], ["#5f8774", "#406156"]].map(([base, border]) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 512;
+        const ctx = canvas.getContext("2d");
+        ctx.translate(256, 256);
+        ctx.fillStyle = base;
+        ctx.fillRect(-256, -256, 512, 512);
+        for (const [radius, width, color] of [[239, 26, border], [248, 2, "#e4be97"], [225, 2, "#f0d6b0"], [203, 1.6, "#e5bd9b"], [194, 1.15, "#eccaa8"]]) {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, TAU);
+            ctx.lineWidth = width;
+            ctx.strokeStyle = color;
+            ctx.stroke();
+        }
+        ctx.fillStyle = "#ebc6a2";
+        for (let i = 0; i < 32; i++) {
+            ctx.save();
+            ctx.rotate(i * TAU / 32);
+            ctx.beginPath();
+            ctx.moveTo(0, -224);
+            ctx.quadraticCurveTo(-8, -215, 0, -204);
+            ctx.quadraticCurveTo(8, -215, 0, -224);
+            ctx.fill();
+            ctx.fillRect(-1, -242, 2, 5);
+            ctx.restore();
+        }
+        ctx.globalAlpha = .36;
+        for (let i = 0; i < 8; i++) {
+            ctx.save();
+            ctx.rotate(i * TAU / 8);
+            ctx.beginPath();
+            ctx.ellipse(0, 45, 12, 31, 0, 0, TAU);
+            ctx.fill();
+            ctx.restore();
+        }
+        const texture = new T.CanvasTexture(canvas);
+        texture.encoding = T.sRGBEncoding;
+        texture.anisotropy = 4;
+        return new T.MeshStandardMaterial({ map: texture, roughness: 1 });
+    });
+    const flame = new T.LatheGeometry([
+        [.01, 0], [.16, .025], [.23, .16], [.20, .32], [.118, .47], [.075, .61], [0, .88]
+    ].map(([x, y]) => new T.Vector2(x, y)), 14);
+    const warm = [0xf3a656, 0xffd490].map(color =>
+        new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .82 }));
+    return { planks, plaster, linen, rugs, flame, warm };
+}
+
+function buildRoom(scene, kit, glowing, building, materials, isTree) {
+    const { mesh, group, batch, bar } = kit;
+    const room = group(scene, isTree ? 140 : 100, 0, 0);
+    const theme = Number(isTree);
+    const wall = materials.plaster[theme];
+    mesh(room, "box", colors.wood, 0, -.14, 0, 11.15, .28, 12.2);
+    for (let i = 0; i < 26; i++) {
+        const split = -3.6 + (i * 13 % 17) * .41;
+        for (const [a, b, color] of [[-6, split, i], [split, 6, i + 2]]) {
+            batch(room, "box", materials.planks[color % 4], (i - 12.5) * .42, .013,
+                (a + b) / 2, .411, .029, b - a - .018);
+        }
+    }
+    mesh(room, "box", wall, 0, 2.12, -6, 11.14, 4.25, .18, true);
+    mesh(room, "box", wall, 0, 2.12, 6, 11.14, 4.25, .18);
+    mesh(room, "box", 0xc4a98c, 0, 4.24, 0, 11.15, .14, 12.2);
+    for (const z of [-4.52, -1.5, 1.54, 4.55]) {
+        mesh(room, "rounded", 0x977557, 0, 4.09, z, 10.98, .23, .31);
+    }
+    const panel = 0x56796b;
+    for (const side of [-1, 1]) {
+        mesh(room, "box", wall, side * 5.53, 2.12, 0, .18, 4.25, 12, true);
+        mesh(room, "box", colors.teal, side * 5.4, .10, 0, .10, .20, 12);
+        mesh(room, "box", panel, side * 5.4, .63, 0, .08, 1.04, 11.8);
+        mesh(room, "rounded", colors.darkTeal, side * 5.32, 1.16, 0, .17, .13, 11.8);
+        mesh(room, "rounded", colors.teal, side * 5.4, 3.85, 0, .15, .20, 12);
+        for (let i = 0; i < 12; i++) batch(room, "box", 0x648577, side * 5.34, .62, (i - 5.5) * .98, .06, 1, .057);
+    }
+    mesh(room, "box", colors.teal, 0, .10, -5.86, 11, .2, .12);
+    mesh(room, "box", panel, 0, .63, -5.86, 10.95, 1.04, .07);
+    mesh(room, "rounded", colors.darkTeal, 0, 1.16, -5.78, 10.99, .13, .17);
+    mesh(room, "rounded", colors.teal, 0, 3.85, -5.82, 11, .20, .15);
+    const returnDoor = group(room, 0, 0, 5.87);
+    returnDoor.rotation.y = Math.PI;
+    building.door(returnDoor, 0, .04, 0, 1.64, 2.47);
+    building.archWindow(room, -3.3, 1.45, -5.88, 1.42, 1.9);
+    building.heartWindow(room, 3.13, 2.55, -5.88, .69);
+    const rug = mesh(room, new T.CircleGeometry(1, 80), materials.rugs[theme], -1.0, .044, 1.05, 3.22, 2.54, 1);
+    rug.rotation.set(-Math.PI / 2, 0, .04);
+    for (let i = 0; i < 96; i++) {
+        const angle = i * TAU / 96;
+        batch(room, "box", 0xe0bd9b, -1.0 + Math.cos(angle) * 3.24, .033, 1.05 + Math.sin(angle) * 2.56, .12, .015, .022, -angle);
+    }
+    const hearth = group(room, -1.15, .02, -5.63);
+    mesh(hearth, arch(2.16, 2.48), colors.cream, 0, 0, .04, 1, 1, 1);
+    mesh(hearth, arch(1.72, 1.94), 0x432d28, 0, .10, .071, 1, 1, 1);
+    mesh(hearth, "box", colors.wood, 0, 2.20, .16, 2.48, .18, .51);
+    mesh(hearth, "rounded", colors.path, 0, .11, .31, 2.31, .19, .98);
+    const tones = [0xc29f88, 0xcfb59f, 0xb59a88];
+    for (let i = 0; i <= 12; i++) {
+        const angle = Math.PI * i / 12;
+        const brick = mesh(hearth, "rounded", tones[i % 3], Math.cos(angle) * .94, 1.19 + Math.sin(angle) * .94,
+            .14, .24, .22, .23);
+        brick.rotation.z = angle;
+    }
+    for (const x of [-.95, .95]) for (let row = 0; row < 5; row++) {
+        mesh(hearth, "rounded", tones[row % 3], x, .23 + row * .195, .14, .24, .186, .23);
+    }
+    bar(hearth, [-.64,.24,.43], [.62,.24,.36], .11, colors.bark);
+    bar(hearth, [-.53,.25,.27], [.57,.32,.56], .087, 0x674c40);
+    const flames = [];
+    for (let i = 0; i < 6; i++) {
+        const flame = mesh(hearth, materials.flame, materials.warm[i % 2], (i - 2.5) * .205, .32, .45 + Math.cos(i * 3.5) * .08,
+            .61, .60, .45);
+        flames.push(flame);
+        mesh(hearth, "sphere", materials.warm[0], (i - 2.5) * .22, .31, .51, .057, .034, .048);
+    }
+    const shelf = group(room, 3.2, .02, -5.22);
+    mesh(shelf, "rounded", colors.darkTeal, 0, 1.49, -.30, 2.46, 3.07, .30);
+    for (const x of [-1.18, 1.18]) mesh(shelf, "rounded", colors.teal, x, 1.52, .10, .15, 3.07, .74);
+    for (let i = 0; i < 4; i++) {
+        mesh(shelf, "box", colors.wood, 0, i * .77 + .10, 0, 2.4, .12, .70);
+        for (let j = 0; j < 8; j++) {
+            const x = (j - 3.5) * .26;
+            const height = .39 + (i * 5 + j * 3) % 7 * .026;
+            const y = i * .77 + .165 + height / 2;
+            batch(shelf, "box", [0xcf9b67, 0x769a8e, 0xb57570, 0xe5c59a][(i + j) % 4],
+                x, y, .007, .18 + j % 3 * .017, height, .35);
+            batch(shelf, "box", colors.cream, x, y + height * .23, .19, .125, .018, .01);
+        }
+    }
+    const sofa = group(room, 4.58, 0, .1);
+    sofa.rotation.y = -Math.PI / 2;
+    mesh(sofa, "rounded", colors.teal, 0, .30, 0, 3.34, .38, 1.40);
+    mesh(sofa, "rounded", materials.linen, 0, 1.08, -.41, 3.19, 1.17, .42);
+    for (const side of [-1, 1]) {
+        mesh(sofa, "rounded", materials.linen, side * 1.44, .71, .08, .47, .68, 1.20);
+        mesh(sofa, "rounded", materials.linen, side * .68, .53, .16, 1.33, .25, .96);
+        const pillow = mesh(sofa, "rounded", side < 0 ? 0xc1817c : 0x719287,
+            side * .94, .86, -.15, .65, .63, .25);
+        pillow.rotation.z = side * .23;
+        for (const z of [-.47, .51]) mesh(sofa, "rounded", colors.bark, side * 1.36, .13, z, .18, .25, .19);
+    }
+    mesh(room, "cylinder", colors.wood, -1.44, .30, .65, .18, .59, .18);
+    mesh(room, "cylinder", colors.wood, -1.44, .63, .65, .87, .13, .70);
+    const tea = group(room, -1.42, .70, .67);
+    mesh(tea, "cylinder", 0xbda378, 0, .019, 0, .50, .035, .36);
+    mesh(tea, "sphere", 0x7a9f8e, -.09, .16, -.05, .18, .14, .15);
+    mesh(tea, "sphere", colors.gold, -.09, .306, -.05, .036, .036, .033);
+    for (const [x, z] of [[.24,.08],[-.25,.18]]) {
+        mesh(tea, "cylinder", colors.cream, x, .05, z, .095, .022, .095);
+        mesh(tea, "rounded", 0xe4bfb1, x, .118, z, .126, .126, .126);
+    }
+    const picture = group(room, -5.38, 2.32, -2.42);
+    picture.rotation.y = Math.PI / 2;
+    mesh(picture, "rounded", colors.wood, 0, 0, 0, .94, 1.17, .105);
+    mesh(picture, "rounded", colors.cream, 0, 0, .06, .78, .99, .025);
+    mesh(picture, heart(.20), colors.rose, 0, .08, .081, 1, 1, 1);
+    for (const side of [-1, 1]) {
+        mesh(room, "rod", colors.gold, side * 4.6, 3.08, -5.72, .038, .63, .047);
+        mesh(room, "cone", colors.cream, side * 4.6, 3.22, -5.64, .24, .27, .21);
+        mesh(room, "sphere", glowing, side * 4.6, 3.10, -5.61, .115, .11, .10);
+    }
+    room.visible = false;
+    return { room, flames };
+}
+
+function buildTreasureTrail(outside, kit) {
+    const { mesh, group, batch } = kit;
+    const bark = [0x82553c, 0x977052, 0xa77754];
+    for (const [i, stump] of stumpCourse.entries()) {
+        const { x, z, radius, height } = stump;
+        const log = group(outside, x, 0, z);
+        mesh(log, "cylinder", bark[i], 0, height / 2, 0, radius, height, radius, true);
+        mesh(log, "cylinder", 0xe3be8b, 0, height - .019, 0, radius * .94, .039, radius * .94);
+        for (const ratio of [.27, .51, .75]) {
+            const ring = new T.TorusGeometry(radius * ratio, .010, 5, 31);
+            mesh(log, ring, 0xb68e62, .034, height + .003, -.013, 1, 1, 1).rotation.x = -Math.PI / 2;
+        }
+        for (let strip = 0; strip < 12; strip++) {
+            const angle = strip * TAU / 12;
+            batch(log, "box", bark[(strip + i + 1) % 3], Math.sin(angle) * radius * .994, height * .47,
+                Math.cos(angle) * radius * .994, .035, height * .79, .023, angle);
+        }
+    }
+    const outline = new T.Shape();
+    for (let i = 0; i < 10; i++) {
+        const angle = Math.PI / 2 + i * Math.PI / 5;
+        const radius = i % 2 ? .205 : .39;
+        const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+        if (i === 0) outline.moveTo(x, y);
+        else outline.lineTo(x, y);
+    }
+    outline.closePath();
+    const shape = new T.ExtrudeGeometry(outline, { depth: .085, bevelEnabled: true, bevelSize: .031, bevelThickness: .034, bevelSegments: 2 });
+    shape.translate(0, 0, -.042);
+    const gold = new T.MeshStandardMaterial({ color: 0xffce68, emissive: 0xffa53c, emissiveIntensity: .77, roughness: .43 });
+    const stars = treasures.map(site => {
+        const root = group(outside, site.x, site.y, site.z);
+        mesh(root, shape, gold, 0, 0, 0, 1, 1, 1);
+        for (const side of [-1, 1]) {
+            for (const x of [-.061, .061]) mesh(root, "sphere", colors.wood, x, .023, .12 * side, .018, .029, .011);
+            mesh(root, "sphere", colors.rose, 0, -.044, .105 * side, .031, .018, .012);
+        }
+        root.visible = false;
+        return root;
+    });
+    const sparkPositions = new T.Float32BufferAttribute(new Float32Array(16 * 3), 3);
+    const sparks = new T.Points(new T.BufferGeometry().setAttribute("position", sparkPositions), new T.ShaderMaterial({
+        uniforms: { opacity: { value: 0 } },
+        transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+        vertexShader: `
+            void main() {
+                vec4 eye = modelViewMatrix * vec4(position, 1.0);
+                gl_Position = projectionMatrix * eye;
+                gl_PointSize = clamp(34.0 / -eye.z, 2.0, 11.0);
+            }`,
+        fragmentShader: `
+            uniform float opacity;
+            void main() {
+                vec2 p = abs(gl_PointCoord - 0.5);
+                float sparkle = 1.0 - smoothstep(.16, .48, p.x + p.y);
+                gl_FragColor = vec4(1.0, .78, .38, opacity * sparkle);
+            }`
+    }));
+    sparks.frustumCulled = false;
+    sparks.visible = false;
+    outside.add(sparks);
+    let burstTime = 0;
+    return {
+        burst(site) {
+            sparks.position.set(site.x, site.y, site.z);
+            burstTime = .75;
+        },
+        update(dt, elapsed, next) {
+            for (const [i, star] of stars.entries()) {
+                star.visible = i === next;
+                if (star.visible) {
+                    star.position.y = treasures[i].y + Math.sin(elapsed * 2.75) * .10;
+                    star.rotation.set(0, elapsed * 1.55, Math.sin(elapsed * 2.1) * .16);
+                }
+            }
+            burstTime = Math.max(0, burstTime - dt);
+            sparks.visible = burstTime > 0;
+            if (!sparks.visible) return;
+            const progress = 1 - burstTime / .75;
+            for (let i = 0; i < sparkPositions.count; i++) {
+                const angle = i * 2.399;
+                const radius = progress * (.85 + (i % 5) * .12);
+                sparkPositions.setXYZ(i, Math.cos(angle) * radius, progress * (1 + (i % 4) * .37) - progress ** 2 * .99, Math.sin(angle) * radius);
+            }
+            sparkPositions.needsUpdate = true;
+            sparks.material.uniforms.opacity.value = Math.sqrt(1 - progress);
+        }
+    };
+}
+
+function rabbitMeshes(random) {
+    const head = new T.SphereGeometry(1, 36, 28);
+    const vertices = head.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+        const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
+        const cheek = Math.exp(-((y + .23) ** 2) / .23);
+        vertices.setXYZ(i, x * (.341 + cheek * .066), y * .345 - cheek * .021,
+            z * (.292 + cheek * .021));
+    }
+    head.computeVertexNormals();
+
+    const ear = new T.SphereGeometry(1, 22, 22);
+    const earPoints = ear.attributes.position;
+    for (let i = 0; i < earPoints.count; i++) {
+        const x = earPoints.getX(i), y = earPoints.getY(i), z = earPoints.getZ(i);
+        const level = (1 + y) / 2;
+        earPoints.setXYZ(i, x * (.092 + level * .039) + .064 * level ** 2,
+            .605 * level, z * (.080 - level * .018) - .094 * level ** 2);
+    }
+    ear.computeVertexNormals();
+    const fabric = paperTexture(random, "#e6d3c0", "stone").map;
+    const fleece = paperTexture(random, "#fffbf0").map;
+    const fur = new T.MeshStandardMaterial({ color: 0xfff6e7, map: fleece, roughness: .96 });
+    const innerEar = new T.MeshStandardMaterial({ color: 0xe6a7a4, map: fleece, roughness: .96 });
+    return { head, ear, fabric, fur, innerEar };
+}
+
+function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f9689) {
+    const { mesh, group, bar } = kit;
+    const root = group(scene);
+    const frame = group(root);
+    const arms = [], legs = [], ears = [], eyes = [];
+    const face = group(frame, 0, 1.02, .01);
+    const cloth = new T.MeshStandardMaterial({ color: coat, map: sculpture.fabric, roughness: .99 });
+    const contact = mesh(root, new T.PlaneGeometry(1, 1), new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { strength: { value: .37 } },
+        vertexShader: `
+            varying vec2 point;
+            void main() {
+                point = uv * 2.0 - 1.0;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }`,
+        fragmentShader: `
+            varying vec2 point;
+            uniform float strength;
+            void main() {
+                float weight = 1.0 - smoothstep(.12, 1.0, length(point));
+                gl_FragColor = vec4(.08, .059, .038, weight * strength);
+            }`
+    }), 0, .056, .046, 1.42, .91, 1);
+    contact.rotation.x = -Math.PI / 2;
+    const torsoProfile = [
+        [0,.31],[.28,.31],[.35,.34],[.33,.39],[.29,.52],[.25,.65],[.254,.73],[.23,.80],[.16,.84],[0,.85]
+    ];
+    const jacket = new T.LatheGeometry(torsoProfile.map(([x,y]) => new T.Vector2(x,y)), 32);
+    mesh(frame, jacket, cloth, 0, 0, 0, 1, 1, .74, true);
+    mesh(frame, "sphere", 0xe6ba97, 0, .606, .155, .190, .17, .057);
+    const hem = mesh(frame, new T.TorusGeometry(.328, .016, 6, 30), 0xe4b69a, 0, .363, 0, 1, .74, 1);
+    hem.rotation.x = -Math.PI / 2;
+    for (const side of [-1, 1]) {
+        const pocket = mesh(frame, "rounded", 0xac7258, side * .174, .443, .187, .093, .074, .022);
+        pocket.rotation.set(0, side * .40, side * .14);
+        const rim = mesh(frame, "rounded", 0xe6b391, side * .176, .469, .200, .095, .020, .021);
+        rim.rotation.copy(pocket.rotation);
+    }
+    const backpack = group(frame, 0, .645, -.218);
+    mesh(backpack, "rounded", 0x795041, 0, -.015, -.011, .39, .361, .22, true);
+    mesh(backpack, "rounded", 0xad7954, 0, .068, -.133, .371, .159, .048);
+    mesh(backpack, "rounded", 0x644539, 0, -.017, -.158, .057, .116, .025);
+    mesh(backpack, "box", 0xdcb582, 0, -.024, -.175, .085, .048, .019);
+    mesh(backpack, "box", 0x78513e, 0, -.024, -.187, .043, .021, .01);
+    for (let i = 0; i < 13; i++) {
+        const angle = (.11 + i * .065) * Math.PI;
+        const stitch = mesh(backpack, "box", 0xcb9f71, Math.cos(angle) * .171,
+            .081 - Math.sin(angle) * .069, -.158, .013, .009, .008);
+        stitch.rotation.z = angle - Math.PI / 2;
+    }
+    mesh(backpack, "rounded", 0xc39668, -.126, .097, -.137, .107, .053, .026).rotation.z = .14;
+    mesh(backpack, "sphere", 0xe1bd80, .110, -.084, -.130, .022, .023, .023);
+    const tail = group(frame, 0, .274, -.247);
+    mesh(tail, "sphere", sculpture.fur, 0, 0, 0, .114, .104, .109);
+    mesh(tail, "sphere", sculpture.fur, -.040, .036, -.031, .070, .072, .067);
+    mesh(tail, "sphere", sculpture.fur, .052, .023, -.031, .062, .069, .069);
+    mesh(face, sculpture.head, sculpture.fur, 0, 0, 0, 1, 1, 1, true);
+    for (const [x, y, z, length] of [[-.065,.296,.103,.088], [0,.308,.105,.106], [.059,.301,.091,.079]]) {
+        const tuft = mesh(face, "sphere", sculpture.fur, x, y, z, .056, length, .046);
+        tuft.rotation.set(.37, .12, -.55);
+    }
+
+    const neckerchief = group(frame, 0, .775, .13);
+    const scarfLoop = new T.TorusGeometry(.186, .028, 9, 36).rotateX(-Math.PI / 2);
+    mesh(neckerchief, scarfLoop, scarfColor, 0, .032, -.106, 1.09, 1.03, .79);
+    const scarfTips = group(neckerchief, -.050, -.003, .080);
+    mesh(neckerchief, "sphere", scarfColor, -.047, .014, .084, .063, .047, .039);
+    mesh(scarfTips, "rounded", scarfColor, -.056, -.058, .010, .081, .145, .028).rotation.z = -.47;
+    mesh(scarfTips, "rounded", scarfColor, .034, -.047, .019, .076, .124, .032).rotation.z = .47;
+    mesh(scarfTips, "rounded", 0xe6d4aa, -.074, -.098, .026, .063, .016, .008).rotation.z = -.47;
+    for (const side of [-1, 1]) {
+        mesh(face, "sphere", 0xffeedb, side * .069, -.116, .269, .131, .081, .069);
+        bar(frame, [side * .16,.783,-.246],[side * .197,.813,-.024],.026,0x865d47);
+        bar(frame, [side * .197,.813,-.024],[side * .166,.647,.185],.026,0x865d47);
+    }
+    for (const y of [.62, .54]) {
+        mesh(frame, "sphere", 0xdba45c, 0, y, .218, .026, .024, .013);
+        mesh(frame, "sphere", 0xf2c77d, -.007, y + .006, .229, .009, .009, .005);
+    }
+    mesh(face, "sphere", 0xb47573, 0, -.067, .331, .046, .032, .031);
+    mesh(face, "sphere", 0xdca3a1, -.009, -.055, .357, .021, .009, .006);
+    for (const side of [-1, 1]) {
+        const ear = group(face, side * .164, .207, -.029);
+        ear.scale.y = side === -1 ? 1 : .947;
+        mesh(ear, sculpture.ear, sculpture.fur, 0, 0, 0, -side, 1, 1, true);
+        mesh(ear, sculpture.ear, sculpture.innerEar, side * .007, .080, .044, -side * .70, .815, .54);
+        ears.push(ear);
+        const eye = group(face, side * .160, .022, .276);
+        eye.rotation.y = side * .25;
+        mesh(eye, "sphere", 0x8e6550, 0, 0, 0, .071, .084, .034);
+        mesh(eye, "sphere", 0xae7751, 0, -.007, .021, .056, .070, .018);
+        mesh(eye, "sphere", colors.eye, -.004, .004, .033, .046, .058, .015);
+        mesh(eye, "sphere", 0xffffee, -.019, .030, .046, .018, .020, .008);
+        mesh(eye, "sphere", 0xe9c9a1, .020, -.020, .045, .008, .009, .005);
+        eyes.push(eye);
+        const eyebrow = mesh(face, "sphere", 0xcca088, side * .151, .133, .239, .048, .014, .019);
+        eyebrow.rotation.set(-.18, side * .32, side * -.16);
+        mesh(face, "sphere", 0xe9b5ab, side * .244, -.087, .236, .072, .038, .023).rotation.y = side * .53;
+        for (const [x, y, z] of [[.215,-.078,.269],[.247,-.082,.260],[.226,-.103,.268]]) {
+            mesh(face, "sphere", 0xc99384, side * x, y, z, .007, .007, .005);
+        }
+        const smile = new T.CatmullRomCurve3([
+            new T.Vector3(0,-.091,.351), new T.Vector3(side * .014,-.127,.343),
+            new T.Vector3(side * .043,-.139,.339), new T.Vector3(side * .078,-.121,.339)
+        ]);
+        mesh(face, new T.TubeGeometry(smile, 10, .008, 6, false), 0x98695f, 0, 0, 0, 1, 1, 1);
+        const arm = group(frame, side * .287, .724, 0);
+        arm.rotation.z = side * .30;
+        mesh(arm, "sphere", cloth, 0, -.09, 0, .105, .164, .105);
+        mesh(arm, "sphere", 0xe8c1a0, 0, -.185, .004, .085, .045, .086);
+        mesh(arm, "sphere", sculpture.fur, 0, -.214, .007, .086, .096, .086);
+        mesh(arm, "sphere", sculpture.fur, side * -.047, -.196, .053, .041, .053, .041);
+        arms.push(arm);
+        const leg = group(frame, side * .141, .33, 0);
+        mesh(leg, "sphere", sculpture.fur, 0, -.139, .032, .11, .17, .127);
+        mesh(leg, "sphere", 0x886451, 0, -.246, .052, .122, .083, .170);
+        mesh(leg, "sphere", 0xb58f6b, 0, -.283, .053, .121, .040, .163);
+        mesh(leg, "rounded", 0xc99b74, 0, -.203, .098, .112, .038, .077);
+        legs.push(leg);
+    }
+    let stride = 0;
+    let sit = 0;
+    function animate(time, dt, pace, seated = false, turning = 0, jump = null, wave = 0) {
+        stride = (stride + dt * (8.1 + pace * 3.4)) % TAU;
+        sit = T.MathUtils.damp(sit, Number(seated), 11, dt);
+        const airtime = jump && jump.progress < 1 ? Math.sin(jump.progress * Math.PI) : 0;
+        const landing = (jump?.landing ?? 0) ** 2;
+        const lift = jump?.height ?? 0;
+        const gait = pace * (1 - sit) * (1 - airtime);
+        contact.visible = !seated;
+        contact.position.y = .056 - lift;
+        contact.scale.set(1.42 + lift * .42, .91 + lift * .28, 1);
+        contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
+        frame.position.y = -.14 * sit - .085 * landing + (Math.sin(stride * 2 - .62) ** 2) * .068 * gait;
+        frame.scale.set(1 + landing * .052, 1 - landing * .08, 1 + landing * .044);
+        frame.rotation.z = Math.sin(stride) * .073 * gait - turning * .09;
+        face.rotation.x = Math.sin(stride * 2) * .029 * gait + Math.sin(time * 2.05) * .012 - airtime * .11 + landing * .16;
+        face.rotation.y = turning * .26 + Math.sin(time * .62) * .075 * (1 - Math.min(1, gait));
+        backpack.rotation.x = Math.sin(stride - .8) * .092 * gait + airtime * .14;
+        scarfTips.rotation.x = Math.sin(time * 3.2) * .066 + gait * .17 + airtime * .54 - landing * .18;
+        tail.rotation.x = Math.sin(stride * 2) * .15 * gait + airtime * .35;
+        const blink = Math.max(0, 1 - Math.abs((time + coat % 5) % 4.9 - 3.92) / .105);
+        for (let i = 0; i < 2; i++) {
+            const phase = stride + i * Math.PI;
+            const cycle = Math.sin(phase) * .67 * gait;
+            arms[i].rotation.x = -.84 * sit - cycle * .74 - airtime * (.77 - i * .16) - landing * .25;
+            arms[i].rotation.z = (i * 2 - 1) * (.30 + airtime * .24);
+            legs[i].rotation.x = -1.04 * sit + cycle - airtime * (i ? .69 : .96) - landing * .21;
+            legs[i].position.y = .33 + Math.max(0, -Math.sin(phase)) ** 2 * .067 * gait;
+            ears[i].rotation.x = Math.sin(time * 2.2 + i) * .053 + Math.sin(phase - .91) * .102 * gait + .14 * sit - airtime * .32 + landing * .31;
+            ears[i].rotation.z = (i * 2 - 1) * (-.19 - airtime * .13) + .033 + Math.sin(time * 1.9 + i) * .023;
+            eyes[i].scale.y = 1 - blink * .94;
+        }
+        arms[0].rotation.x -= wave * 2.25;
+        arms[0].rotation.z -= wave * (.46 + Math.sin(time * 13) * .26);
+    }
+    return { root, animate };
+}
+
+export function createWorld(scene) {
+    const kit = modeling();
+    const outside = kit.group(scene);
+    const glowing = new T.MeshStandardMaterial({ color: 0xffd997, emissive: 0xffb56f, emissiveIntensity: .48, roughness: .59 });
+    const landscape = buildLandscape(outside, kit, glowing);
+    const planks = woodenPlanks(kit.random);
+    const building = buildBuildings(outside, kit, glowing, planks);
+    const wheel = buildWheel(outside, kit, glowing, planks);
+    const carousel = buildCarousel(outside, kit, glowing, planks);
+    const harbor = buildHarbor(outside, kit, glowing, planks);
+    const treasureTrail = buildTreasureTrail(outside, kit);
+    const aircraft = buildAirfield(outside, kit, glowing, planks);
+    const roomSurfaces = roomMaterials(kit.random, planks);
+    const rooms = {
+        castle: buildRoom(scene, kit, glowing, building, roomSurfaces, false),
+        treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, true)
+    };
+    const sculpture = rabbitMeshes(kit.random);
+    const player = buildRabbit(scene, kit, sculpture);
+    const residents = [
+        { name: "栗栗", x: 2.44, z: 14.06, rabbit: buildRabbit(outside, kit, sculpture, 0x85a683, 0xb87b66), wave: 0 },
+        { name: "棉棉", x: -12.4, z: 5.75, rabbit: buildRabbit(outside, kit, sculpture, 0xa398bb, 0xe3b47b), wave: 0 }
+    ];
+    for (const [i, resident] of residents.entries()) {
+        resident.rabbit.root.position.set(resident.x, walkHeight(resident.x, resident.z), resident.z);
+        resident.rabbit.root.scale.setScalar(i ? .78 : .86);
+        resident.rabbit.root.rotation.y = i ? .98 : -.36;
+    }
+    kit.flush();
+    return { outside, ...landscape, ...harbor, aircraft, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
+        chime: building.chime, chimeTubes: building.chimeTubes };
+}

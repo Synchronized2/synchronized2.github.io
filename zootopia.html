@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#294e42">
+    <meta name="description" content="从石桥走进绘本小镇，跳木桩、找星星、驾驶双翼飞机。">
+    <title>动物乌托邦</title>
+    <link rel="stylesheet" href="css/zootopia.css">
+    <script defer src="js/vendor/three-r149.min.js"></script>
+    <script type="module" src="js/zootopia.js"></script>
+</head>
+<body>
+    <main class="zoo">
+        <canvas id="zoo-stage" tabindex="0" aria-label="动物乌托邦三维世界"></canvas>
+        <header class="zoo-header">
+            <div>
+                <a class="zoo-back" href="./">← 场景选择</a>
+                <h1>动物乌托邦</h1>
+                <p id="zoo-place">石桥小镇</p>
+                <button id="zoo-hunt" type="button" aria-expanded="false" aria-controls="zoo-guide"><span aria-hidden="true">★</span> <span id="zoo-hunt-progress">小镇寻宝 · 0 / 3</span></button>
+            </div>
+            <nav class="zoo-tools" aria-label="游园工具">
+                <button id="zoo-weather" type="button">晴昼</button>
+                <button id="zoo-map" type="button" aria-expanded="false" aria-controls="zoo-map-panel">地图</button>
+                <button id="zoo-book" type="button" aria-expanded="false" aria-controls="zoo-guide">游园手册 <span id="zoo-count">0</span></button>
+                <button id="zoo-photo" type="button" aria-label="拍照保存">拍照</button>
+            </nav>
+        </header>
+        <div id="zoo-landmarks" class="zoo-landmarks" aria-hidden="true">
+            <span data-place="castle">兔兔城堡</span>
+            <span data-place="treehouse">风铃树屋</span>
+            <span data-place="wheel">星愿摩天轮</span>
+            <span data-place="carousel">云朵木马</span>
+            <span data-place="dock">云湾码头</span>
+            <span data-place="airfield">风铃飞行站</span>
+        </div>
+        <section id="zoo-intro" class="zoo-intro">
+            <button id="zoo-start" type="button" disabled>正在布置小镇…</button>
+            <p id="zoo-hint">走过石桥，去城堡和湖边看看。</p>
+        </section>
+        <div id="zoo-actions" class="zoo-actions" hidden>
+            <button id="zoo-action" type="button" hidden></button>
+            <button id="zoo-view" type="button" hidden>乘客视角</button>
+            <button id="zoo-center" type="button" aria-label="相机回正">回正</button>
+            <button id="zoo-jump" class="zoo-jump" type="button" aria-label="跳跃" hidden>跳</button>
+        </div>
+        <p id="zoo-status" class="zoo-status" role="status" hidden></p>
+        <p id="zoo-keys" class="zoo-keys" hidden>WASD / 方向键移动　·　空格跳跃　·　E 互动　·　拖动观察</p>
+        <div id="zoo-joystick" class="zoo-joystick" aria-hidden="true" hidden><span></span></div>
+        <div id="zoo-pad" class="zoo-pad" aria-label="方向控制" hidden>
+            <button type="button" data-move="up" aria-label="前进">↑</button>
+            <button type="button" data-move="left" aria-label="向左">←</button>
+            <button type="button" data-move="down" aria-label="后退">↓</button>
+            <button type="button" data-move="right" aria-label="向右">→</button>
+        </div>
+        <section id="zoo-map-panel" class="zoo-panel" aria-labelledby="zoo-map-title" hidden>
+            <button type="button" class="zoo-dismiss" aria-label="关闭地图">×</button>
+            <h2 id="zoo-map-title">小镇地图</h2>
+            <canvas id="zoo-map-art" width="420" height="300" aria-label="标有设施和当前位置的小镇地图"></canvas>
+            <div class="zoo-places" aria-label="目的地">
+                <button type="button" data-destination="castle">兔兔城堡</button>
+                <button type="button" data-destination="treehouse">风铃树屋</button>
+                <button type="button" data-destination="wheel">星愿摩天轮</button>
+                <button type="button" data-destination="carousel">云朵木马</button>
+                <button type="button" data-destination="dock">云湾码头</button>
+                <button type="button" data-destination="airfield">风铃飞行站</button>
+            </div>
+        </section>
+        <section id="zoo-guide" class="zoo-panel" aria-labelledby="zoo-guide-title" hidden>
+            <button type="button" class="zoo-dismiss" aria-label="关闭手册">×</button>
+            <h2 id="zoo-guide-title">游园手册</h2>
+            <div class="zoo-treasure">
+                <strong>小镇寻宝 <span id="zoo-star-count">0 / 3</span></strong>
+                <p id="zoo-hunt-clue"></p>
+            </div>
+            <ul id="zoo-stamps" class="zoo-stamps"></ul>
+        </section>
+    </main>
+</body>
+</html>

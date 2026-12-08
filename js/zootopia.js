@@ -1,0 +1,1068 @@
+import { createWorld, walkHeight, walkingSurface, keepTreeOutsideCamera, treehouseChime, places, inLake, lake, dockPoint, spawn,
+    stumpAt, treasureStart, treasures } from "./zootopia-world.js";
+import { airfield, createFlight, keepHangarOutsideCamera } from "./zootopia-flight.js";
+import { createSky, sunDirection } from "./zootopia-sky.js";
+
+const T = window.THREE;
+const get = id => document.getElementById("zoo-" + id);
+const canvas = get("stage");
+const startButton = get("start");
+const actionButton = get("action");
+const jumpButton = get("jump");
+const viewButton = get("view");
+const mapPanel = get("map-panel");
+const guide = get("guide");
+const joystick = get("joystick");
+const labels = [...get("landmarks").children];
+const stampNames = {
+    castle: "到兔兔城堡做客", treehouse: "探访风铃树屋", wheel: "坐一次星愿摩天轮",
+    carousel: "骑一次云朵木马",
+    dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
+    treasure: "集齐小镇的三颗星星"
+};
+const flightActions = { takeoff: "正在起飞", cruise: "返回飞行站", landing: "自动返航中" };
+const flightLabels = { takeoff: "起飞", cruise: "巡航", landing: "返航" };
+const weather = [
+    {
+        name: "晴昼", sky: 0xd3e3d0, zenith: 0x78b1c5, cloud: 0xfff3d8, sunHeight: sunDirection.y, night: 0,
+        ambient: 1.20, fill: 0xfff5df, sun: 1.67, color: 0xffe8c5, fog: .0105, glass: .32, lamps: 0, water: 1
+    },
+    {
+        name: "黄昏", sky: 0xf3b789, zenith: 0x736eaa, cloud: 0xffd2aa, sunHeight: .12, night: .06,
+        ambient: .95, fill: 0xf1dbfb, sun: 1.20, color: 0xffbd8f, fog: .0115, glass: .98, lamps: .92, water: .63
+    },
+    {
+        name: "星夜", sky: 0x344f69, zenith: 0x102241, cloud: 0x38587d, sunHeight: -.35, night: 1,
+        ambient: .76, fill: 0xc0d5fb, sun: .55, color: 0xaecbff, fog: .0135, glass: 1.80, lamps: 3.05, water: .34
+    }
+];
+const wheelCameraYaw = .80;
+const carouselCameraYaw = 1.14;
+const carouselMelody = [
+    [523.25, 659.25, 783.99, 659.25, 587.33, 698.46],
+    [659.25, 783.99, 880, 783.99, 659.25, 523.25]
+];
+
+function begin() {
+    T.ColorManagement.legacyMode = false;
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.outputEncoding = T.sRGBEncoding;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFShadowMap;
+
+    const scene = new T.Scene();
+    scene.background = new T.Color(weather[0].sky);
+    scene.fog = new T.FogExp2(weather[0].sky, .0105);
+    const camera = new T.PerspectiveCamera(47, 1, .08, 235);
+    const sky = createSky(scene, weather[0]);
+    const fill = new T.HemisphereLight(0xfff5df, 0xa7ab91, weather[0].ambient);
+    scene.add(fill);
+    const sun = new T.DirectionalLight(weather[0].color, weather[0].sun);
+    sun.position.set(-17, 27, 20);
+    sun.castShadow = true;
+    const shadowSize = innerWidth < 700 ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    sun.shadow.radius = 2.1;
+    Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 29, bottom: -29, near: 1, far: 72 });
+    sun.shadow.bias = -.00045;
+    sun.shadow.normalBias = .023;
+    scene.add(sun, sun.target);
+    const roomLight = new T.PointLight(0xffbd81, 2.65, 16, 1.5);
+    roomLight.visible = false;
+    scene.add(roomLight);
+    const lanterns = [[-5,1.5,-1.55],[-1.9,1.9,11.7],[-14.1,1.65,6.1],[8.75,1.73,4.4],[6.18,1.94,14.18],
+        [12,1.64,2.5],[-13.6,2.32,17.85],[-5.88,2.85,13.54]].map(([x,y,z]) => {
+        const lamp = new T.PointLight(0xffc489, 0, 7.8, 1.5);
+        lamp.position.set(x, y, z);
+        scene.add(lamp);
+        return lamp;
+    });
+
+    const world = createWorld(scene);
+    const player = world.player.root;
+    const flight = createFlight(world.aircraft);
+    const wanted = new T.Vector3();
+    const look = new T.Vector3();
+    const lastLook = new T.Vector3();
+    const anchor = new T.Vector3();
+    const projected = new T.Vector3();
+    const desiredColor = new T.Color();
+    const playerKeys = new Set();
+    const touchKeys = new Map();
+    const stick = { id: null, x: 0, y: 0, reach: 0, horizontal: 0, forward: 0 };
+    const stamps = new Set();
+    const storageKey = "zootopia-guide-v1";
+    let foundStars = 0;
+    try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        for (const id of saved) {
+            if (Object.hasOwn(stampNames, id)) stamps.add(id);
+        }
+        foundStars = stamps.has("treasure") ? treasures.length :
+            treasures.findIndex(site => !saved.includes("star-" + site.id));
+        if (foundStars === -1) foundStars = treasures.length;
+        if (foundStars === treasures.length) stamps.add("treasure");
+    } catch {
+        // The game still runs in a browsing session without persistent storage.
+    }
+
+    let mode = "intro";
+    let room = null;
+    let hint = null;
+    let passenger = false;
+    let cameraYaw = .11;
+    let tilt = .32;
+    let zoom = 1;
+    let sway = 0;
+    let turning = 0;
+    let walkYaw = Math.PI;
+    const jump = { progress: 1, height: 0, peak: .99, landing: 0, from: 0 };
+    let perch = 0;
+    let nearbyResident;
+    let weatherIndex = 0;
+    let wheelPhase = 0;
+    let wheelReturn = null;
+    let nextCarouselPhrase = 0;
+    let carouselPhrase = 0;
+    let boatYaw = Math.PI / 2;
+    let boatSpeed = 0;
+    let boatTravel = 0;
+    let boatRoll = 0;
+    let boatPitch = 0;
+    let chimeAt = -Infinity;
+    let chimeAudio;
+    let elapsed = 0;
+    let clock = performance.now();
+    let messageUntil = 0;
+    let frameRequested = 0;
+    let contextLost = false;
+    let focusAfterPanel = null;
+    let renderMapAt = 0;
+    let lastAction = "";
+    const walkKeys = get("keys").textContent;
+    player.position.set(spawn.x, 0, spawn.z);
+    player.rotation.y = walkYaw;
+    world.boat.rotation.y = boatYaw;
+
+    function notice(message, seconds = 2.7) {
+        get("status").textContent = message;
+        get("status").hidden = false;
+        messageUntil = elapsed + seconds;
+    }
+    function renderGuide() {
+        get("count").textContent = stamps.size;
+        const starCount = foundStars + " / " + treasures.length;
+        get("star-count").textContent = starCount;
+        get("hunt-progress").textContent = "小镇寻宝 · " + starCount;
+        get("hunt-clue").textContent = treasures[foundStars]?.clue ?? "三颗星星都找到啦！";
+        get("stamps").replaceChildren(...Object.entries(stampNames).map(([id, title]) => {
+            const item = document.createElement("li");
+            item.textContent = title;
+            item.classList.toggle("is-earned", stamps.has(id));
+            item.setAttribute("aria-label", title + (stamps.has(id) ? "，已完成" : "，待完成"));
+            return item;
+        }));
+    }
+    function saveGuide() {
+        const stars = treasures.slice(0, foundStars).map(site => "star-" + site.id);
+        try { localStorage.setItem(storageKey, JSON.stringify([...stamps, ...stars])); } catch {}
+    }
+    function stamp(id) {
+        if (stamps.has(id)) return;
+        stamps.add(id);
+        saveGuide();
+        renderGuide();
+        notice("手册新印章 · " + stampNames[id]);
+    }
+    renderGuide();
+
+    const bindings = {
+        ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+        ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right"
+    };
+    function isDown(command) {
+        for (const key of playerKeys) if (bindings[key] === command) return true;
+        for (const key of touchKeys.values()) if (key === command) return true;
+        return false;
+    }
+    function clearInput() {
+        playerKeys.clear();
+        touchKeys.clear();
+        releaseStick();
+    }
+    function openPanel(panel, trigger) {
+        clearInput();
+        mapPanel.hidden = panel !== mapPanel;
+        guide.hidden = panel !== guide;
+        get("map").setAttribute("aria-expanded", String(panel === mapPanel));
+        get("book").setAttribute("aria-expanded", String(panel === guide));
+        get("hunt").setAttribute("aria-expanded", String(panel === guide));
+        if (panel) {
+            focusAfterPanel = trigger;
+            panel.querySelector(".zoo-dismiss").focus();
+            if (panel === mapPanel) drawMap();
+        } else {
+            focusAfterPanel?.focus();
+            focusAfterPanel = null;
+        }
+        updateInterface();
+    }
+    function togglePanel(panel, trigger) {
+        openPanel(panel.hidden ? panel : null, trigger);
+    }
+    get("map").addEventListener("click", () => togglePanel(mapPanel, get("map")));
+    get("book").addEventListener("click", () => togglePanel(guide, get("book")));
+    get("hunt").addEventListener("click", () => togglePanel(guide, get("hunt")));
+    for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
+
+    function orientCamera() {
+        cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
+            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : room ? .27 : .045;
+        tilt = mode === "intro" ? .32 : room ? .11 : .23;
+        zoom = 1;
+        passenger = false;
+        player.visible = true;
+    }
+    function start() {
+        mode = "walk";
+        clearInput();
+        startButton.closest("section").hidden = true;
+        get("landmarks").hidden = true;
+        get("actions").hidden = false;
+        enableSound();
+        canvas.focus({ preventScroll: true });
+        orientCamera();
+        notice(treasures[foundStars] ? "去石桥南岸找栗栗，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
+        updateInterface();
+    }
+    startButton.addEventListener("click", start);
+    get("center").addEventListener("click", () => {
+        orientCamera();
+        if (mode === "wheel" || mode === "flight" || mode === "carousel") updateCamera(1, true);
+    });
+    get("weather").addEventListener("click", () => {
+        weatherIndex = (weatherIndex + 1) % weather.length;
+        get("weather").textContent = weather[weatherIndex].name;
+    });
+
+    function enterRoom(id) {
+        room = id;
+        world.outside.visible = false;
+        world.rooms[id].room.visible = true;
+        const origin = world.rooms[id].room.position.x;
+        player.position.set(origin, .02, 3.32);
+        walkYaw = Math.PI;
+        player.rotation.y = walkYaw;
+        roomLight.position.set(origin - 1.18, 1.3, -4.8);
+        roomLight.visible = true;
+        clearInput();
+        orientCamera();
+        updateFieldOfView();
+        updateCamera(1, true);
+        stamp(id);
+    }
+    function leaveRoom() {
+        const place = places[room];
+        world.rooms[room].room.visible = false;
+        world.outside.visible = true;
+        roomLight.visible = false;
+        room = null;
+        player.position.set(place.x, 0, place.z + .42);
+        walkYaw = 0;
+        player.rotation.y = walkYaw;
+        clearInput();
+        orientCamera();
+        updateFieldOfView();
+        updateCamera(1, true);
+    }
+    function stepOff(id) {
+        scene.add(player);
+        const place = places[id];
+        const z = place.z + (id === "wheel" ? .36 : 0);
+        player.position.set(place.x, walkHeight(place.x, z), z);
+        player.scale.setScalar(1);
+        walkYaw = 0;
+        player.rotation.set(0, walkYaw, 0);
+        mode = "walk";
+        clearInput();
+        orientCamera();
+        updateCamera(1, true);
+    }
+    function setFlightControls(active) {
+        get("keys").textContent = active ? "W / ↑ 爬升　S / ↓ 下降　A D / ← → 转向" : walkKeys;
+        const controls = {
+            up: ["升", "↑", "爬升", "前进"], down: ["降", "↓", "下降", "后退"],
+            left: ["←", "←", "左转", "向左"], right: ["→", "→", "右转", "向右"]
+        };
+        for (const button of get("pad").children) {
+            const [flightText, walkText, flightLabel, walkLabel] = controls[button.dataset.move];
+            button.textContent = active ? flightText : walkText;
+            button.setAttribute("aria-label", active ? flightLabel : walkLabel);
+        }
+    }
+    function distanceToDock() {
+        const point = world.boat.position;
+        return Math.hypot(point.x - dockPoint.x, point.z - dockPoint.z);
+    }
+    function canMoor(distance) {
+        return distance <= 2.5 && Math.abs(boatSpeed) <= 1.25;
+    }
+    function enableSound() {
+        if (!window.AudioContext) return;
+        try {
+            chimeAudio ??= new window.AudioContext();
+            chimeAudio.resume().catch(() => {});
+        } catch {}
+    }
+    function playNotes(pitches, interval = .14, volumeLevel = .09) {
+        if (!chimeAudio) return;
+        try {
+            const output = chimeAudio.destination;
+            for (const [i, pitch] of pitches.entries()) {
+                const start = chimeAudio.currentTime + .04 + i * interval;
+                const bell = chimeAudio.createOscillator();
+                const volume = chimeAudio.createGain();
+                bell.type = "sine";
+                bell.frequency.value = pitch;
+                volume.gain.setValueAtTime(.0001, start);
+                volume.gain.exponentialRampToValueAtTime(volumeLevel / (1 + i * .38), start + .022);
+                volume.gain.exponentialRampToValueAtTime(.0001, start + .97);
+                bell.connect(volume).connect(output);
+                bell.start(start);
+                bell.stop(start + 1);
+            }
+        } catch {
+            // The interaction still has a visual response if sound is unavailable.
+        }
+    }
+    function ringChime() {
+        chimeAt = elapsed;
+        notice("风吹过树梢，响起一串铃声。");
+        enableSound();
+        playNotes([783.99, 1046.5, 1174.66, 1567.98]);
+    }
+    function interact() {
+        if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
+        if (mode === "walk" && jump.progress < 1) return;
+        if (mode === "wheel") {
+            if (wheelReturn) return;
+            const delta = Math.atan2(-Math.sin(wheelPhase), Math.cos(wheelPhase));
+            const duration = Math.max(.58, Math.abs(delta) / .82);
+            wheelReturn = { phase: wheelPhase, delta, duration, start: elapsed };
+            notice("吊舱正返回站台…", duration + .1);
+        } else if (mode === "carousel") {
+            if (world.carousel.returning) return;
+            world.carousel.stopAtEntrance();
+            notice("木马正返回登乘口。", 3);
+        } else if (mode === "flight") {
+            if (flight.phase !== "cruise") return;
+            flight.returnHome();
+            notice("飞机将自动对准跑道，减速降落。", 4);
+        } else if (mode === "boat") {
+            if (!canMoor(distanceToDock())) {
+                notice("开到码头边，减速后就能系缆。");
+                return;
+            }
+            world.boat.position.set(dockPoint.x, -.06, dockPoint.z);
+            boatYaw = Math.PI / 2;
+            boatSpeed = 0;
+            boatTravel = 0;
+            world.wake.clear();
+            world.mooring.visible = true;
+            stepOff("dock");
+            stamp("dock");
+        } else if (room && hint === "exit") {
+            leaveRoom();
+        } else if (room && hint === "hearth") {
+            notice("炉火把房间照暖了。");
+        } else if (hint === "resident") {
+            notice(nearbyResident.name + "说：“" + (treasures[foundStars]?.clue ?? "星星找齐了，来湖边看看风景吧！") + "”", 5);
+        } else if (hint === "chime") {
+            if (elapsed - chimeAt > 1.4) ringChime();
+        } else if (hint === "castle" || hint === "treehouse") {
+            enterRoom(hint);
+        } else if (hint === "wheel") {
+            mode = "wheel";
+            world.wheel.cabins[0].seat.add(player);
+            player.position.set(0, 0, 0);
+            player.rotation.set(0, 0, 0);
+            player.scale.setScalar(.68);
+            clearInput();
+            orientCamera();
+            updateCamera(1, true);
+            stamp("wheel");
+        } else if (hint === "carousel") {
+            mode = "carousel";
+            world.carousel.rider.seat.add(player);
+            player.position.set(0, 0, 0);
+            player.rotation.set(0, 0, 0);
+            player.scale.setScalar(.73);
+            clearInput();
+            orientCamera();
+            enableSound();
+            carouselPhrase = 0;
+            nextCarouselPhrase = elapsed;
+            updateCamera(1, true);
+        } else if (hint === "airfield") {
+            mode = "flight";
+            world.aircraft.seat.add(player);
+            player.position.set(0, 0, 0);
+            player.rotation.set(0, 0, 0);
+            player.scale.setScalar(.63);
+            clearInput();
+            orientCamera();
+            setFlightControls(true);
+            flight.depart();
+            updateCamera(1, true);
+        } else if (hint === "dock") {
+            mode = "boat";
+            world.mooring.visible = false;
+            world.boat.add(player);
+            player.position.set(0, .47, -.58);
+            player.rotation.set(0, 0, 0);
+            clearInput();
+            orientCamera();
+            notice("前进和后退控制速度，左右转向。");
+        }
+        updateInterface();
+    }
+    actionButton.addEventListener("click", interact);
+    viewButton.addEventListener("click", () => {
+        passenger = !passenger;
+        if (mode === "wheel" || mode === "flight" || mode === "carousel") {
+            player.visible = !passenger;
+            updateCamera(1, true);
+        }
+        updateInterface();
+    });
+
+    for (const button of mapPanel.querySelectorAll("[data-destination]")) {
+        button.addEventListener("click", () => {
+            const place = places[button.dataset.destination];
+            if (mode !== "walk" && mode !== "intro") {
+                openPanel(null);
+                notice("结束当前乘坐，再前往其他地点。");
+                return;
+            }
+            if (mode === "intro") start();
+            if (room) leaveRoom();
+            jump.progress = 1;
+            jump.height = jump.landing = perch = 0;
+            player.position.set(place.x, walkHeight(place.x, place.z), place.z);
+            walkYaw = Math.PI;
+            player.rotation.y = walkYaw;
+            orientCamera();
+            updateCamera(1, true);
+            updateInterface();
+            openPanel(null);
+            canvas.focus({ preventScroll: true });
+        });
+    }
+
+    function nearestPlace() {
+        nearbyResident = null;
+        if (room) {
+            const x = player.position.x - world.rooms[room].room.position.x;
+            const z = player.position.z;
+            if (Math.hypot(x, z - 5.18) < 1.95) return "exit";
+            if (Math.hypot(x + 1.15, z + 4.62) < 1.35) return "hearth";
+            return null;
+        }
+        if (player.position.y > 1.0) {
+            const nearChime = Math.abs(player.position.y - treehouseChime.y) < .19 &&
+                Math.hypot(player.position.x - treehouseChime.x, player.position.z - treehouseChime.z) < 1.21;
+            return nearChime ? "chime" : null;
+        }
+        const { x, z } = player.position;
+        if (Math.abs(x - airfield.parkX) < 2.75 && Math.abs(z - airfield.runwayZ) < 2.60) return "airfield";
+        let best = 1.78, id = null;
+        for (const [key, place] of Object.entries(places)) {
+            const distance = Math.hypot(player.position.x - place.x, player.position.z - place.z);
+            if (distance < best) { best = distance; id = key; }
+        }
+        if (!id) {
+            nearbyResident = world.residents.find(({ rabbit }) =>
+                Math.hypot(x - rabbit.root.position.x, z - rabbit.root.position.z) < 1.85);
+            if (nearbyResident) return "resident";
+        }
+        return id;
+    }
+    function updateInterface() {
+        hint = mode === "walk" && jump.progress === 1 ? nearestPlace() : null;
+        const distance = mode === "boat" ? distanceToDock() : 0;
+        const moored = canMoor(distance);
+        const action = mode === "flight" ? flightActions[flight.phase] :
+            mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
+            mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
+            hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "chime" ? "听风铃" :
+                hint === "resident" ? "和" + nearbyResident.name + "打招呼" : places[hint]?.action || "";
+        if (action !== lastAction) {
+            actionButton.textContent = action;
+            actionButton.hidden = !action;
+            actionButton.disabled = (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
+                (mode === "carousel" && world.carousel.returning);
+            lastAction = action;
+        }
+        viewButton.hidden = mode === "intro" || mode === "walk";
+        const viewText = passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
+        if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
+        const panelOpen = !mapPanel.hidden || !guide.hidden;
+        get("pad").hidden = panelOpen || (mode !== "boat" && (mode !== "flight" || flight.phase !== "cruise"));
+        joystick.hidden = panelOpen || mode !== "walk";
+        jumpButton.hidden = panelOpen || mode !== "walk";
+        get("keys").hidden = mode === "intro";
+        const outdoorsOnTree = mode === "walk" && !room && player.position.y - jump.height - perch > 1.0;
+        const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
+            places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
+        const location = mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
+            mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
+        const locationLabel = get("place");
+        if (locationLabel.textContent !== location) locationLabel.textContent = location;
+    }
+
+    function startJump() {
+        if (mode !== "walk" || jump.progress < 1 || !mapPanel.hidden || !guide.hidden) return;
+        const { x, z } = player.position;
+        const inHangar = Math.abs(x - airfield.hangarX) < airfield.hangarWidth / 2 &&
+            Math.abs(z - airfield.hangarZ) < airfield.hangarDepth / 2;
+        jump.peak = room || inHangar ? .74 : .99;
+        jump.progress = jump.landing = 0;
+        jump.from = perch;
+        jump.height = perch;
+        perch = 0;
+        if (chimeAudio?.state !== "running") enableSound();
+    }
+    jumpButton.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        startJump();
+    });
+    jumpButton.addEventListener("click", event => {
+        if (event.detail === 0) startJump();
+    });
+
+    window.addEventListener("keydown", event => {
+        if (event.key === "Escape") { openPanel(null); return; }
+        if (event.altKey || event.ctrlKey || event.metaKey || !mapPanel.hidden || !guide.hidden || mode === "intro") return;
+        if ((event.code === "Space" || event.key === " ") && mode === "walk") {
+            const target = event.target;
+            if (target?.closest?.("input, textarea, select, [contenteditable]") ||
+                target?.matches?.("button:focus-visible, a:focus-visible")) return;
+            event.preventDefault();
+            if (!event.repeat) startJump();
+            return;
+        }
+        if (event.code === "KeyE" && !event.repeat) interact();
+        if (event.code === "ShiftLeft" || event.code === "ShiftRight") playerKeys.add(event.code);
+        if (bindings[event.code]) {
+            event.preventDefault();
+            playerKeys.add(event.code);
+        }
+    });
+    window.addEventListener("keyup", event => playerKeys.delete(event.code));
+    window.addEventListener("blur", clearInput);
+    for (const button of get("pad").children) {
+        button.addEventListener("pointerdown", event => {
+            button.setPointerCapture(event.pointerId);
+            touchKeys.set(event.pointerId, button.dataset.move);
+        });
+        for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+            button.addEventListener(type, event => touchKeys.delete(event.pointerId));
+        }
+    }
+    function releaseStick() {
+        const id = stick.id;
+        stick.id = null;
+        stick.horizontal = stick.forward = 0;
+        joystick.style.setProperty("--stick-x", "0px");
+        joystick.style.setProperty("--stick-y", "0px");
+        if (id !== null && joystick.hasPointerCapture(id)) joystick.releasePointerCapture(id);
+    }
+    function moveStick(event) {
+        if (event.pointerId !== stick.id) return;
+        const x = (event.clientX - stick.x) / stick.reach;
+        const y = (event.clientY - stick.y) / stick.reach;
+        const length = Math.hypot(x, y);
+        const strength = T.MathUtils.clamp((length - .14) / .86, 0, 1);
+        const factor = strength / Math.max(length, .001);
+        stick.horizontal = x * factor;
+        stick.forward = -y * factor;
+        joystick.style.setProperty("--stick-x", stick.horizontal * stick.reach + "px");
+        joystick.style.setProperty("--stick-y", -stick.forward * stick.reach + "px");
+    }
+    joystick.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || stick.id !== null || joystick.hidden) return;
+        const box = joystick.getBoundingClientRect();
+        stick.id = event.pointerId;
+        stick.x = box.left + box.width / 2;
+        stick.y = box.top + box.height / 2;
+        stick.reach = box.width * .34;
+        joystick.setPointerCapture(event.pointerId);
+        moveStick(event);
+    });
+    joystick.addEventListener("pointermove", moveStick);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        joystick.addEventListener(type, event => {
+            if (event.pointerId === stick.id) releaseStick();
+        });
+    }
+    let drag = null;
+    canvas.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || drag) return;
+        canvas.setPointerCapture(event.pointerId);
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    canvas.addEventListener("pointermove", event => {
+        if (drag?.id !== event.pointerId) return;
+        cameraYaw -= (event.clientX - drag.x) * .006;
+        const minTilt = mode === "wheel" && passenger ? -.46 : .10;
+        tilt = T.MathUtils.clamp(tilt + (event.clientY - drag.y) * .005, minTilt, .91);
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        canvas.addEventListener(type, event => { if (drag?.id === event.pointerId) drag = null; });
+    }
+    canvas.addEventListener("wheel", event => {
+        event.preventDefault();
+        const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1);
+        zoom = T.MathUtils.clamp(zoom * Math.exp(T.MathUtils.clamp(delta, -150, 150) * .0014), .62, 1.69);
+    }, { passive: false });
+
+    function walk(dt, horizontal, forward) {
+        const length = Math.hypot(horizontal, forward);
+        if (!length) {
+            sway = T.MathUtils.damp(sway, 0, 13, dt);
+            turning = T.MathUtils.damp(turning, 0, 11, dt);
+            return;
+        }
+        const dx = (Math.cos(cameraYaw) * horizontal - Math.sin(cameraYaw) * forward) / Math.max(1, length);
+        const dz = (-Math.sin(cameraYaw) * horizontal - Math.cos(cameraYaw) * forward) / Math.max(1, length);
+        const p = player.position;
+        const climbing = !room && p.y > .6;
+        const running = playerKeys.has("ShiftLeft") || playerKeys.has("ShiftRight");
+        const speed = climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
+        const oldX = p.x, oldZ = p.z;
+        const surface = room ? (x, z) => {
+            const local = x - world.rooms[room].room.position.x;
+            if (Math.abs(local) > 5.03 || Math.abs(z) > 5.39) return null;
+            if (local > 3.80 && Math.abs(z - .1) < 1.8) return null;
+            return Math.hypot(local + 1.44, z - .65) > .89 ? .045 : null;
+        } : (x, z, height) => {
+            const stump = stumpAt(x, z);
+            if (stump && jump.height + perch < stump.height - .025) return null;
+            return walkingSurface(x, z, height);
+        };
+        const x = p.x + dx * speed * dt;
+        const z = p.z + dz * speed * dt;
+        const height = surface(x, z, p.y);
+        if (height !== null) {
+            p.set(x, height, z);
+        } else {
+            const side = surface(x, p.z, p.y);
+            if (side !== null) p.set(x, side, p.z);
+            const straight = surface(p.x, z, p.y);
+            if (straight !== null) p.set(p.x, straight, z);
+        }
+        const traveled = Math.hypot(p.x - oldX, p.z - oldZ);
+        sway = T.MathUtils.damp(sway, dt > 0 ? traveled / (dt * 4.8) : 0, 14, dt);
+        const turn = Math.atan2(dx, dz) - walkYaw;
+        const turnAngle = Math.atan2(Math.sin(turn), Math.cos(turn));
+        turning = T.MathUtils.damp(turning, T.MathUtils.clamp(turnAngle, -.82, .82), 12, dt);
+        walkYaw += turnAngle * (1 - Math.exp(-dt * 10));
+        player.rotation.y = walkYaw;
+    }
+    function cruise(dt, horizontal, forward) {
+        boatSpeed = T.MathUtils.damp(boatSpeed, forward > 0 ? 4.7 : forward < 0 ? -2 : 0, 2.8, dt);
+        const turn = horizontal * dt * (Math.abs(boatSpeed) > .12 ? 1.16 : .66);
+        boatYaw -= turn;
+        cameraYaw -= turn;
+        const p = world.boat.position;
+        const x = p.x + Math.sin(boatYaw) * boatSpeed * dt;
+        const z = p.z + Math.cos(boatYaw) * boatSpeed * dt;
+        if (inLake(x, z, 1.04)) {
+            p.x = x;
+            p.z = z;
+            boatTravel = boatSpeed;
+        } else {
+            boatSpeed = T.MathUtils.damp(boatSpeed, 0, 17, dt);
+            boatTravel = 0;
+        }
+    }
+
+    function updateWalking(dt, horizontal, forward) {
+        const p = player.position;
+        const previousLift = jump.height;
+        p.y -= previousLift + perch;
+        walk(dt, horizontal, forward);
+        const stump = room ? null : stumpAt(p.x, p.z);
+        if (jump.progress < 1) {
+            jump.progress = Math.min(1, jump.progress + dt / .68);
+            const t = jump.progress;
+            jump.height = (jump.from + 4 * jump.peak * t) * (1 - t);
+            if (stump && t > .48 && previousLift >= stump.height - .025 && jump.height <= stump.height) {
+                perch = stump.height;
+                jump.progress = 1;
+            }
+            if (jump.progress === 1) {
+                jump.height = 0;
+                jump.landing = 1;
+                if (!stump && jump.from > 0 && foundStars === 0 && p.x > 3.22 && p.x < 6.45 && Math.abs(p.z - treasureStart.z) < .72) {
+                    p.set(treasureStart.x, 0, treasureStart.z);
+                    clearInput();
+                    notice("回到木桩起点，再试一次吧。");
+                }
+            }
+        } else {
+            perch = stump?.height ?? 0;
+            jump.landing = Math.max(0, jump.landing - dt / .21);
+        }
+        p.y += jump.height + perch;
+        if (room || !guide.hidden || !mapPanel.hidden) return;
+        const site = treasures[foundStars];
+        if (!site || p.y < site.floor || Math.abs(p.y + .93 - site.y) > .72 ||
+            Math.hypot(p.x - site.x, p.z - site.z) > site.reach) return;
+        if (site.id === "bridge" && perch < site.floor) return;
+        foundStars++;
+        world.treasureTrail.burst(site);
+        playNotes([987.77, 1318.51, 1567.98], .086);
+        if (foundStars === treasures.length) {
+            stamp("treasure");
+        } else {
+            saveGuide();
+            renderGuide();
+            notice("找到" + site.name + "！" + treasures[foundStars].clue, 5);
+        }
+    }
+
+    function updateCamera(dt, snap = false) {
+        player.getWorldPosition(anchor);
+        if (mode === "walk") anchor.y -= jump.height * .52 * Math.min(zoom, 1);
+        if (mode === "intro") {
+            const angle = cameraYaw + .11;
+            const distance = (camera.aspect < .9 ? Math.max(50, 32 / camera.aspect) : 41) * zoom;
+            wanted.set(Math.sin(angle) * distance, 6 + distance * Math.sin(tilt + .18) - sky.night * 8.3, Math.cos(angle) * distance);
+            look.set(-2.6, 4.0 + sky.night * 7.8, 1.5);
+        } else if (mode === "flight") {
+            const { plane, view } = world.aircraft;
+            if (passenger) {
+                view.getWorldPosition(wanted);
+                look.set(Math.sin(cameraYaw) * 6, (.23 - tilt) * 5 - .53, Math.cos(cameraYaw) * 6);
+                look.applyQuaternion(plane.quaternion).add(wanted);
+            } else {
+                const height = plane.position.y;
+                const chase = T.MathUtils.smoothstep(height, 1, 10);
+                const azimuth = flight.heading + T.MathUtils.lerp(-1.28, -2.77, chase) + cameraYaw;
+                const distance = (7.65 + chase * .8) * zoom;
+                look.copy(anchor);
+                look.y += .32 + chase * sky.night * .36;
+                wanted.set(look.x + Math.sin(azimuth) * distance, look.y + 1.15 + Math.sin(tilt) * distance - chase * sky.night * 1.25,
+                    look.z + Math.cos(azimuth) * distance);
+            }
+        } else if (mode === "carousel") {
+            const ride = world.carousel;
+            if (passenger) {
+                ride.rider.view.getWorldPosition(wanted);
+                const yaw = ride.angle + cameraYaw - carouselCameraYaw + .27;
+                look.set(wanted.x + Math.sin(yaw) * 6, wanted.y + (.23 - tilt) * 4, wanted.z + Math.cos(yaw) * 6);
+            } else {
+                look.copy(ride.root.position).lerp(anchor, .23);
+                look.y = 2.26;
+                const distance = Math.min(15, 9.1 * Math.max(1, .68 / camera.aspect)) * zoom;
+                wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + .31 + Math.sin(tilt) * distance,
+                    look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
+            }
+        } else if (mode === "wheel" && passenger) {
+            world.wheel.cabins[0].view.getWorldPosition(wanted);
+            const x = lake.x - 5.6 - wanted.x, z = lake.z + 1.2 - wanted.z;
+            const azimuth = cameraYaw - wheelCameraYaw + Math.atan2(x, z);
+            const fall = (wanted.y - .3) / Math.max(14, Math.hypot(x, z));
+            look.set(wanted.x + Math.sin(azimuth) * 6, wanted.y + (.23 - tilt - fall) * 6, wanted.z + Math.cos(azimuth) * 6);
+        } else if (passenger) {
+            const azimuth = cameraYaw - Math.PI;
+            const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
+            wanted.set(anchor.x + dx * .27, anchor.y + .82, anchor.z + dz * .27);
+            look.set(wanted.x + dx * 6, wanted.y + (.32 - tilt) * 4, wanted.z + dz * 6);
+        } else {
+            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
+            look.copy(anchor);
+            look.y += mode === "wheel" ? .55 : .92;
+            wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
+                look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
+            if (room) {
+                const origin = world.rooms[room].room.position.x;
+                wanted.x = T.MathUtils.clamp(wanted.x, origin - 5.2, origin + 5.2);
+                wanted.z = T.MathUtils.clamp(wanted.z, -5.6, 5.6);
+                wanted.y = Math.min(3.99, wanted.y);
+                look.x -= Math.sin(cameraYaw) * .65;
+                look.z -= Math.cos(cameraYaw) * .65;
+            } else if (mode === "walk") {
+                keepTreeOutsideCamera(look, wanted);
+                keepHangarOutsideCamera(look, wanted);
+            }
+        }
+        const blend = snap || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
+        camera.position.lerp(wanted, blend);
+        lastLook.lerp(look, blend);
+        camera.lookAt(lastLook);
+        camera.updateMatrixWorld();
+        sky.centerOn(camera);
+    }
+
+    function drawMap() {
+        const map = get("map-art");
+        const context = map.getContext("2d");
+        const project = (x, z) => [200 + x * 6.2, 139 + z * 5.25];
+        context.fillStyle = "#d9ddad";
+        context.fillRect(0, 0, map.width, map.height);
+        context.fillStyle = "#81b6aa";
+        context.beginPath();
+        context.ellipse(...project(lake.x, lake.z), lake.rx * 6.2, lake.rz * 5.25, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillRect(0, project(0, 8)[1] - 8.7, project(10, 0)[0], 17.4);
+        context.strokeStyle = "#f7e7c3";
+        context.lineWidth = 12;
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        for (const path of world.paths) {
+            context.beginPath();
+            for (const [i, [x, z]] of path.entries()) {
+                if (i === 0) context.moveTo(...project(x, z));
+                else context.lineTo(...project(x, z));
+            }
+            context.stroke();
+        }
+        for (const place of Object.values(places)) {
+            const [x, y] = project(place.x, place.z);
+            context.fillStyle = "#326253";
+            context.beginPath();
+            context.arc(x, y, 6.2, 0, Math.PI * 2);
+            context.fill();
+            context.font = "bold 12px sans-serif";
+            context.fillStyle = "#244638";
+            context.fillText(place.name, x + 9, y - 9);
+        }
+        const site = treasures[foundStars];
+        if (site) {
+            const [x, y] = project(site.x, site.z);
+            context.font = "bold 21px sans-serif";
+            context.fillStyle = "#b66b22";
+            context.fillText("★", x - 8, y + 3);
+        }
+        const actor = room ? places[room] : player.getWorldPosition(anchor);
+        const [x, y] = project(actor.x, actor.z);
+        context.fillStyle = "#af5948";
+        context.strokeStyle = "#fff7df";
+        context.lineWidth = 2.4;
+        context.beginPath();
+        context.arc(x, y, 6.8, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+    }
+
+    function updateFieldOfView() {
+        camera.fov = camera.aspect < .85 ? (room ? 66 : 58) : (room ? 50 : 47);
+        camera.updateProjectionMatrix();
+    }
+    function resize() {
+        const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
+        camera.aspect = width / height;
+        updateFieldOfView();
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.55, Math.sqrt(2300000 / (width * height))));
+        renderer.setSize(width, height, false);
+    }
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+    updateCamera(1, true);
+
+    function frame(now) {
+        const dt = Math.min(.048, Math.max(0, (now - clock) * .001));
+        clock = now;
+        elapsed += dt;
+        const horizontal = Number(isDown("right")) - Number(isDown("left"));
+        const forward = Number(isDown("up")) - Number(isDown("down"));
+        if (mode === "walk") {
+            updateWalking(dt, horizontal || stick.horizontal, forward || stick.forward);
+        } else if (mode === "boat") {
+            cruise(dt, horizontal, forward);
+        }
+        if (!room) {
+            const event = flight.update(dt, elapsed, horizontal, forward);
+            if (event === "cruise") {
+                clearInput();
+                notice("前后键升降，左右键转向。", 4);
+            } else if (event === "parked") {
+                stepOff("airfield");
+                setFlightControls(false);
+                notice("降落完成。");
+                stamp("airfield");
+            }
+        }
+        if (mode === "carousel") {
+            const carousel = world.carousel;
+            if (carousel.update(dt)) {
+                stepOff("carousel");
+                notice("到站啦，可以继续逛小镇。");
+                stamp("carousel");
+            } else if (!carousel.returning && elapsed >= nextCarouselPhrase) {
+                playNotes(carouselMelody[carouselPhrase], .29, .042);
+                carouselPhrase = (carouselPhrase + 1) % carouselMelody.length;
+                nextCarouselPhrase = elapsed + 2.22;
+            }
+        }
+        if (mode === "wheel") {
+            let arrived = false;
+            if (wheelReturn) {
+                const progress = Math.min(1, (elapsed - wheelReturn.start) / wheelReturn.duration);
+                wheelPhase = wheelReturn.phase + wheelReturn.delta * T.MathUtils.smoothstep(progress, 0, 1);
+                arrived = progress === 1;
+                if (arrived) wheelPhase = 0;
+            } else {
+                wheelPhase = (wheelPhase + dt * .215) % (Math.PI * 2);
+            }
+            world.wheel.rotor.rotation.z = wheelPhase;
+            for (const { pivot } of world.wheel.cabins) pivot.rotation.z = -wheelPhase;
+            if (arrived) {
+                wheelReturn = null;
+                stepOff("wheel");
+                notice("到站了，可以继续逛小镇。");
+            }
+        }
+        const steering = mode === "boat" ? horizontal : 0;
+        const speed = Math.min(1, Math.abs(boatTravel) / 4.7);
+        boatRoll = T.MathUtils.damp(boatRoll, steering * (.028 + speed * .11), 4.9, dt);
+        boatPitch = T.MathUtils.damp(boatPitch, -boatTravel * .012, 3.9, dt);
+        world.boat.rotation.set(boatPitch + Math.sin(elapsed * 2.1) * .020, boatYaw, boatRoll + Math.cos(elapsed * 1.72) * .025, "YXZ");
+        world.boat.position.y = -.06 + speed * .032 + Math.sin(elapsed * 1.73) * .043;
+        world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
+        if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
+        world.player.animate(elapsed, dt, sway, mode !== "walk" && mode !== "intro", mode === "walk" ? turning : 0, mode === "walk" ? jump : null);
+        if (!room) {
+            const sinceChime = elapsed - chimeAt;
+            const ring = Math.max(0, 1 - sinceChime / 2.2);
+            world.chime.rotation.z = Math.sin(elapsed * 1.65) * .10;
+            for (const [i, tube] of world.chimeTubes.entries()) {
+                tube.rotation.x = Math.cos(elapsed * 2.1 + i * .86) * .09;
+                tube.rotation.z = Math.sin(elapsed * 2.4 + i) * .075 +
+                    (ring > 0 ? Math.sin(sinceChime * 11 + i * .78) * ring * .36 : 0);
+            }
+        }
+        if (!room) {
+            world.treasureTrail.update(dt, elapsed, foundStars);
+            for (const [i, resident] of world.residents.entries()) {
+                const actor = resident.rabbit.root;
+                const dx = player.position.x - actor.position.x;
+                const dz = player.position.z - actor.position.z;
+                const close = mode === "walk" && player.position.y < 2.1 && Math.hypot(dx, dz) < 3.1;
+                const pace = elapsed * .44 + i * 2.7;
+                const yaw = close ? Math.atan2(dx, dz) : Math.atan2(Math.cos(pace), -.68 * Math.sin(pace));
+                const turn = yaw - actor.rotation.y;
+                actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 6));
+                if (!close) {
+                    actor.position.x = T.MathUtils.damp(actor.position.x, resident.x + Math.sin(pace) * .46, 1.9, dt);
+                    actor.position.z = T.MathUtils.damp(actor.position.z, resident.z + Math.cos(pace) * .31, 1.9, dt);
+                }
+                resident.wave = T.MathUtils.damp(resident.wave, close ? 1 : 0, 7, dt);
+                resident.rabbit.animate(elapsed, dt, .28 * (1 - resident.wave), false, 0, null, resident.wave);
+            }
+        }
+        if (room) {
+            for (const [i, flame] of world.rooms[room].flames.entries()) {
+                flame.scale.y = .76 + Math.sin(elapsed * 7 + i * 3) * .25 + Math.sin(elapsed * 10.2 + i) * .07;
+                flame.rotation.z = Math.sin(elapsed * 4.8 + i) * .18;
+            }
+            roomLight.intensity = 2.65 + Math.sin(elapsed * 7) * .29;
+        }
+        const light = weather[weatherIndex];
+        const fade = 1 - Math.exp(-dt * 2.7);
+        sky.update(light, fade, elapsed, !room, renderer.getPixelRatio());
+        scene.background.copy(sky.horizon);
+        scene.fog.color.copy(sky.horizon);
+        scene.fog.density = room ? 0 : T.MathUtils.lerp(Math.max(scene.fog.density, .0105), light.fog, fade);
+        fill.intensity = T.MathUtils.lerp(fill.intensity, room ? 1.06 : light.ambient, fade);
+        fill.color.lerp(desiredColor.setHex(room ? weather[0].fill : light.fill), fade);
+        sun.intensity = T.MathUtils.lerp(sun.intensity, room ? .22 : light.sun, fade);
+        sun.color.lerp(desiredColor.setHex(room ? weather[0].color : light.color), fade);
+        sun.shadow.autoUpdate = !room;
+        for (const lantern of lanterns) {
+            lantern.intensity = T.MathUtils.lerp(lantern.intensity, room ? 0 : light.lamps, fade);
+        }
+        world.glowing.emissiveIntensity = T.MathUtils.lerp(world.glowing.emissiveIntensity, room ? .73 : light.glass, fade);
+        for (const [i, lamp] of world.wheel.rideLamps.entries()) {
+            const shimmer = .92 + .08 * Math.cos(elapsed * 2.4 - i * 2.1);
+            lamp.emissiveIntensity = T.MathUtils.lerp(lamp.emissiveIntensity, .24 + weatherIndex ** 2 * .51 * shimmer, fade);
+        }
+        const halos = world.wheel.halos;
+        halos.material.opacity = T.MathUtils.lerp(halos.material.opacity, weatherIndex ** 2 * .18, fade);
+        halos.visible = halos.material.opacity > .01;
+        world.water.uniforms.time.value = elapsed;
+        world.water.uniforms.light.value = T.MathUtils.lerp(world.water.uniforms.light.value, light.water, fade);
+        world.water.uniforms.sky.value.copy(sky.horizon);
+        world.water.uniforms.zenith.value.copy(sky.zenith);
+        world.water.uniforms.skyLight.value.copy(sun.color);
+        world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
+        world.water.uniforms.night.value = sky.night;
+        updateCamera(dt);
+        updateInterface();
+        if (mode === "intro") {
+            for (const label of labels) {
+                projected.fromArray(places[label.dataset.place].label).project(camera);
+                label.hidden = Math.abs(projected.x) > .91 || Math.abs(projected.y) > .84 || projected.z > 1;
+                if (!label.hidden) {
+                    label.style.left = (projected.x + 1) * 50 + "%";
+                    label.style.top = (1 - projected.y) * 50 + "%";
+                }
+            }
+        }
+        if (!mapPanel.hidden && elapsed >= renderMapAt) { drawMap(); renderMapAt = elapsed + .18; }
+        if (messageUntil && elapsed > messageUntil) { get("status").hidden = true; messageUntil = 0; }
+        renderer.render(scene, camera);
+        frameRequested = requestAnimationFrame(frame);
+    }
+    function schedule() {
+        cancelAnimationFrame(frameRequested);
+        clock = performance.now();
+        if (!document.hidden && !contextLost) frameRequested = requestAnimationFrame(frame);
+    }
+    document.addEventListener("visibilitychange", () => { clearInput(); schedule(); });
+    canvas.addEventListener("webglcontextlost", event => {
+        event.preventDefault();
+        contextLost = true;
+        clearInput();
+        schedule();
+        notice("正在恢复 3D 场景…", 60);
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+        contextLost = false;
+        notice("画面已恢复");
+        resize();
+        schedule();
+    });
+    get("photo").addEventListener("click", () => {
+        if (contextLost) return;
+        renderer.render(scene, camera);
+        canvas.toBlob(blob => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "动物乌托邦-" + new Date().toISOString().slice(0, 10) + ".png";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 2500);
+            stamp("photo");
+        }, "image/png");
+    });
+    startButton.textContent = "从石桥出发";
+    startButton.disabled = false;
+    schedule();
+}
+
+try {
+    begin();
+} catch (error) {
+    startButton.textContent = "无法打开 3D 场景";
+    get("hint").textContent = "请使用支持 WebGL 的浏览器打开。";
+    console.error("动物乌托邦", error);
+}
