@@ -5,57 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#030407">
     <meta name="description" content="一个可交互的 3D 太阳系与银河系。探索太阳、八大行星、月球以及我们的银河家园。">
-    <title>Solar System / 太阳系</title>
+    <title>太阳系 · 转动地球，看看昼夜</title>
     <link rel="icon" href="images/solar-icon.svg" type="image/svg+xml">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="css/main.css?v=15">
+    <link rel="stylesheet" href="css/main.css?v=17">
+    <link rel="preload" href="images/earth-preview.jpg" as="image" fetchpriority="high">
+    <link rel="stylesheet" href="css/solar-day-night.css?v=3">
 </head>
 <body>
     <main class="solar-app" id="solarApp">
+        <canvas id="starField" aria-hidden="true"></canvas>
         <canvas id="spaceCanvas" aria-label="可交互的 3D 太阳系"></canvas>
 
         <header class="topbar">
+            <a class="world-return" href="./" aria-label="返回场景选择" title="场景选择">‹</a>
             <button class="brand" id="homeButton" type="button" aria-label="返回太阳系全景">
                 <span class="brand-orbit" aria-hidden="true"><i></i></span>
-                <span><strong>SOLAR SYSTEM</strong><small>INTERACTIVE ORRERY</small></span>
+                <span><strong>太阳系</strong><small>SOLAR SYSTEM</small></span>
             </button>
             <div class="status" aria-label="模拟状态">
                 <span class="status-dot" aria-hidden="true"></span>
-                <span id="simulationStatus">REAL-TIME MODEL</span>
+                <span id="simulationStatus">模拟时间</span>
                 <span class="status-divider"></span>
                 <time id="solarDate">--</time>
             </div>
             <div class="toolbar" aria-label="场景控制">
-                <a class="world-return" href="./">场景选择</a>
                 <button class="icon-button active" id="orbitButton" type="button" aria-pressed="true" aria-label="显示轨道" title="显示或隐藏轨道">
-                    <span class="orbit-icon" aria-hidden="true"></span>
+                    <span class="orbit-icon" aria-hidden="true"></span><span>轨道</span>
                 </button>
                 <button class="icon-button active" id="labelButton" type="button" aria-pressed="true" aria-label="显示行星名称" title="显示或隐藏行星名称">
-                    <span class="label-icon" aria-hidden="true">Aa</span>
+                    <span class="label-icon" aria-hidden="true">Aa</span><span>名称</span>
                 </button>
-                <button class="icon-button" id="pauseButton" type="button" aria-pressed="false" aria-label="暂停运行" title="暂停或继续运行">
-                    <span id="pauseIcon" aria-hidden="true">Ⅱ</span>
-                </button>
+                <div class="time-control" aria-label="时间速度">
+                    <button class="icon-button" id="pauseButton" type="button" aria-pressed="false" aria-label="暂停运行" title="暂停或继续运行">
+                        <span id="pauseIcon" aria-hidden="true">Ⅱ</span>
+                    </button>
+                    <button id="slowerButton" type="button" aria-label="减慢时间" title="减慢">−</button>
+                    <strong id="speedValue">1×</strong>
+                    <button id="fasterButton" type="button" aria-label="加快时间" title="加快">＋</button>
+                </div>
             </div>
         </header>
 
-        <section class="scene-title" aria-labelledby="pageTitle">
-            <span class="eyebrow">THE LOCAL NEIGHBORHOOD</span>
-            <h1 id="pageTitle">太阳系</h1>
-            <p>从太阳出发，穿过八颗行星的漫长轨道。</p>
-        </section>
+        <p class="scale-note">天体大小、距离和速度为示意</p>
 
         <nav class="planet-index" id="planetIndex" aria-label="选择天体"></nav>
         <div class="planet-labels" id="planetLabels" aria-hidden="true"></div>
 
-        <section class="focus-intro" id="focusIntro" aria-live="polite">
-            <span class="focus-serial" id="focusSerial">03</span>
-            <div>
-                <small id="focusType">PLANET FOCUS</small>
-                <strong id="focusName">地球</strong>
-                <p id="focusTagline">一颗拥有海洋与生命的蓝色星球</p>
-            </div>
-        </section>
 
         <aside class="planet-sheet" id="planetSheet" aria-hidden="true">
             <div class="sheet-accent" id="sheetAccent"></div>
@@ -67,6 +63,7 @@
                 </div>
                 <button class="close-button" id="closeSheetButton" type="button" aria-label="关闭行星资料" title="关闭">×</button>
             </div>
+            <h3 id="question"></h3>
             <p class="sheet-description" id="sheetDescription"></p>
             <dl class="planet-stats">
                 <div><dt id="statLabelDistance">距太阳</dt><dd id="statDistance">--</dd></div>
@@ -77,13 +74,7 @@
             <button class="reset-view" id="resetViewButton" type="button">返回太阳系全景</button>
         </aside>
 
-        <div class="time-control" aria-label="时间速度">
-            <button id="slowerButton" type="button" aria-label="减慢时间" title="减慢">−</button>
-            <div><span>TIME SCALE</span><strong id="speedValue">1×</strong></div>
-            <button id="fasterButton" type="button" aria-label="加快时间" title="加快">＋</button>
-        </div>
-
-        <p class="interaction-hint"><span aria-hidden="true">↔</span> 拖动观察 · 滚轮缩放 · 点击天体</p>
+        <p class="interaction-hint">拖动看星空　·　点一颗星球，飞近看看</p>
 
         <div class="loading-screen" id="loadingScreen">
             <span class="loading-sun" aria-hidden="true"></span>
@@ -92,13 +83,79 @@
         </div>
 
         <div class="webgl-fallback" id="webglFallback" hidden>
-            <strong>无法启动 3D 场景</strong>
-            <p>请检查网络连接并确认浏览器已启用 WebGL。</p>
+            <strong>开启二维探索</strong>
+            <p>你还可以转动地球图解，看看昼夜变化。</p>
+            <button class="experiment-entry" id="dayNightFallbackEntry" type="button">天为什么会黑？ <span aria-hidden="true">↗</span></button>
+            <a href="./">返回场景选择</a>
         </div>
         <noscript><p class="noscript">需要启用 JavaScript 才能观察太阳系。</p></noscript>
+
+        <section id="earthView" aria-label="探索地球" hidden>
+            <div id="earthStage" tabindex="0" aria-label="拖动地球，滚轮或双指缩放。也可以用方向键和加减键。">
+                <div id="earthDiagram" hidden></div>
+                <div id="dayGuides" aria-hidden="true" hidden>
+                    <div class="sunbeams">
+                        <b>太阳光</b>
+                        <svg viewBox="0 0 100 55" preserveAspectRatio="none"><path d="M0 5H98l-6-4m6 4-6 4M0 27H98l-6-4m6 4-6 4M0 49H98l-6-4m6 4-6 4"/></svg>
+                    </div>
+                    <div id="houseTrack"></div>
+                </div>
+                <div id="house" aria-hidden="true" hidden>
+                    <svg viewBox="0 0 48 48">
+                        <path fill="#fff3d5" d="M7 22 24 7l17 15v19H7Z"/>
+                        <path fill="#bb4937" d="M33 5h6v14h-6Z"/>
+                        <path fill="#ff7855" d="M1 22 24 2l23 20-4 5L24 11 5 27Z"/>
+                        <path fill="#9f6147" d="M14 41V27h8v14"/>
+                        <path fill="var(--window)" stroke="#8f6954" stroke-width="2" d="M28 27h7v7h-7Z"/>
+                    </svg>
+                </div>
+            </div>
+            <header class="earth-header">
+                <button id="earthExit" type="button"><span aria-hidden="true">‹</span> <span id="exitName">太阳系</span></button>
+                <h1>地球 <small>EARTH</small></h1>
+                <button id="earthInfo" type="button" aria-label="查看地球资料">地球档案</button>
+            </header>
+            <div class="earth-zoom">
+                <button id="zoomIn" type="button" aria-label="放大地球">＋</button>
+                <button id="zoomOut" type="button" aria-label="缩小地球">−</button>
+            </div>
+            <div id="fieldBook" aria-label="植物发现记录">
+                <span id="findCount" aria-live="polite">已发现 0 / 3</span>
+            </div>
+            <aside id="observation" aria-live="polite" hidden>
+                <img width="120" height="120" alt="" id="illustration">
+                <div><small id="region"></small><h2 id="plantTitle"></h2><p id="plantText"></p></div>
+                <button id="foldCard" type="button" aria-label="收起观察卡">×</button>
+            </aside>
+            <div id="dayPanel" hidden>
+                <div id="reading" aria-live="polite" aria-atomic="true">
+                    <span id="phaseIcon" aria-hidden="true"></span>
+                    <div><strong id="phase"></strong><p id="explanation"></p></div>
+                </div>
+                <button id="stepEarth" type="button">转一点 <span aria-hidden="true">↻</span></button>
+            </div>
+            <p id="earthHint">拖动地球，点一点发光的植物</p>
+            <div id="earthLoad" hidden>
+                <span id="earthLoadText" role="status"></span>
+                <button type="button" id="retryEarth" hidden>重新加载</button>
+                <button type="button" id="useDiagram" hidden>看二维昼夜</button>
+            </div>
+            <nav class="earth-dock" aria-label="地球观察模式">
+                <button id="explore" type="button" aria-pressed="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.6 5.4L8 16l2.6-5.4Z"/></svg>自由探索
+                </button>
+                <button id="dayNight" type="button" aria-pressed="false">
+                    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/><circle cx="12" cy="12" r="9"/></svg>看昼夜
+                </button>
+                <button id="resetEarth" type="button">
+                    <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg>复位
+                </button>
+            </nav>
+        </section>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" defer></script>
-    <script src="js/solar-system.js?v=14" defer></script>
+    <script src="js/vendor/three-r149.min.js" defer></script>
+    <script src="js/solar-day-night.js?v=3" defer></script>
+    <script src="js/solar-system.js?v=17" defer></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+ <title>竹林</title>
+ <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5ecdbf"/><stop offset="1" stop-color="#fff7a4"/></linearGradient></defs>
+ <path fill="url(#sky)" d="M0 0h160v160H0z"/>
+ <circle fill="#fffad9" cx="106" cy="64" r="33"/>
+ <path fill="#5dbe8c" d="M0 111Q40 57 97 106Q125 85 160 80V160H0"/>
+ <path fill="#208473" d="M0 137Q40 84 92 124Q124 107 160 115V160H0"/>
+ <g stroke="#165f46" stroke-width="13"><path d="M35 160 53-9M88 169 79 13M122 160 140-12"/></g>
+ <path stroke="#8dbf39" stroke-width="8" d="M38 160 56-9M91 169 82 13M125 160 143-12"/>
+ <path stroke="#f9ea88" stroke-width="4" d="m39 52 15 2m-19 36 15 2m-19 34 15 2m29-79 14-1M78 81l13-1m-12 36 15-1m31-53 16 2m-21 39 16 2"/>
+ <g fill="#104f3c"><path d="M81 80Q50 30 17 46Q63 49 81 80M73 70Q51 31 6 62Q47 59 73 70M55 59Q30 59 19 94Q45 79 55 59M82 49Q107 15 135 26Q110 44 82 49M89 45Q111 26 103 4Q84 24 89 45M110 108Q103 74 155 70Q133 83 110 108M111 105Q132 78 151 100Q127 106 111 105"/></g>
+ <path fill="#cced53" d="M84 82Q86 49 111 50Q111 68 84 82M44 123Q42 96 64 81Q65 108 44 123M50 119Q66 94 81 114Q68 123 50 119"/>
+ <path fill="#0b463a" d="M0 138Q40 113 70 148Q128 119 160 135V160H0"/>
+</svg>

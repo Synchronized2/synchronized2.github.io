@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+ <title>雨林树冠</title>
+ <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5fbeeb"/><stop offset="1" stop-color="#fbf8be"/></linearGradient></defs>
+ <path fill="url(#sky)" d="M0 0h160v160H0z"/>
+ <circle fill="#fff9df" cx="53" cy="48" r="28"/>
+ <path fill="#34aa81" d="M0 77Q23 43 53 78Q62 41 117 56Q132 29 160 43V160H0"/>
+ <path stroke="#67422c" stroke-width="14" d="M45 155 52 75M112 152 99 62"/>
+ <g fill="#17634a"><circle cx="42" cy="73" r="36"/><circle cx="87" cy="63" r="43"/><circle cx="125" cy="73" r="32"/></g>
+ <g fill="#4ca832"><circle cx="39" cy="60" r="31"/><circle cx="85" cy="52" r="37"/><circle cx="126" cy="63" r="27"/></g>
+ <path fill="#b0df42" d="M12 50Q29 16 58 32Q78 2 111 25Q129 22 143 45Q100 36 93 50Q65 33 50 47Q31 38 12 50"/>
+ <path stroke="#ffcf51" stroke-width="7" stroke-linecap="round" d="M45 68h.1M52 61h.1M98 37h.1M106 42h.1M121 65h.1"/>
+ <path fill="#00494b" d="M0 102Q21 85 57 128Q103 101 129 111Q139 87 160 89V160H0"/>
+ <path fill="#19936c" d="M7 160Q14 108 42 105Q38 131 7 160M34 160Q61 105 76 142Q54 142 34 160M115 160Q126 107 149 113Q146 147 115 160M118 159Q81 142 93 119Q111 124 118 159"/>
+</svg>

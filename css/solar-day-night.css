@@ -1,0 +1,205 @@
+.experiment-entry { display: block; width: 100%; min-height: 50px; margin-block: 12px; border-radius: 18px; background: var(--mint); color: #092534; font-weight: bold; }
+.on-earth > :not(#earthView, #starField, #spaceCanvas) { display: none; }
+#earthView {
+    --bottom: max(24px, env(safe-area-inset-bottom));
+    --side: max(3vw, 16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    position: absolute; inset: 0; z-index: 40; isolation: isolate; user-select: none;
+}
+#earthStage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; outline: none; }
+#earthStage:active { cursor: grabbing; }
+.waiting-map > :not(.earth-header, #earthLoad), .waiting-map #earthInfo { visibility: hidden; }
+#earthLoad {
+    position: absolute; left: 50%; bottom: calc(var(--bottom) + 74px); transform: translateX(-50%);
+    display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+    background: var(--glass); border-radius: 22px; padding: 8px 14px; width: max-content;
+    max-width: 94%; color: #d4e6ff; font-size: 14px; text-align: center;
+}
+#earthLoad:not([hidden]) ~ .earth-dock { z-index: 1; }
+#earthView:has(#earthLoad:not([hidden])) #earthHint { visibility: hidden; }
+#earthLoad button { min-height: 44px; background: #235164; border-radius: 22px; padding: 0 14px; color: var(--mint); }
+.waiting-map #earthLoad { top: 50%; bottom: auto; transform: translate(-50%,-50%); padding: 22px; }
+.waiting-map #earthLoadText { width: 100%; font-size: 18px; }
+@media (max-width: 1000px), (max-aspect-ratio: 3/2) {
+    #earthView:not(.waiting-map) #earthLoad { top: 28%; bottom: auto; font-size: 13px; padding: 3px 10px; }
+}
+@media (max-height: 540px) {
+    #earthView:not(.waiting-map) #earthLoad { top: 4px; }
+}
+.earth-header, .earth-zoom, #dayPanel, #fieldBook, .earth-dock, #observation { position: absolute; display: flex; align-items: center; }
+.earth-header {
+    top: max(24px,env(safe-area-inset-top)); left: var(--side); right: var(--side);
+    justify-content: space-between; pointer-events: none;
+}
+.earth-header button, .earth-zoom, #fieldBook, #dayPanel, #observation, .earth-dock {
+    background: var(--glass); border: 1px solid var(--line); border-radius: 28px;
+    box-shadow: 0 8px 28px #01051742, inset 0 1px #ffffff0d;
+}
+.earth-header h1 { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; font-size: 24px; text-align: center; text-shadow: 0 1px 6px #020514; }
+.earth-header small { display: block; font: 10px/1.5 Arial; letter-spacing: .25em; color: var(--muted); }
+.earth-header button { padding: 0 18px; pointer-events: auto; min-height: 46px; font-size: 15px; }
+#earthExit { display: flex; align-items: center; gap: 10px; }
+#earthExit span:first-child { font: 26px/1 Arial; margin-top: -3px; }
+.earth-zoom { right: var(--side); top: 50%; flex-direction: column; transform: translateY(-50%); }
+.earth-zoom button, #foldCard { width: 46px; height: 46px; font-size: 24px; border-radius: 50%; }
+#zoomOut { border-top: 1px solid var(--line); }
+#earthView:has(#observation:not([hidden])) .earth-zoom { visibility: hidden; }
+.earth-dock { bottom: var(--bottom); left: 50%; transform: translateX(-50%); padding: 6px; gap: 4px; border-radius: 34px; }
+.earth-dock button, #stepEarth {
+    display: inline-flex; justify-content: center; align-items: center; gap: 8px; height: 50px;
+    white-space: nowrap; font-size: 16px; font-weight: 600; border-radius: 25px; padding-inline: 22px;
+}
+.earth-dock svg { width: 22px; height: 22px; stroke-width: 1.8; stroke: currentColor; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+#earthView button:hover { background-color: #a6ceff21; }
+#earthView button[aria-pressed="true"] { background: var(--mint); color: #0b2b37; }
+#earthView.sun-mode button[aria-pressed="true"], #earthView #stepEarth { background: var(--solar); color: #3c270b; }
+#earthView #stepEarth:hover { filter: brightness(1.12); }
+#earthHint { position: absolute; bottom: calc(var(--bottom) + 80px); left: 50%; transform: translateX(-50%); font-size: 15px; margin: 0; color: #d9e7ff; white-space: nowrap; text-shadow: 0 2px 6px #00112f; pointer-events: none; }
+#fieldBook { top: 50%; left: var(--side); transform: translateY(-50%); flex-direction: column; gap: 5px; padding: 14px 10px 9px; border-radius: 24px; }
+#findCount { font-size: 13px; color: var(--mint); }
+#fieldBook button { position: relative; padding: 7px; width: 60px; height: 60px; border-radius: 50%; }
+#fieldBook img { width: 100%; height: 100%; border-radius: 50%; border: 2px solid var(--line-strong); }
+#fieldBook button.found::after, .plant.found::before {
+    content: "✓"; position: absolute; z-index: 1; bottom: 4px; right: 2px; width: 19px; height: 19px;
+    font: bold 14px/19px Arial; color: #123342; background: var(--mint); border-radius: 50%;
+}
+.plant {
+    position: absolute; display: grid; place-items: center; width: 56px; height: 56px; padding: 0;
+    transform: translate(-50%,-120%); border-radius: 50%; touch-action: none;
+}
+.plant img { width: 100%; border: 3px solid #ecffe1; border-radius: 50%; box-shadow: 0 3px 14px #0417368c, 0 0 0 5px #b9ffb53b; }
+.plant:hover img { border-color: var(--mint); }
+.plant::after {
+    content: ""; position: absolute; bottom: -20%; transform: translateY(50%); width: 9px; height: 9px;
+    border-radius: 50%; background: #fffdd8; box-shadow: 0 0 0 4px #79efad88, 0 0 12px 3px #91eada;
+    animation: beacon 2s infinite ease-in-out;
+}
+@keyframes beacon { 50% { box-shadow: 0 0 0 8px #79efad55, 0 0 18px 4px #91eada; } }
+.plant span { position: absolute; left: calc(100% + 8px); font-size: 14px; font-weight: 600; white-space: nowrap; border-radius: 18px; padding: 6px 11px; border: 1px solid #daffe066; color: #f0ffec; background: #072838e8; }
+.plant.edge span { right: calc(100% + 8px); left: auto; }
+.far .plant span { display: none; }
+.far .plant { width: 44px; height: 44px; }
+#observation { right: var(--side); bottom: calc(var(--bottom) + 80px); width: clamp(228px, 21vw, 320px); flex-direction: column; padding: 12px; border-radius: 24px; background: linear-gradient(135deg,#172e48,#101c31); }
+#illustration { object-fit: cover; width: 100%; height: 154px; border-radius: 15px; }
+#observation div { padding: 14px 6px 6px; }
+#observation small { color: var(--mint); font-size: 13px; }
+#observation h2 { margin: 3px 0; font-size: 23px; }
+#observation p, #reading p { margin: 0; color: #d6e5f9; font-size: 15px; line-height: 1.6; }
+#foldCard { position: absolute; top: 5px; right: 5px; background: #071833e0; }
+#observation:not([hidden]) ~ #earthHint { visibility: hidden; }
+#earthDiagram { position: absolute; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%,-50%); border: 2px solid #8cd5ff; box-shadow: 0 0 40px #2969cee0; background: linear-gradient(90deg,#63c6ee,#2d7aa7 49.7%,#ffe8ab 50%,#1b345a 50.3%,#101936); }
+#dayGuides { pointer-events: none; }
+.sunbeams { position: absolute; left: 7%; top: 45%; text-align: center; color: #ffdf96; font-size: 15px; }
+.sunbeams::before { content: ""; display: block; margin: 0 auto 12px; width: 76px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(at 38% 30%, #fffbd3, #ffb43b 61%, #fb7628); box-shadow: 0 0 24px #ffbc44c9, 0 0 75px #ff882657; }
+.sunbeams svg { position: absolute; left: 115%; top: 12px; width: clamp(35px,9vw,175px); height: 55px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; }
+#houseTrack { position: absolute; border: 1.5px dashed #ffefb990; border-radius: 50%; transform: translate(-50%,-50%); }
+#house { position: absolute; transform: translate(-50%,-100%); width: 52px; pointer-events: none; filter: drop-shadow(0 3px 3px #031532b0); --window: #4b96bb; }
+#house::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 10px; height: 10px; transform: translateX(-50%); border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #ffcd7970; }
+[data-phase="night"] #house { --window: #ffda52; filter: drop-shadow(0 0 12px #ffba55a8); }
+#dayPanel { right: var(--side); bottom: calc(var(--bottom) + 80px); flex-direction: column; align-items: stretch; gap: 15px; padding: 18px; border-radius: 24px; }
+#reading { display: flex; gap: 12px; align-items: center; color: var(--solar); }
+[data-phase="night"] #reading { color: #bbd9ff; }
+[data-phase="twilight"] #reading { color: #ffbc9c; }
+#phaseIcon { width: 40px; text-align: center; font: 36px/1 "Segoe UI Symbol",sans-serif; }
+#phase { font-size: 20px; }
+#stepEarth span { font-size: 21px; }
+@media (max-aspect-ratio: 3/2) and (min-height: 541px), (max-width: 1000px) and (min-height: 541px) {
+    .earth-zoom { top: auto; bottom: var(--bottom); transform: none; flex-direction: row; }
+    #fieldBook { top: max(85px, calc(58px + env(safe-area-inset-top))); transform: translateX(-50%); left: 50%; flex-direction: row; padding: 2px 9px 2px 16px; width: max-content; }
+    #fieldBook button { width: 50px; height: 50px; }
+    #dayPanel, #observation { left: 50%; bottom: calc(var(--bottom) + 79px); transform: translateX(-50%); flex-direction: row; width: min(420px, 95%); gap: 12px; }
+    #illustration { width: 95px; height: 98px; }
+    #observation div { padding: 0 18px 0 0; }
+    #observation h2 { font-size: 19px; }
+    #observation p { font-size: 14px; line-height: 1.48; }
+    #foldCard { top: 0; right: 0; background: transparent; }
+    #dayPanel { align-items: center; justify-content: space-between; padding: 12px; }
+    .sun-mode #earthHint { display:none; }
+    .sunbeams { top: 12%; left: 5%; }
+    .sunbeams::before { width: 52px; }
+    .sunbeams svg { height: 32px; }
+}
+@media (max-width: 715px) and (min-height: 541px) {
+    #earthView { --side: 12px; --bottom: max(16px, env(safe-area-inset-bottom)); }
+    .earth-header { top: max(12px, env(safe-area-inset-top)); }
+    .earth-header button { font-size: 14px; padding-inline: 13px; }
+    .earth-header h1 { font-size: 21px; }
+    #fieldBook { top: max(78px, calc(56px + env(safe-area-inset-top))); }
+    .earth-zoom { display: none; }
+    .earth-dock { width: min(96%,400px); justify-content: space-between; gap: 0; padding: 5px; }
+    .earth-dock button { flex: auto; padding: 0 5px; font-size: 15px; gap: 5px; }
+    .earth-dock svg { width: 19px; height: 19px; }
+    .plant { width: 46px; height: 46px; }
+    .plant span { font-size: 13px; padding: 4px 8px; }
+    #house { width: 40px; }
+    #earthHint { font-size: 14px; }
+    #observation, #dayPanel { bottom: calc(var(--bottom) + 73px); padding: 10px; gap: 10px; border-radius: 20px; }
+    #illustration { width: 80px; height: 95px; }
+    #phase { font-size: 18px; }
+    #phaseIcon { font-size: 29px; width: 28px; }
+    #reading { gap: 7px; }
+    #reading p { font-size: 13px; }
+    #stepEarth { padding: 0 13px; font-size: 15px; }
+    .sun-mode #earthHint { display:block; bottom: calc(var(--bottom) + 164px); }
+    .sunbeams { left: 9%; top: max(85px, 13%); font-size: 13px; }
+    .sunbeams::before { width: 44px; margin-bottom: 6px; }
+    .sunbeams svg { width: 88px; top: 7px; }
+}
+@media (max-height: 760px) and (min-height: 541px) {
+    #fieldBook { top: 69px; padding-block: 0; }
+    #fieldBook button { width: 44px; height: 44px; padding: 4px; }
+    .sunbeams { top: 70px; }
+    .sun-mode #earthHint { display: none; }
+}
+@media (max-height: 540px) {
+    #earthView { --bottom: max(6px, env(safe-area-inset-bottom)); --side: max(10px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+    .earth-header { top: 7px; }
+    .earth-header h1 { display: none; }
+    .earth-header button { padding-inline: 13px; }
+    .earth-dock { gap: 0; padding: 3px; }
+    .earth-dock button { font-size: 14px; height: 44px; padding-inline: 12px; gap: 5px; }
+    .earth-dock svg { width: 18px; }
+    .earth-zoom, #earthHint { display: none; }
+    #fieldBook { top: 55%; gap: 0; padding: 7px; }
+    #fieldBook button { width: 49px; height: 49px; }
+    #dayPanel, #observation { right: 7px; bottom: 50%; transform: translateY(54%); width: min(23vw, 190px); gap: 5px; padding: 9px; border-radius: 18px; }
+    #illustration { height: 68px; }
+    #observation div { padding: 0; }
+    #observation h2, #phase { font-size: 16px; }
+    #observation p, #reading p { font-size: 13px; line-height: 1.4; }
+    #dayPanel { text-align: center; gap: 10px; }
+    #reading { flex-direction: column; gap: 3px; }
+    #phaseIcon { font-size: 25px; }
+    #house, .sunbeams::before { width: 38px; }
+    .sunbeams { left: 4%; }
+    .sunbeams svg { height: 22px; top: 6px; }
+    #stepEarth { padding: 0; height: 44px; }
+    .plant { width: 44px; height: 44px; }
+}
+@media (min-height:541px) and (min-width:716px) and (max-aspect-ratio:3/2) {
+    #fieldBook { top: 22px; left: 50%; }
+    .earth-header h1 { display:none; }
+}
+@media (max-height: 620px) and (min-height:541px) {
+    #fieldBook { top: 62px; }
+    .sunbeams { top: 66px; }
+}
+@media (max-width: 400px) {
+    #observation div { padding-right: 16px; }
+    #observation p { text-wrap: pretty; }
+}
+.plant:not(.found)::before { content: ""; position: absolute; inset: 0 0 -50%; }
+.plant.found::after { animation: none; }
+@media (max-width: 715px) and (min-height: 541px) {
+    #observation, #dayPanel { bottom: calc(var(--bottom) + 70px); }
+    #reading p { white-space: nowrap; }
+}
+@media (max-width: 355px) {
+    #stepEarth { padding-inline: 10px; gap: 1px; font-size:14px; }
+    #reading p { font-size: 12px; }
+}
+@media (max-height: 540px) and (max-width: 700px) {
+    #observation { width: 26vw; }
+    #observation p { font-size: 12px; }
+    #illustration { height: 50px; }
+    #observation small { font-size: 11px; }
+}

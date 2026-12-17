@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v35";
+const CACHE_NAME = "solar-system-v39";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -24,8 +24,14 @@ const APP_SHELL = [
     "./js/site.js?v=1",
     "./manifest.json",
     "./images/solar-icon.svg",
-    "./css/main.css?v=15",
-    "./js/solar-system.js?v=14"
+    "./images/earth-preview.jpg",
+    "./images/bamboo.svg",
+    "./images/acacia.svg",
+    "./images/canopy.svg",
+    "./css/main.css?v=17",
+    "./css/solar-day-night.css?v=3",
+    "./js/solar-day-night.js?v=3",
+    "./js/solar-system.js?v=17"
 ];
 
 self.addEventListener("install", (event) => {
@@ -44,6 +50,19 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
     if (event.request.method !== "GET") return;
     const requestUrl = new URL(event.request.url);
+    // A manual retry must bypass the first response, including a broken cached image.
+    if (requestUrl.origin === self.location.origin && requestUrl.searchParams.has("earthRetry")) {
+        requestUrl.searchParams.delete("earthRetry");
+        const bucket = requestUrl.pathname.endsWith("/earth-preview.jpg") ? CACHE_NAME : TEXTURE_CACHE;
+        event.respondWith(fetch(event.request, { cache: "reload" }).then(response => {
+            if (response.ok && response.headers.get("content-type")?.startsWith("image/")) {
+                const copy = response.clone();
+                caches.open(bucket).then(cache => cache.put(requestUrl.href, copy)).catch(() => {});
+            }
+            return response;
+        }));
+        return;
+    }
     const isTexture = requestUrl.origin === self.location.origin && requestUrl.pathname.includes("/images/textures/");
     if (isTexture) {
         event.respondWith(
@@ -58,7 +77,7 @@ self.addEventListener("fetch", (event) => {
         return;
     }
     event.respondWith(
-        fetch(event.request)
+        fetch(event.request, requestUrl.pathname.endsWith("/solar.html") ? { cache: "no-cache" } : {})
             .then((response) => {
                 if (response.ok && requestUrl.origin === self.location.origin) {
                     const copy = response.clone();

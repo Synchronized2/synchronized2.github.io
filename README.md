@@ -18,6 +18,8 @@ python -m http.server 4173
 
 天体纹理保存在仓库内。需要 jsDelivr 的场景会在打开时从该服务加载 Three.js。
 
+地球近景优先显示海陆，云层和夜景加载完成后自动更新。备用图 `images/earth-preview.jpg` 由下方署名的 Solar System Scope 地球日间纹理缩小至 1024 × 512 并重新压缩，沿用 CC BY 4.0 许可。
+
 ## 集成的开源场景
 
 - [《夕凪の街角》](./scenes/yunagi-street/index.html)支持旋转、缩放、平移、天气切换和动画暂停。首次运行从 jsDelivr 加载 Three.js。

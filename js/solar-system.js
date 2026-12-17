@@ -23,11 +23,7 @@
         statLabelYear: document.getElementById("statLabelYear"),
         statLabelDiameter: document.getElementById("statLabelDiameter"),
         statLabelMoons: document.getElementById("statLabelMoons"),
-        focusIntro: document.getElementById("focusIntro"),
-        focusSerial: document.getElementById("focusSerial"),
-        focusType: document.getElementById("focusType"),
-        focusName: document.getElementById("focusName"),
-        focusTagline: document.getElementById("focusTagline"),
+        question: document.getElementById("question"),
         orbitButton: document.getElementById("orbitButton"),
         labelButton: document.getElementById("labelButton"),
         pauseButton: document.getElementById("pauseButton"),
@@ -39,76 +35,77 @@
         closeSheetButton: document.getElementById("closeSheetButton"),
         resetViewButton: document.getElementById("resetViewButton")
     };
+    const earthView = window.solarEarth;
 
     const PLANETS = [
         {
-            key: "mercury", name: "水星", latin: "MERCURY", color: "#aaa59d", size: .29, distance: 4.1, speed: .62, rotation: .004, tilt: .034, flattening: 1, roughness: 1, bumpScale: .012, focusDistance: 1.28,
+            key: "mercury", name: "水星", latin: "MERCURY", color: "#aaa59d", size: .29, distance: 4.1, speed: .62, rotation: .004, tilt: .034, flattening: 1, roughness: 1, bumpScale: .012,
             texture: ["#77736d", "#b0aaa0", "#4d4a46"], distanceText: "5791 万 km", year: "88 天", diameter: "4,879 km", moons: "0",
-            tagline: "炽热与冰冷交替的灰色荒原", effect: "dust",
-            description: "离太阳最近、也是最小的行星。几乎不存在可保温的大气，布满撞击坑的表面在强烈日照与漫长黑夜之间经历约 430°C 到 -180°C 的温差。"
+            tagline: "离太阳最近，水星就最热吗？", effect: "dust",
+            description: "水星白天能热到约 430°C，夜里却能冷到 −180°C。它几乎没有大气帮它保温。猜猜哪颗星球比它还热？"
         },
         {
-            key: "venus", name: "金星", latin: "VENUS", color: "#d8a85f", size: .46, distance: 5.45, speed: .48, rotation: -.002, tilt: 177.4, flattening: 1, roughness: .94, bumpScale: .004, atmosphereStrength: .8, atmosphereColor: "#efb95f", focusDistance: 1.9,
+            key: "venus", name: "金星", latin: "VENUS", color: "#d8a85f", size: .46, distance: 5.45, speed: .48, rotation: -.002, tilt: 177.4, flattening: 1, roughness: .94, bumpScale: .004, atmosphereStrength: .8, atmosphereColor: "#efb95f",
             texture: ["#a86f35", "#e0b66f", "#744423"], distanceText: "1.082 亿 km", year: "225 天", diameter: "12,104 km", moons: "0",
-            tagline: "云层之下，温室效应抵达极限", effect: "clouds",
-            description: "厚重的二氧化碳大气与硫酸云完全遮住地表。失控温室效应令地表维持约 465°C，它还以与多数行星相反的方向缓慢自转。"
+            tagline: "为什么金星比水星更热？", effect: "clouds",
+            description: "金星裹着厚厚的二氧化碳大气，热量很难跑出去。地面温度约 465°C，在八颗行星中最高。"
         },
         {
-            key: "earth", name: "地球", latin: "EARTH", color: "#4d92c8", size: .5, distance: 6.9, speed: .39, rotation: .012, tilt: 23.44, flattening: .9967, roughness: .62, atmosphereStrength: .68, atmosphereColor: "#4d9cff", focusDistance: 2.25,
+            key: "earth", name: "地球", latin: "EARTH", color: "#4d92c8", size: .5, distance: 6.9, speed: .39, rotation: .012, tilt: 23.44, flattening: .9967, roughness: .62, atmosphereStrength: .68, atmosphereColor: "#4d9cff",
             texture: ["#174f85", "#58a06d", "#d4d9cb"], distanceText: "1.496 亿 km", year: "365.25 天", diameter: "12,742 km", moons: "1",
             tagline: "拥有海洋、大气与生命的蓝色星球", effect: "life",
             description: "拥有液态海洋与活跃生态系统的蓝色星球，也是目前已知唯一孕育生命的世界。"
         },
         {
-            key: "mars", name: "火星", latin: "MARS", color: "#c65f3d", size: .36, distance: 8.35, speed: .31, rotation: .011, tilt: 25.19, flattening: .994, roughness: 1, bumpScale: .01, atmosphereStrength: .2, atmosphereColor: "#c8744c", focusDistance: 1.55,
+            key: "mars", name: "火星", latin: "MARS", color: "#c65f3d", size: .36, distance: 8.35, speed: .31, rotation: .011, tilt: 25.19, flattening: .994, roughness: 1, bumpScale: .01, atmosphereStrength: .2, atmosphereColor: "#c8744c",
             texture: ["#9b442d", "#d27952", "#642b25"], distanceText: "2.279 亿 km", year: "687 天", diameter: "6,779 km", moons: "2",
-            tagline: "红色尘暴穿过失落的河谷", effect: "storm",
-            description: "氧化铁尘埃让火星呈现红褐色。奥林匹斯山、水手峡谷、极地冰冠与远古河道记录着它剧烈的地质历史和曾经更湿润的年代。"
+            tagline: "为什么火星红红的？", effect: "storm",
+            description: "火星的尘土里有像铁锈一样的物质。那里还有一座叫奥林匹斯山的巨大火山。"
         },
         {
-            key: "jupiter", name: "木星", latin: "JUPITER", color: "#d4a77d", size: 1.12, distance: 11.2, speed: .19, rotation: .023, tilt: 3.13, flattening: .935, roughness: .82, atmosphereStrength: .2, atmosphereColor: "#d8b28e", cloudBands: "jupiter", focusDistance: 5.15,
+            key: "jupiter", name: "木星", latin: "JUPITER", color: "#d4a77d", size: 1.12, distance: 11.2, speed: .19, rotation: .023, tilt: 3.13, flattening: .935, roughness: .82, atmosphereStrength: .2, atmosphereColor: "#d8b28e", cloudBands: "jupiter",
             texture: ["#b47954", "#e0c5a1", "#77452f"], distanceText: "7.785 亿 km", year: "11.86 年", diameter: "139,820 km", moons: "95",
-            tagline: "巨型风暴在云带中持续数百年", effect: "vortex",
-            description: "太阳系最大的行星。不到十小时的快速自转把它压成明显的扁球形，并塑造出反向流动的明暗云带；大红斑是一场比地球更宽的长期风暴。"
+            tagline: "能找到木星的大红斑吗？", effect: "vortex",
+            description: "在彩色云带间找一找。那块红色的斑点是一场巨大的风暴，宽得能装下地球。"
         },
         {
-            key: "saturn", name: "土星", latin: "SATURN", color: "#d8bd79", size: .96, distance: 14.05, speed: .15, rotation: .019, tilt: 26.73, flattening: .902, roughness: .85, atmosphereStrength: .18, atmosphereColor: "#e1c58b", cloudBands: "saturn", focusDistance: 5.4,
+            key: "saturn", name: "土星", latin: "SATURN", color: "#d8bd79", size: .96, distance: 14.05, speed: .15, rotation: .019, tilt: 26.73, flattening: .902, roughness: .85, atmosphereStrength: .18, atmosphereColor: "#e1c58b", cloudBands: "saturn",
             texture: ["#b99c62", "#e5cf96", "#887345"], distanceText: "14.34 亿 km", year: "29.45 年", diameter: "116,460 km", moons: "146",
-            tagline: "亿万冰粒组成最壮丽的行星环", effect: "rings",
-            description: "快速自转让土星成为太阳系最扁的行星。主环由无数冰粒与岩屑组成，内部可见卡西尼缝；淡黄色大气中也存在高速云带和长期风暴。"
+            tagline: "土星的光环是一整块吗？", effect: "rings",
+            description: "把它转个角度看看。环里有大大小小的冰块和岩石，每一块都在绕土星跑。"
         },
         {
-            key: "uranus", name: "天王星", latin: "URANUS", color: "#83ccd1", size: .68, distance: 16.75, speed: .115, rotation: -.014, tilt: 97.77, flattening: .977, roughness: .8, atmosphereStrength: .46, atmosphereColor: "#82dfe5", focusDistance: 3.05,
+            key: "uranus", name: "天王星", latin: "URANUS", color: "#83ccd1", size: .68, distance: 16.75, speed: .115, rotation: -.014, tilt: 97.77, flattening: .977, roughness: .8, atmosphereStrength: .46, atmosphereColor: "#82dfe5",
             texture: ["#62aeb5", "#9dd9d9", "#447f88"], distanceText: "28.71 亿 km", year: "84 年", diameter: "50,724 km", moons: "28",
-            tagline: "倾倒在轨道上的青色冰巨星", effect: "tilt",
-            description: "这颗冰巨星的自转轴倾斜约 98°，几乎横躺着绕太阳运行。上层大气中的甲烷吸收红光，使它呈现均匀的青蓝色，周围还有一组窄而暗的环。"
+            tagline: "哪颗行星像是躺着转？", effect: "tilt",
+            description: "天王星的自转轴倾斜了约 98°。看看它细细的光环，和土星的方向一样吗？"
         },
         {
-            key: "neptune", name: "海王星", latin: "NEPTUNE", color: "#436db8", size: .66, distance: 19.25, speed: .09, rotation: .015, tilt: 28.32, flattening: .983, roughness: .78, atmosphereStrength: .52, atmosphereColor: "#326cd4", cloudBands: "neptune", focusDistance: 2.95,
+            key: "neptune", name: "海王星", latin: "NEPTUNE", color: "#436db8", size: .66, distance: 19.25, speed: .09, rotation: .015, tilt: 28.32, flattening: .983, roughness: .78, atmosphereStrength: .52, atmosphereColor: "#326cd4", cloudBands: "neptune",
             texture: ["#28549b", "#507dcc", "#17336c"], distanceText: "44.95 亿 km", year: "164.8 年", diameter: "49,244 km", moons: "16",
-            tagline: "太阳系边缘，疾风掠过深蓝大气", effect: "winds",
-            description: "遥远、寒冷而活跃的冰巨星。甲烷参与塑造蓝色外观，高空白云掠过深层风暴，赤道附近的风速可超过每小时 2,000 公里。"
+            tagline: "海王星上的风有多快？", effect: "winds",
+            description: "蓝色云层里的风速能超过每小时 2,000 千米，比普通客机还快。这里离太阳最远，阳光也最弱。"
         }
     ];
 
     const SUN_DATA = {
         key: "sun", name: "太阳", latin: "THE SUN", color: "#ff9d2d", size: 1.55,
-        tagline: "一颗燃烧了约四十六亿年的恒星",
-        description: "太阳聚集了太阳系超过 99.8% 的质量。核心的核聚变持续释放能量，表面之上翻涌着耀斑、日珥与带电粒子。",
+        tagline: "太阳为什么会发光？",
+        description: "太阳是一颗恒星。它的中心很热，氢原子核在这里合成氦，释放出能量。阳光到地球要走大约 8 分钟。",
         stats: [["距地球", "1 AU"], ["自转周期", "约 27 天"], ["直径", "139.27 万 km"], ["表面温度", "约 5,500°C"]]
     };
 
     const MOON_DATA = {
         key: "moon", name: "月球", latin: "THE MOON", color: "#c8c5bb", size: .13,
-        tagline: "潮汐锁定的环形山世界",
-        description: "地球唯一的天然卫星。月球正面分布着玄武岩形成的暗色月海与明亮高地；受潮汐锁定影响，它始终以近乎同一面对着地球。",
+        tagline: "月球上那些圆坑是哪来的？",
+        description: "许多小天体撞上月球，留下了大大小小的坑。再看看深色的地方，那是古老的熔岩平原，叫作月海。",
         stats: [["距地球", "38.44 万 km"], ["公转周期", "27.32 天"], ["直径", "3,474.8 km"], ["表面温度", "-173 至 127°C"]]
     };
 
     const GALAXY_DATA = {
         key: "milky-way", name: "银河系", latin: "THE MILKY WAY", color: "#91bfff",
-        tagline: "太阳系所在的棒旋星系",
-        description: "银河系是一座带中央棒状结构的旋涡星系，盘面直径约 10 万光年。太阳位于猎户臂附近，距离银河系中心约 2.6 万光年；这里采用视觉压缩比例展示旋臂、核球与尘埃带。",
+        tagline: "太阳住在银河系的哪里？",
+        description: "找找发光的小圆圈。太阳就在银河系的一条旋臂附近，带着八颗行星一起绕银河系中心转。",
         stats: [["盘面直径", "约 10 万光年"], ["恒星数量", "约 1,000-4,000 亿"], ["年龄", "约 136 亿年"], ["太阳位置", "猎户臂附近"]]
     };
 
@@ -188,12 +185,28 @@
         moonLabel.textContent = "月球";
         ui.labels.appendChild(moonLabel);
         MOON_DATA.labelElement = moonLabel;
+        for (const button of ui.planetIndex.children) {
+            const image = button.dataset.planet === "earth" ? "images/earth-preview.jpg" :
+                TEXTURE_PATHS[button.dataset.planet] || (button === moonIndexButton && "images/textures/2k_moon.jpg");
+            if (image) button.style.setProperty("--planet-image", 'url("../' + image + '")');
+            button.setAttribute("aria-label", button.querySelector(".planet-name").textContent);
+        }
+        // Let children tap a moving name as well as the smaller model.
+        for (const body of [...PLANETS, MOON_DATA]) {
+            body.labelElement.addEventListener("click", () => body.indexButton.click());
+        }
+        centerIndexButton(PLANETS[2].indexButton);
     }
     createInterface();
 
-    if (!window.THREE) {
+    function showWebglFallback() {
         ui.loading.classList.add("done");
         ui.fallback.hidden = false;
+        ui.app.classList.add("gl-unavailable");
+    }
+
+    if (!window.THREE) {
+        showWebglFallback();
         return;
     }
 
@@ -201,10 +214,9 @@
     const lowPower = window.innerWidth <= 760 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || (navigator.deviceMemory && navigator.deviceMemory <= 4);
     let renderer;
     try {
-        renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: !lowPower, alpha: false, powerPreference: "high-performance" });
+        renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: !lowPower, alpha: true, powerPreference: "high-performance" });
     } catch (_) {
-        ui.loading.classList.add("done");
-        ui.fallback.hidden = false;
+        showWebglFallback();
         return;
     }
 
@@ -212,10 +224,10 @@
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.04;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x030407);
+    scene.background = null;
     const camera = new THREE.PerspectiveCamera(43, window.innerWidth / window.innerHeight, .08, 320);
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -230,6 +242,7 @@
     const sunProminences = [];
     const clock = new THREE.Clock();
     const startDate = new Date();
+    const dateFormat = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
     let simulationDays = 0;
     let selectedPlanet = null;
     let selectedMoon = false;
@@ -244,14 +257,15 @@
     let labelFrame = 0;
     let visualTime = 0;
     let focusTransition = 1;
+    let globe;
+    let contextLost = false;
 
     scene.add(new THREE.AmbientLight(0x415071, .28));
-    const sunlight = new THREE.PointLight(0xffe1ac, 3.1, 90, 1.35);
+    const sunlight = new THREE.PointLight(0xffebcc, 2.2, 90, 1.35);
     scene.add(sunlight);
 
     const textureManager = new THREE.LoadingManager();
     textureManager.onLoad = () => ui.loading.classList.add("done");
-    textureManager.onError = () => ui.loading.classList.add("done");
     const textureLoader = new THREE.TextureLoader(textureManager);
 
     function seededRandom(seed) {
@@ -273,13 +287,72 @@
         return texture;
     }
 
-    function loadTexture(path, colorTexture) {
-        const texture = textureLoader.load(path);
+    function configureTexture(texture, colorTexture) {
         if (colorTexture !== false) texture.encoding = THREE.sRGBEncoding;
         texture.wrapS = THREE.RepeatWrapping;
         texture.anisotropy = Math.min(lowPower ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
         return texture;
     }
+
+    function loadTexture(path, colorTexture) {
+        return configureTexture(textureLoader.load(path), colorTexture);
+    }
+
+    // Keep the same texture references in both scenes. The close-up renders
+    // on demand, so completing any layer must invalidate its last frame.
+    function loadEarthMaps() {
+        const maps = {
+            day: configureTexture(new THREE.Texture()),
+            night: configureTexture(new THREE.Texture()),
+            clouds: configureTexture(new THREE.Texture())
+        };
+        const layers = {
+            preview: { url: "images/earth-preview.jpg" },
+            day: { url: TEXTURE_PATHS.earth },
+            night: { url: "images/textures/2k_earth_nightmap.jpg" },
+            clouds: { url: "images/textures/2k_earth_clouds.jpg" }
+        };
+        const loader = new THREE.ImageLoader(textureManager);
+        function request(key, retry = false) {
+            const layer = layers[key];
+            const url = layer.url + (retry ? "?earthRetry=" + Date.now() : "");
+            layer.failed = false;
+            const timer = setTimeout(() => {
+                layer.failed = true;
+                earthView.refresh();
+            }, 12000);
+            layer.timer = timer;
+            function finish(image) {
+                clearTimeout(timer);
+                if (timer !== layer.timer || (key === "preview" && layers.day.loaded)) return;
+                layer.failed = !image;
+                if (image) {
+                    const texture = key === "preview" ? maps.day : maps[key];
+                    // WebGL2 immutable storage must be recreated when resolution changes.
+                    if (texture.image) texture.dispose();
+                    texture.image = image;
+                    texture.needsUpdate = true;
+                    layer.loaded = true;
+                }
+                earthView.refresh();
+            }
+            loader.load(url, finish, undefined, () => finish(null));
+        }
+        for (const key of Object.keys(layers)) request(key);
+        maps.status = () => {
+            const missing = ["day", "night", "clouds"].filter(key => !layers[key].loaded);
+            const failed = missing.filter(key => layers[key].failed);
+            return { ready: !!maps.day.image, complete: !missing.length, failed: failed.length > 0 };
+        };
+        maps.retry = () => {
+            for (const [key, layer] of Object.entries(layers)) {
+                if (layer.failed && !(key === "preview" && maps.day.image)) request(key, true);
+            }
+            earthView.refresh();
+        };
+        return maps;
+    }
+    const earthMaps = loadEarthMaps();
 
     function makePlanetTexture(planet, index) {
         const width = lowPower ? 256 : 512;
@@ -449,29 +522,6 @@
         scene.add(line);
     }
 
-    function createStars() {
-        const random = seededRandom(2026);
-        const count = lowPower ? 1500 : 2800;
-        const positions = new Float32Array(count * 3);
-        const colors = new Float32Array(count * 3);
-        for (let i = 0; i < count; i += 1) {
-            const radius = 62 + random() * 170;
-            const theta = random() * Math.PI * 2;
-            const phi = Math.acos(2 * random() - 1);
-            positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-            positions[i * 3 + 1] = radius * Math.cos(phi);
-            positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-            const tone = random();
-            colors[i * 3] = tone > .84 ? 1 : .72;
-            colors[i * 3 + 1] = tone < .12 ? .74 : .82;
-            colors[i * 3 + 2] = tone < .12 ? .58 : 1;
-        }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-        const material = new THREE.PointsMaterial({ size: lowPower ? .1 : .12, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: .82, depthWrite: false });
-        scene.add(new THREE.Points(geometry, material));
-    }
 
     function createOrbit(radius) {
         const points = [];
@@ -608,7 +658,7 @@
         scene.add(group);
     }
 
-    createStars();
+    // The near and far views share the static star field behind the canvas.
     createAsteroidBelt();
     createMilkyWay();
 
@@ -652,16 +702,16 @@
     PLANETS.forEach((planet, index) => {
         createOrbit(planet.distance);
         planet.angle = .42 + index * .78;
-        const baseTexture = loadTexture(TEXTURE_PATHS[planet.key]);
+        const baseTexture = planet.key === "earth" ? earthMaps.day : loadTexture(TEXTURE_PATHS[planet.key]);
         const materialOptions = {
             map: baseTexture,
             roughness: planet.roughness,
             metalness: 0,
             emissive: new THREE.Color(0xffffff),
             emissiveMap: baseTexture,
-            emissiveIntensity: planet.key === "earth" ? .38 : .018
+            emissiveIntensity: planet.key === "earth" ? .34 : .055
         };
-        if (planet.key === "earth") materialOptions.emissiveMap = loadTexture("images/textures/2k_earth_nightmap.jpg");
+        if (planet.key === "earth") materialOptions.emissiveMap = earthMaps.night;
         if (planet.bumpScale) {
             materialOptions.bumpMap = baseTexture;
             materialOptions.bumpScale = planet.bumpScale;
@@ -733,7 +783,7 @@
             const clouds = new THREE.Mesh(
                 new THREE.SphereGeometry(planet.size * 1.012, lowPower ? 32 : 64, lowPower ? 20 : 40),
                 new THREE.MeshBasicMaterial({
-                    map: loadTexture("images/textures/2k_earth_clouds.jpg"),
+                    map: earthMaps.clouds,
                     color: 0xdcecff,
                     transparent: true,
                     opacity: .44,
@@ -821,15 +871,11 @@
     selectionRing.visible = false;
     scene.add(selectionRing);
 
-    function showFocusIntro(data, serial, type) {
-        ui.focusSerial.textContent = serial;
-        ui.focusType.textContent = type;
-        ui.focusName.textContent = data.name;
-        ui.focusTagline.textContent = data.tagline;
-        ui.focusIntro.style.setProperty("--focus-color", data.color);
-        ui.focusIntro.classList.remove("visible");
-        requestAnimationFrame(() => ui.focusIntro.classList.add("visible"));
+    function showFocusIntro(data) {
+        ui.sheet.scrollTop = 0;
+        ui.question.textContent = data.tagline;
         ui.app.classList.add("focus-mode");
+        ui.closeSheetButton.focus({ preventScroll: true });
     }
 
     function setSheetStats(stats) {
@@ -849,7 +895,7 @@
                 planet.atmosphere.material.uniforms.strength.value = planet.atmosphereStrength * (active ? 1.28 : .82);
             }
             planet.halo.material.opacity = active ? .15 : 0;
-            planet.mesh.material.emissiveIntensity = planet.key === "earth" ? (active ? .48 : .34) : (active ? .045 : .018);
+            planet.mesh.material.emissiveIntensity = planet.key === "earth" ? .34 : (active ? .15 : .055);
             if (planet.clouds && planet.cloudBaseOpacity !== undefined) {
                 planet.clouds.material.opacity = planet.cloudBaseOpacity * (active ? 1.12 : .9);
             }
@@ -865,7 +911,7 @@
 
     function centerIndexButton(button) {
         const targetLeft = button.offsetLeft - (ui.planetIndex.clientWidth - button.offsetWidth) / 2;
-        ui.planetIndex.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+        ui.planetIndex.scrollLeft = Math.max(0, targetLeft);
     }
 
     function openSheet(index) {
@@ -891,14 +937,28 @@
         PLANETS.forEach((item) => item.indexButton.classList.toggle("active", item === planet));
         activateEffects(planet);
         selectionRing.visible = false;
-        distanceGoal = window.innerWidth <= 760 ? Math.max(4.6, planet.focusDistance * 1.38) : planet.focusDistance;
         updateCameraFraming();
-        showFocusIntro(planet, String(index + 1).padStart(2, "0"), planet.effect.toUpperCase() + " / PLANET FOCUS");
+        showFocusIntro(planet);
     }
 
     function focusPlanet(index) {
-        openSheet(index);
         const planet = PLANETS[index];
+        if (planet.key === "earth") {
+            const point = planet.mesh.position.clone().project(camera);
+            const origin = Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1
+                ? { x: point.x, y: point.y } : { x: 0, y: 0 };
+            pointerState = null;
+            if (ui.sheet.classList.contains("open")) resetView();
+            globe ??= earthView.createGlobe(THREE, renderer, earthMaps);
+            const zoomBefore = distanceGoal;
+            const shape = window.innerWidth / window.innerHeight;
+            earthView.open(planet, globe, origin, () => {
+                resize();
+                if (shape === window.innerWidth / window.innerHeight) distance = distanceGoal = zoomBefore;
+            });
+            return;
+        }
+        openSheet(index);
         centerIndexButton(planet.indexButton);
     }
 
@@ -912,7 +972,6 @@
         targetGoal.copy(GALAXY_DATA.group.position);
         yaw = .26;
         pitch = 1.17;
-        distanceGoal = window.innerWidth <= 760 ? 39 : 31;
         selectionRing.visible = false;
         activateEffects(null);
         sunIndexButton.classList.remove("active");
@@ -929,7 +988,7 @@
         ui.sheet.setAttribute("aria-hidden", "false");
         ui.app.classList.add("sheet-open");
         updateCameraFraming();
-        showFocusIntro(GALAXY_DATA, "MW", "GALACTIC VIEW / HOME GALAXY");
+        showFocusIntro(GALAXY_DATA);
         centerIndexButton(galaxyIndexButton);
     }
 
@@ -943,7 +1002,6 @@
         const moonOffset = tempVector.copy(MOON_DATA.mesh.position).sub(MOON_DATA.earth.mesh.position).normalize();
         yaw = Math.atan2(moonOffset.x, moonOffset.z) + Math.PI / 2;
         pitch = Math.max(-.08, Math.min(.65, Math.asin(moonOffset.y) + .16));
-        distanceGoal = window.innerWidth <= 760 ? 1.55 : .95;
         sunIndexButton.classList.remove("active");
         galaxyIndexButton.classList.remove("active");
         PLANETS.forEach((planet) => planet.indexButton.classList.remove("active"));
@@ -960,7 +1018,7 @@
         selectionRing.visible = false;
         activateEffects(null);
         updateCameraFraming();
-        showFocusIntro(MOON_DATA, "09", "MOON FOCUS / EARTH SATELLITE");
+        showFocusIntro(MOON_DATA);
         centerIndexButton(moonIndexButton);
     }
 
@@ -972,7 +1030,6 @@
         GALAXY_DATA.group.visible = false;
         beginFocusTransition();
         targetGoal.set(0, 0, 0);
-        distanceGoal = window.innerWidth <= 760 ? 9.8 : 6.1;
         yaw = .42;
         pitch = .18;
         selectionRing.visible = false;
@@ -991,7 +1048,7 @@
         ui.sheet.setAttribute("aria-hidden", "false");
         ui.app.classList.add("sheet-open");
         updateCameraFraming();
-        showFocusIntro(SUN_DATA, "00", "STAR FOCUS / G2V");
+        showFocusIntro(SUN_DATA);
     }
 
     function resetView() {
@@ -1002,15 +1059,20 @@
         selectedGalaxy = false;
         GALAXY_DATA.group.visible = false;
         targetGoal.set(0, 0, 0);
-        distanceGoal = window.innerWidth <= 760 ? 35 : 30;
+        distanceGoal = window.innerWidth <= 760 ? 40 : 32;
         yaw = .36;
         pitch = .46;
         selectionRing.visible = false;
+        const previous = ui.planetIndex.querySelector(".active");
         ui.sheet.classList.remove("open");
         ui.sheet.setAttribute("aria-hidden", "true");
         ui.app.classList.remove("sheet-open");
         ui.app.classList.remove("focus-mode");
-        ui.focusIntro.classList.remove("visible");
+        if (previous) {
+            centerIndexButton(previous);
+            previous.focus({preventScroll:true});
+        }
+
         sunIndexButton.classList.remove("active");
         moonIndexButton.classList.remove("active");
         galaxyIndexButton.classList.remove("active");
@@ -1025,7 +1087,7 @@
         PLANETS.forEach((planet, index) => {
             planet.angle += delta * planet.speed * scale;
             planet.mesh.position.set(Math.cos(planet.angle) * planet.distance, Math.sin(planet.angle * .7 + index) * .06, Math.sin(planet.angle) * planet.distance);
-            planet.mesh.rotation.y += planet.rotation * scale;
+            planet.mesh.rotation.y += planet.rotation * scale * delta * 36;
             if (planet.clouds) planet.clouds.rotation.y += delta * scale * (planet.key === "venus" ? -.003 : .006);
             if (planet.moon) {
                 if (!selectedMoon) MOON_DATA.orbitAngle += delta * scale * .34;
@@ -1035,7 +1097,7 @@
             }
         });
         sun.rotation.y += delta * .022 * scale;
-        glow.material.rotation -= delta * .018;
+        if (!paused) glow.material.rotation -= delta * .018;
     }
 
     function updateVisualEffects(delta) {
@@ -1098,7 +1160,7 @@
         } else {
             cameraTarget.copy(targetGoal);
         }
-        distance += (distanceGoal - distance) * .085;
+        distance += (distanceGoal - distance) * .145;
         const horizontal = Math.cos(pitch) * distance;
         camera.position.set(
             cameraTarget.x + Math.sin(yaw) * horizontal,
@@ -1108,26 +1170,32 @@
         camera.lookAt(cameraTarget);
     }
 
+    const labelOrder = [MOON_DATA.earth, MOON_DATA, ...PLANETS.filter(item => item !== MOON_DATA.earth)];
     function updateLabels() {
-        PLANETS.forEach((planet) => {
-            tempVector.copy(planet.mesh.position).project(camera);
-            const visible = tempVector.z > -1 && tempVector.z < 1 && Math.abs(tempVector.x) < 1.05 && Math.abs(tempVector.y) < 1.05;
-            planet.labelElement.classList.toggle("offscreen", !visible);
-            planet.labelElement.style.left = ((tempVector.x * .5 + .5) * window.innerWidth) + "px";
-            planet.labelElement.style.top = ((-.5 * tempVector.y + .5) * window.innerHeight) + "px";
-        });
-        if (MOON_DATA.mesh && MOON_DATA.labelElement) {
-            tempVector.copy(MOON_DATA.mesh.position).project(camera);
-            const visible = tempVector.z > -1 && tempVector.z < 1 && Math.abs(tempVector.x) < 1.05 && Math.abs(tempVector.y) < 1.05;
-            MOON_DATA.labelElement.classList.toggle("offscreen", !visible);
-            MOON_DATA.labelElement.style.left = ((tempVector.x * .5 + .5) * window.innerWidth) + "px";
-            MOON_DATA.labelElement.style.top = ((-.5 * tempVector.y + .5) * window.innerHeight) + "px";
+        if (ui.app.classList.contains("focus-mode") || ui.app.classList.contains("labels-hidden")) return;
+        const used = [];
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const body of labelOrder) {
+            const label = body.labelElement;
+            tempVector.copy(body.mesh.position).project(camera);
+            const x = (tempVector.x + 1) * w * .5, y = (1 - tempVector.y) * h * .5;
+            const gap = Math.max(12, body.size * h * camera.projectionMatrix.elements[5] / (2 * camera.position.distanceTo(body.mesh.position))) + 8;
+            const candidate = Math.abs(tempVector.z) < 1 && x > 0 && x < w && y > 50 && y < h - 80 &&
+                [[x+gap+22,y],[x-gap-22,y],[x,y-gap-14],[x,y+gap+14]].find(([a,b]) =>
+                    a > 24 && a < w-24 && b > 60 && b < h-88 &&
+                    !used.some(([cx,cy]) => Math.abs(cx-a) < 52 && Math.abs(cy-b) < 30));
+            label.classList.toggle("offscreen", !candidate);
+            if (candidate) {
+                used.push(candidate);
+                label.style.left = candidate[0] + "px";
+                label.style.top = candidate[1] + "px";
+            }
         }
     }
 
     function updateDate() {
         const date = new Date(startDate.getTime() + simulationDays * 86400000);
-        ui.solarDate.textContent = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+        ui.solarDate.textContent = dateFormat.format(date);
     }
 
     function pickPlanet(event) {
@@ -1142,11 +1210,12 @@
     }
 
     ui.canvas.addEventListener("pointerdown", (event) => {
+        if (earthView.active) return;
         pointerState = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false };
         ui.canvas.setPointerCapture(event.pointerId);
     });
     ui.canvas.addEventListener("pointermove", (event) => {
-        if (!pointerState) return;
+        if (earthView.active || !pointerState) return;
         const dx = event.clientX - pointerState.lastX;
         const dy = event.clientY - pointerState.lastY;
         if (Math.hypot(event.clientX - pointerState.x, event.clientY - pointerState.y) > 5) pointerState.moved = true;
@@ -1156,15 +1225,16 @@
         pointerState.lastY = event.clientY;
     });
     ui.canvas.addEventListener("pointerup", (event) => {
-        if (pointerState && !pointerState.moved) pickPlanet(event);
+        if (!earthView.active && pointerState && !pointerState.moved) pickPlanet(event);
         pointerState = null;
     });
     ui.canvas.addEventListener("pointercancel", () => { pointerState = null; });
     ui.canvas.addEventListener("wheel", (event) => {
+        if (earthView.active) return;
         event.preventDefault();
         const focused = selectedPlanet || selectedMoon || selectedSun || selectedGalaxy;
         const minimumDistance = selectedGalaxy ? 18 : (selectedMoon ? .55 : (selectedPlanet ? Math.max(.72, selectedPlanet.size * 2.35) : (focused ? 2.5 : 12)));
-        const maximumDistance = selectedGalaxy ? 58 : (focused ? 14 : 58);
+        const maximumDistance = selectedGalaxy ? 120 : (focused ? 32 : 58);
         distanceGoal = Math.max(minimumDistance, Math.min(maximumDistance, distanceGoal + event.deltaY * .018));
     }, { passive: false });
 
@@ -1182,6 +1252,7 @@
         paused = !paused;
         setPressed(ui.pauseButton, paused);
         ui.pauseIcon.textContent = paused ? "▶" : "Ⅱ";
+        document.getElementById("simulationStatus").textContent = paused ? "已暂停" : "模拟时间";
         ui.pauseButton.setAttribute("aria-label", paused ? "继续运行" : "暂停运行");
     });
     ui.slowerButton.addEventListener("click", () => {
@@ -1192,24 +1263,41 @@
         speedIndex = Math.min(SPEEDS.length - 1, speedIndex + 1);
         ui.speedValue.textContent = SPEEDS[speedIndex] + "×";
     });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !earthView.active && ui.sheet.classList.contains("open")) resetView();
+    });
     ui.homeButton.addEventListener("click", resetView);
     ui.closeSheetButton.addEventListener("click", resetView);
     ui.resetViewButton.addEventListener("click", resetView);
+    ui.canvas.addEventListener("webglcontextlost", (event) => {
+        event.preventDefault();
+        contextLost = true;
+        showWebglFallback();
+        if (earthView.active) earthView.showDiagram();
+    });
+    ui.canvas.addEventListener("webglcontextrestored", () => {
+        contextLost = false;
+        ui.fallback.hidden = true;
+        ui.app.classList.remove("gl-unavailable");
+    });
 
     function updateCameraFraming() {
-        const mobile = window.innerWidth <= 760;
-        camera.clearViewOffset();
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        if (!selectedPlanet && !selectedMoon && !selectedSun && !selectedGalaxy) return;
-
-        if (mobile) {
-            const sheetHeight = Math.min(window.innerHeight * .48, 430);
-            camera.setViewOffset(window.innerWidth, window.innerHeight + sheetHeight, 0, sheetHeight - 32, window.innerWidth, window.innerHeight);
-        } else {
-            const sheetWidth = Math.min(410, window.innerWidth);
-            camera.setViewOffset(window.innerWidth + sheetWidth, window.innerHeight, sheetWidth, -39, window.innerWidth, window.innerHeight);
+        const w = window.innerWidth, h = window.innerHeight;
+        if (!selectedPlanet && !selectedMoon && !selectedSun && !selectedGalaxy) {
+            camera.setViewOffset(w, h, 0, w <= 715 && h > 540 ? 48 : 18, w, h);
+            return;
         }
+        const bottomSheet = w <= 760 && h > 540;
+        const panel = bottomSheet ? 0 : ui.sheet.offsetWidth;
+        const top = document.querySelector(".topbar").offsetHeight;
+        const bottom = bottomSheet ? ui.sheet.offsetHeight : 0;
+        camera.setViewOffset(w, h, panel/2, (bottom - top)/2, w, h);
+        const available = Math.min(w-panel, h-top-bottom);
+        const radius = selectedMoon ? MOON_DATA.size : selectedSun ? 1.85 :
+            selectedGalaxy ? 13.6 : selectedPlanet.size * (selectedPlanet.key === "saturn" ? 1.88 : selectedPlanet.key === "uranus" ? 1.52 : 1);
+        const fill = selectedGalaxy ? 1.04 : .73;
+        const focal = h / Math.tan(camera.fov*Math.PI/360);
+        distanceGoal = radius * Math.hypot(1, focal / (fill * available));
     }
 
     function resize() {
@@ -1218,12 +1306,12 @@
         camera.fov = mobile ? 50 : 43;
         camera.updateProjectionMatrix();
         updateCameraFraming();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower || mobile ? 1 : 1.35));
-        renderer.setSize(window.innerWidth, window.innerHeight, false);
-        if (!selectedPlanet && !selectedMoon && !selectedSun && !selectedGalaxy) {
-            distanceGoal = mobile ? 35 : 30;
-            distance = distanceGoal;
+        if (!earthView.active) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower || mobile ? 1.25 : 1.5));
+            renderer.setSize(window.innerWidth, window.innerHeight, false);
         }
+        if (!selectedPlanet && !selectedMoon && !selectedSun && !selectedGalaxy) distanceGoal = mobile ? 40 : 32;
+        distance = distanceGoal;
     }
     window.addEventListener("resize", resize);
     resize();
@@ -1234,8 +1322,9 @@
         if (frameTime - lastFrame < frameInterval) return;
         const delta = Math.min(clock.getDelta(), .05);
         lastFrame = frameTime;
+        if (earthView.active || contextLost) return;
         updatePlanetPositions(delta);
-        updateVisualEffects(delta);
+        updateVisualEffects(paused ? 0 : delta);
         updateCamera();
         labelFrame += 1;
         if (labelFrame % 2 === 0) updateLabels();
