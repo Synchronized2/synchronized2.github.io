@@ -112,7 +112,8 @@ const SKY_FRAGMENT = /* glsl */ `
         vec2 cell = floor(p);
         vec2 f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
-        vec4 r = vec4(dot(cell, vec2(81.7, 275.3))) + vec4(0.0, 81.7, 275.3, 357.0);
+        // Integer lattice steps keep both sides of every cloud cell in sync.
+        vec4 r = vec4(dot(cell, vec2(83.0, 271.0))) + vec4(0.0, 83.0, 271.0, 354.0);
         vec4 hash = fract(sin(r) * 17638.314);
         return mix(mix(hash.x, hash.y, f.x), mix(hash.z, hash.w, f.x), f.y);
     }
@@ -140,6 +141,7 @@ const SKY_FRAGMENT = /* glsl */ `
         if (night < .995 && ray.y > .028) {
             vec2 wind = vec2(time * .014, time * .005);
             vec2 drift = ray.xz * 3.7 / (ray.y + .46) + wind;
+            drift += .18 * sin(drift.yx * 1.7 + wind);
             float air = noise(drift) * .61 + noise(drift * 2.2 + 4.0) * .27 + noise(drift * 4.7) * .12;
             float clouds = smoothstep(.49, .77, air) * smoothstep(.025, .22, ray.y);
             color = mix(color, cloudColor, clouds * (1.0 - night) * .78);

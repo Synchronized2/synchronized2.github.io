@@ -1,7 +1,7 @@
 import { createWorld, walkHeight, walkingSurface, keepTreeOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    stumpAt, treasureStart, treasures } from "./zootopia-world.js";
+    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=2";
 import { airfield, createFlight, keepHangarOutsideCamera } from "./zootopia-flight.js";
-import { createSky, sunDirection } from "./zootopia-sky.js";
+import { createSky, sunDirection } from "./zootopia-sky.js?v=2";
 
 const T = window.THREE;
 const get = id => document.getElementById("zoo-" + id);
@@ -24,8 +24,8 @@ const flightActions = { takeoff: "正在起飞", cruise: "返回飞行站", land
 const flightLabels = { takeoff: "起飞", cruise: "巡航", landing: "返航" };
 const weather = [
     {
-        name: "晴昼", sky: 0xd3e3d0, zenith: 0x78b1c5, cloud: 0xfff3d8, sunHeight: sunDirection.y, night: 0,
-        ambient: 1.20, fill: 0xfff5df, sun: 1.67, color: 0xffe8c5, fog: .0105, glass: .32, lamps: 0, water: 1
+        name: "晴昼", sky: 0xc4e8fa, zenith: 0x4497d3, cloud: 0xfff3d8, sunHeight: sunDirection.y, night: 0,
+        ambient: .95, fill: 0xedf5ff, sun: 1.61, color: 0xffe3be, fog: .0115, glass: .16, lamps: 0, water: 1
     },
     {
         name: "黄昏", sky: 0xf3b789, zenith: 0x736eaa, cloud: 0xffd2aa, sunHeight: .12, night: .06,
@@ -48,7 +48,7 @@ function begin() {
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = .86;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
 
@@ -57,10 +57,10 @@ function begin() {
     scene.fog = new T.FogExp2(weather[0].sky, .0105);
     const camera = new T.PerspectiveCamera(47, 1, .08, 235);
     const sky = createSky(scene, weather[0]);
-    const fill = new T.HemisphereLight(0xfff5df, 0xa7ab91, weather[0].ambient);
+    const fill = new T.HemisphereLight(0xedf5ff, 0xa38a7f, weather[0].ambient);
     scene.add(fill);
     const sun = new T.DirectionalLight(weather[0].color, weather[0].sun);
-    sun.position.set(-17, 27, 20);
+    sun.position.set(-23, 28, 14);
     sun.castShadow = true;
     const shadowSize = innerWidth < 700 ? 1024 : 2048;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -112,8 +112,8 @@ function begin() {
     let room = null;
     let hint = null;
     let passenger = false;
-    let cameraYaw = .11;
-    let tilt = .32;
+    let cameraYaw = .015;
+    let tilt = .285;
     let zoom = 1;
     let sway = 0;
     let turning = 0;
@@ -218,10 +218,11 @@ function begin() {
     get("hunt").addEventListener("click", () => togglePanel(guide, get("hunt")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
-    function orientCamera() {
+    const arrivalYaw = { treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094 };
+    function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
-            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : room ? .27 : .045;
-        tilt = mode === "intro" ? .32 : room ? .11 : .23;
+            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : room ? -.19 : arrivalYaw[destination] ?? .045;
+        tilt = mode === "intro" ? .285 : room ? .26 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = true;
@@ -269,12 +270,13 @@ function begin() {
         world.rooms[room].room.visible = false;
         world.outside.visible = true;
         roomLight.visible = false;
+        const destination = room;
         room = null;
         player.position.set(place.x, 0, place.z + .42);
         walkYaw = 0;
         player.rotation.y = walkYaw;
         clearInput();
-        orientCamera();
+        orientCamera(destination);
         updateFieldOfView();
         updateCamera(1, true);
     }
@@ -288,7 +290,7 @@ function begin() {
         player.rotation.set(0, walkYaw, 0);
         mode = "walk";
         clearInput();
-        orientCamera();
+        orientCamera(id);
         updateCamera(1, true);
     }
     function setFlightControls(active) {
@@ -453,9 +455,9 @@ function begin() {
             jump.height = jump.landing = perch = 0;
             treeJump = null;
             player.position.set(place.x, walkHeight(place.x, place.z), place.z);
-            walkYaw = Math.PI;
+            orientCamera(button.dataset.destination);
+            walkYaw = Math.PI + cameraYaw;
             player.rotation.y = walkYaw;
-            orientCamera();
             updateCamera(1, true);
             updateInterface();
             openPanel(null);
@@ -778,9 +780,9 @@ function begin() {
         if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
         if (mode === "intro") {
             const angle = cameraYaw + .11;
-            const distance = (camera.aspect < .9 ? Math.max(50, 32 / camera.aspect) : 41) * zoom;
-            wanted.set(Math.sin(angle) * distance, 6 + distance * Math.sin(tilt + .18) - sky.night * 8.3, Math.cos(angle) * distance);
-            look.set(-2.6, 4.0 + sky.night * 7.8, 1.5);
+            const distance = (camera.aspect < .9 ? Math.max(49, 30.5 / camera.aspect) : 41) * zoom;
+            wanted.set(Math.sin(angle) * distance, 6 + distance * Math.sin(tilt + .18) - sky.night * 6.6, Math.cos(angle) * distance);
+            look.set(camera.aspect < .9 ? -2.5 : -1.5, 4.5 + sky.night * 7.8, 2.8);
         } else if (mode === "flight") {
             const { plane, view } = world.aircraft;
             if (passenger) {
@@ -824,7 +826,7 @@ function begin() {
         } else {
             const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
             look.copy(anchor);
-            look.y += mode === "wheel" ? .55 : .92;
+            look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
             if (room) {
@@ -899,7 +901,7 @@ function begin() {
     }
 
     function updateFieldOfView() {
-        camera.fov = camera.aspect < .85 ? (room ? 66 : 58) : (room ? 50 : 47);
+        camera.fov = camera.aspect < .85 ? (room ? 71 : 58) : (room ? 61 : 47);
         camera.updateProjectionMatrix();
     }
     function resize() {
@@ -1050,7 +1052,7 @@ function begin() {
                 projected.fromArray(places[label.dataset.place].label).project(camera);
                 label.hidden = Math.abs(projected.x) > .91 || Math.abs(projected.y) > .84 || projected.z > 1;
                 if (!label.hidden) {
-                    label.style.left = (projected.x + 1) * 50 + "%";
+                    label.style.left = `clamp(42px, ${(projected.x + 1) * 50}%, 100% - 42px)`;
                     label.style.top = (1 - projected.y) * 50 + "%";
                 }
             }

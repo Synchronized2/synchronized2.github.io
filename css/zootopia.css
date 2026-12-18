@@ -118,6 +118,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     .zoo-status { top: max(128px, calc(env(safe-area-inset-top) + 114px)); }
 }
 @media (pointer: coarse) {
+    .zoo-tools button { min-height: 36px; }
+    .zoo-places { display: grid; grid-template-columns: 1fr 1fr; }
+    .zoo-places button, .zoo-actions button { min-height: 42px; }
+    .zoo .zoo-dismiss { width: 40px; height: 40px; }
+    .zoo-actions button { padding-inline: 10px; }
+    .zoo-back { display: inline-block; padding: 8px 0; }
+    .zoo h1 { margin-top: 2px; }
+    .zoo-status { top: max(150px, calc(env(safe-area-inset-top) + 138px)); }
     .zoo-joystick {
         position: absolute;
         left: max(16px, env(safe-area-inset-left));
@@ -170,4 +178,27 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
         font-size: 16px;
         touch-action: manipulation;
     }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+    .zoo-header { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: 15px; }
+    .zoo h1, .zoo-intro p { display: none; }
+    .zoo-status { top: 54px; max-width: 52vw; font-size: 12px; }
+    .zoo-panel {
+        top: max(52px, calc(env(safe-area-inset-top) + 46px));
+        max-height: calc(100% - 65px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+        padding: 12px;
+    }
+    #zoo-map-panel {
+        width: min(595px, calc(100% - 36px));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(210px, .92fr);
+        gap: 8px 14px;
+        align-items: center;
+    }
+    #zoo-map-title { grid-column: 1 / -1; margin: 0; font-size: 20px; }
+    #zoo-map-art { max-height: calc(100dvh - 132px); object-fit: contain; }
+    .zoo-places { display: grid; grid-template-columns: repeat(2, 1fr); margin: 0; }
+    .zoo-places button { min-height: 40px; }
+    .zoo .zoo-dismiss { top: 4px; right: 6px; }
 }

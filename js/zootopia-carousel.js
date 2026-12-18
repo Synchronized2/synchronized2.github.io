@@ -1,3 +1,4 @@
+import { instanceParts } from "./zootopia-art.js";
 const T = window.THREE;
 const fullTurn = Math.PI * 2;
 const entrance = Math.PI / 2;
@@ -80,7 +81,7 @@ export function buildCarousel(outside, kit, glowing, planks) {
 
     const profile = [[2.99,3.73],[3.02,3.87],[2.83,4.01],[2.36,4.16],[1.69,4.36],[1.08,4.60],[.64,4.84],[.23,5.03],[0,5.07]]
         .map(([radius,y]) => new T.Vector2(radius, y));
-    const stripes = [0xd89b95,0xf0d6a9,0x92afa0,0xf0d6a9];
+    const stripes = [0xd34b56,0xffe6ad,0x388e90,0xffe6ad];
     const roofMats = stripes.map(color => new T.MeshStandardMaterial({ color, side: T.DoubleSide, roughness: .89 }));
     const panelAngle = fullTurn / 12;
     const roofPanel = new T.LatheGeometry(profile, 7, 0, panelAngle);
@@ -126,9 +127,12 @@ export function buildCarousel(outside, kit, glowing, planks) {
         mesh(station, "sphere", trim, 0, 3.592, .222, .10, .117, .10);
         const horse = group(station, 0, .40, 0);
         makeHorse(kit, horse, coat, mane, saddle, trim);
+        instanceParts(horse);
         return { horse, seat: group(horse, 0, 1.37, -.185), view: group(horse, .091, 2.14, .32) };
     });
 
+    instanceParts(root);
+    instanceParts(rotor);
     let angle = 0, speed = 0, stop = null;
     return {
         root, rider: mounts[0],

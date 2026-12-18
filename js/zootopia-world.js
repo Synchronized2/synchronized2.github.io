@@ -1,6 +1,7 @@
+import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls } from "./zootopia-flight.js";
-import { moonDirection } from "./zootopia-sky.js";
-import { buildCarousel, carouselGround } from "./zootopia-carousel.js";
+import { moonDirection } from "./zootopia-sky.js?v=2";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=2";
 
 const T = window.THREE;
 const TAU = Math.PI * 2;
@@ -11,13 +12,13 @@ const colors = {
 };
 
 export const places = {
-    castle: { name: "兔兔城堡", x: -5, z: -2.6, label: [-5, 12.2, -8], action: "进兔兔城堡" },
+    castle: { name: "兔兔城堡", x: -5, z: -2.6, label: [-5, 14.7, -8], action: "进兔兔城堡" },
     treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "进风铃树屋" },
     wheel: { name: "星愿摩天轮", x: 12, z: 2.75, label: [12, 15.4, -1], action: "登上摩天轮" },
     carousel: { name: "云朵木马", x: carouselGround.boardingX, z: carouselGround.z,
         label: [carouselGround.x, 5.7, carouselGround.z], action: "骑木马" },
     dock: { name: "云湾码头", x: 8.15, z: 15.4, label: [9.4, 1.8, 15.4], action: "开小船" },
-    airfield: { name: "风铃飞行站", x: airfield.parkX, z: airfield.runwayZ - 1.72, label: [-13.6, 5.35, 15.45], action: "登机起飞" }
+    airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" }
 };
 
 export const spawn = { x: 0, z: 16.7 };
@@ -155,7 +156,7 @@ function leafGeometry() {
 }
 
 function roundedBox(radius) {
-    const geometry = new T.BoxGeometry(1, 1, 1, 8, 8, 8);
+    const geometry = new T.BoxGeometry(1, 1, 1, 5, 5, 5);
     const positions = geometry.attributes.position;
     const normals = geometry.attributes.normal;
     const point = new T.Vector3(), core = new T.Vector3(), direction = new T.Vector3();
@@ -209,8 +210,12 @@ export function canWalk(x, z) {
 
 function modeling() {
     const geometries = {
-        box: new T.BoxGeometry(), rounded: roundedBox(.20), sphere: new T.SphereGeometry(1, 16, 12),
+        box: new T.BoxGeometry(), rounded: roundedBox(.20), sphere: new T.SphereGeometry(1, 14, 10),
         shingle: shingleGeometry(),
+        crown: crownGeometry(), pine: crownGeometry(true),
+        tuft: new T.SphereGeometry(1,6,4), bud: new T.SphereGeometry(1,8,5),
+        bead: new T.IcosahedronGeometry(1,0),
+        pad: new T.CircleGeometry(1,16,.14,TAU-.28).rotateX(-Math.PI/2),
         cobble: cobbleGeometry(0), cobbleWide: cobbleGeometry(2.5), leaf: leafGeometry(),
         pebble: new T.IcosahedronGeometry(1, 1),
         cylinder: new T.CylinderGeometry(1, 1, 1, 20),
@@ -222,6 +227,8 @@ function modeling() {
     const vector = new T.Vector3();
     const dummy = new T.Object3D();
     const batches = new Map();
+    const foliage = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93 });
+    const tiled = new Set(["pine", "crown", "tuft", "cobble", "cobbleWide", "bud", "leaf"]);
     let seed = 382419;
     function random() {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -242,25 +249,33 @@ function modeling() {
         const node = new T.Mesh(geometries[shape] ?? shape, mat(color));
         node.position.set(x, y, z);
         node.scale.set(sx, sy, sz);
+        node.userData.solid = !color?.isMaterial;
         node.castShadow = shadow;
         node.receiveShadow = true;
         parent.add(node);
         return node;
     }
     function batch(parent, shape, color, x, y, z, sx, sy, sz, angle = 0, shadow = false) {
-        const materialKey = color?.isMaterial ? "mat-" + color.id : color;
-        const key = [parent.id, shape, materialKey, shadow].join("/");
+        if (shape === "sphere" && Math.max(sx,sy,sz) <= .13) shape = "bud";
+        const materialKey = color?.isMaterial ? "mat-" + color.id : "solid";
+        const cell = tiled.has(shape) ? Math.round(x / 24) + ":" + Math.round(z / 24) : "";
+        const key = [parent.id, shape, materialKey, shadow, cell].join("/");
         if (!batches.has(key)) batches.set(key, { parent, shape, color, shadow, transforms: [] });
         dummy.position.set(x, y, z);
         dummy.rotation.set(0, angle, 0);
         dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
-        batches.get(key).transforms.push(dummy.matrix.clone());
+        batches.get(key).transforms.push({matrix:dummy.matrix.clone(), color});
     }
     function flush() {
         for (const { parent, shape, color, shadow, transforms } of batches.values()) {
-            const set = new T.InstancedMesh(geometries[shape], mat(color), transforms.length);
-            transforms.forEach((matrix, i) => set.setMatrixAt(i, matrix));
+            const material = shape === "crown" || shape === "pine" ? foliage : mat(color?.isMaterial ? color : 0xffffff);
+            const set = new T.InstancedMesh(geometries[shape], material, transforms.length);
+            transforms.forEach(({matrix, color}, i) => {
+                set.setMatrixAt(i, matrix);
+                if (!color?.isMaterial) set.setColorAt(i, new T.Color(color));
+            });
+            boundInstances(set);
             set.castShadow = shadow;
             set.receiveShadow = true;
             parent.add(set);
@@ -304,10 +319,10 @@ function paperTexture(random, base, mode) {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 256, 256);
     if (mode === "stone") {
-        const patina = ctx.createRadialGradient(87, 109, 15, 87, 109, 165);
+        const patina = ctx.createRadialGradient(87, 109, 15, 87, 109, 200);
         patina.addColorStop(0, "#fff8e4");
         patina.addColorStop(.65, "#e7e1d1");
-        patina.addColorStop(1, "#bfb8a7");
+        patina.addColorStop(1, "#d8ccba");
         ctx.fillStyle = patina;
         ctx.fillRect(0, 0, 256, 256);
     }
@@ -420,32 +435,16 @@ function buildBuildings(outside, kit, glowing, planks) {
         if (detailed) bar(parent, [x, wallTop + peak + .22, z - length / 2 - .24],
             [x, wallTop + peak + .22, z + length / 2 + .33], .125, colors.teal, true);
     }
-    function turret(parent, x, z, radius, height) {
-        mesh(parent, "cylinder", plaster, x, height * .5, z, radius, height, radius, true);
-        mesh(parent, "cylinder", colors.cream, x, .23, z, radius + .067, .45, radius + .067);
-        mesh(parent, "cone", roof, x, height + radius * .69, z, radius * 1.19, radius * 1.65, radius * 1.19, true);
-        mesh(parent, "sphere", colors.gold, x, height + radius * 1.54, z, .17, .22, .17);
-        archWindow(parent, x, height * .53, z + radius, radius * .68, radius * 1.04);
-    }
     const castle = group(outside, -5, 0, -8);
     mesh(castle, "box", plaster, 0, 2.83, 0, 8.65, 5.66, 8.75, true);
     mesh(castle, "box", colors.cream, 0, .32, 0, 8.86, .51, 8.99);
     mesh(castle, "box", colors.teal, 0, 5.60, 0, 8.99, .18, 9);
     for (const side of [-1, 1]) {
         gable(castle, side * 2.19, 0, 4.37, 5.66, 2.85, 8.8, true);
-        turret(castle, side * 4.24, -2.9, 1.22, side < 0 ? 7.9 : 6.7);
         heartWindow(castle, side * 2.70, 3.12, 4.42, .77);
         archWindow(castle, side * 2.19, 6.40, 4.42, 1.1, 1.20);
-        const box = group(castle, side * 2.75, 1.39, 4.55);
-        mesh(box, "rounded", colors.rose, 0, 0, 0, 1.51, .33, .43, true);
-        mesh(box, "rounded", 0xb47864, 0, .123, .11, 1.57, .083, .28);
-        for (let i = 0; i < 10; i++) {
-            const x = (i - 4.5) * .137;
-            const y = .19 + Math.sin(i * 2.3) * .065;
-            batch(box, "leaf", 0x678451, x, .10, .134, .145, .18, .15, i * 2.4);
-            batch(box, "sphere", i % 3 ? 0xe596a0 : 0xffdbc3, x, y + .075, .157 + Math.cos(i * 2.3) * .084, .089, .079, .094);
-        }
     }
+    castleGarden(castle,kit,glowing,archWindow);
     door(castle, 0, .18, 4.44, 1.75, 2.45);
     heartWindow(castle, 0, 3.44, 4.46, .39);
     for (const side of [-1, 1]) {
@@ -463,6 +462,7 @@ function buildBuildings(outside, kit, glowing, planks) {
     }
     for (let i = 0; i < 3; i++) mesh(castle, "box", i % 2 ? colors.path : colors.cream, 0, .06 + i * .055, 5.15 - i * .21, 2.83 - i * .24, .14, .40);
 
+    instanceParts(castle);
     const tree = group(outside, treehouse.x, 0, treehouse.z);
     const bark = paperTexture(random, "#785c48");
     const trunk = new T.LatheGeometry([[0,0],[1.48,0],[1.16,1.4],[.95,3.5],[.85,5.7],[.87,7.6],[.56,10],[0,10.4]]
@@ -472,17 +472,17 @@ function buildBuildings(outside, kit, glowing, planks) {
         const angle = i * TAU / 7;
         const x = Math.cos(angle), z = Math.sin(angle);
         bar(tree, [x * .64, 8.05, z * .72], [x * 4.5, 10.66, z * 4.5], .41, colors.bark, true);
-        bar(tree, [x * .8, 1.15, z * .8], [x * 2.3, .12, z * 2.1], .37, colors.bark);
+        if (z < .84) bar(tree, [x * .8, 1.15, z * .8], [x * 2.3, .12, z * 2.1], .37, colors.bark);
         for (let j = 0; j < 10; j++) {
             const tint = [0x436b44, 0x638955, 0x819c62][j % 3];
-            batch(tree, "pebble", tint, x * 3.4 + (random() - .5) * 3.8, 10.3 + random() * 2.4, z * 3.3 + (random() - .5) * 3.8,
+            batch(tree, "crown", tint, x * 3.4 + (random() - .5) * 3.8, 10.3 + random() * 2.4, z * 3.3 + (random() - .5) * 3.8,
                 1 + random() * 1.25, .58 + random() * .76, .98 + random() * .92, random() * TAU, true);
         }
     }
     for (const [level, radius] of [[.12, 2.18], [3.22, 1.91], [6.32, 1.96]]) {
         mesh(tree, "cylinder", colors.wood, 0, level, 0, radius + .12, .18, radius + .12);
         mesh(tree, "cylinder", level < 1 ? 0xb88866 : 0xe5c692, 0, level + 1.05, 0, radius * .94, 2.2, radius * .94, true);
-        mesh(tree, "cone", roof, 0, level + 2.38, 0, radius * 1.11, 1.44, radius * 1.11, true);
+        mesh(tree, "cone", roof, 0, level + 2.63, 0, radius * 1.11, 1.10, radius * 1.11, true);
         for (const angle of [0, TAU / 3, TAU * 2 / 3]) {
             const facade = group(tree, 0, level, 0);
             facade.rotation.y = angle;
@@ -497,6 +497,7 @@ function buildBuildings(outside, kit, glowing, planks) {
                 Math.cos(a) * r, .076, 1.97, .06, a);
         }
     }
+    treeLodge(tree,kit,glowing);
     const outerRail = [];
     const innerRail = [];
     for (let i = 0; i < treehouse.steps; i++) {
@@ -507,7 +508,7 @@ function buildBuildings(outside, kit, glowing, planks) {
             Math.cos(angle) * radius, .445, .152, treehouse.width, angle);
         const outer = radius + treehouse.width * .52;
         const inner = radius - treehouse.width * .51;
-        if (i === 0 || i % 4 === 0 || i === treehouse.steps - 1) {
+        if (i === 2 || (i > 0 && i % 4 === 0) || i === treehouse.steps - 1) {
             outerRail.push(new T.Vector3(Math.sin(angle) * outer, height + .88, Math.cos(angle) * outer));
             innerRail.push(new T.Vector3(Math.sin(angle) * inner, height + .77, Math.cos(angle) * inner));
             for (const r of [inner, outer]) {
@@ -586,6 +587,7 @@ function buildBuildings(outside, kit, glowing, planks) {
         gable(cottage, 0, 0, 3.15, 3, 1.22, 3.4);
         archWindow(cottage, -.61, 1.21, 1.681, .72, 1.02);
         archWindow(cottage, .61, 1.21, 1.681, .72, 1.02);
+        villageHouse(cottage,kit,x<0?0xd95355:0x2f8d86,archWindow);
     }
     const shelter = group(outside, 5.2, 0, 18.2);
     mesh(shelter, "box", colors.wood, 0, .06, 0, 2.73, .12, 1.38);
@@ -601,7 +603,7 @@ function buildBuildings(outside, kit, glowing, planks) {
 function buildLandscape(outside, kit, glowing) {
     const { mesh, group, batch, bar, random } = kit;
     const stoneMap = paperTexture(random, "#f6eadd", "stone").map;
-    const stones = [0xb3a48e, 0xc7b79b, 0xa29d8a, 0xc0ad91, 0xa99f8b].map(color =>
+    const stones = [0xdcb28d, 0xe2c29a, 0xc9ab8e, 0xdcb794, 0xc59c7f].map(color =>
         new T.MeshStandardMaterial({ color, map: stoneMap, roughness: .97 }));
     // A flat height field with cutouts for the lake and the stream.
     const ground = new T.BufferGeometry();
@@ -609,14 +611,23 @@ function buildLandscape(outside, kit, glowing) {
     const shade = [];
     const uv = [];
     const tint = new T.Color();
+    const isWaterTile = (x,z) => inLake(x+.5,z+.5) || (x >= -25 && x < 13 && z >= 6 && z < 10);
     for (let z = -62; z < 63; z++) {
         for (let x = -65; x < 65; x++) {
-            if (inLake(x + .5, z + .5) || (x >= -25 && x < 13 && z >= 6 && z < 10)) continue;
+            if (isWaterTile(x,z)) {
+                // Seal the gap between the grass and the lower water surface.
+                for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                    if (isWaterTile(x+dx,z+dz)) continue;
+                    batch(outside,"box",0x80795a,x+.5+dx*.53,-.26,z+.5+dz*.53,
+                        dx ? .062 : 1.04,.45,dz ? .062 : 1.04);
+                }
+                continue;
+            }
             xyz.push(x, -.03, z, x, -.03, z + 1, x + 1, -.03, z, x, -.03, z + 1, x + 1, -.03, z + 1, x + 1, -.03, z);
             uv.push(x / 6, z / 6, x / 6, (z + 1) / 6, (x + 1) / 6, z / 6,
                 x / 6, (z + 1) / 6, (x + 1) / 6, (z + 1) / 6, (x + 1) / 6, z / 6);
             const verge = .90 + Math.sin(x * .29 + z * .36) * .12 + Math.cos(z * .49 - x * .46) * .10;
-            tint.setHex(0x527942).multiplyScalar(verge + random() * .047);
+            tint.setHex(0x548848).multiplyScalar(.63 + verge*.39 + random() * .017);
             for (let i = 0; i < 6; i++) shade.push(tint.r, tint.g, tint.b);
         }
     }
@@ -624,7 +635,7 @@ function buildLandscape(outside, kit, glowing) {
     ground.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
     ground.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     ground.computeVertexNormals();
-    const grass = paperTexture(random, "#e1e0cb");
+    const grass = paperTexture(random, "#e3efd9");
     grass.vertexColors = true;
     mesh(outside, ground, grass, 0, 0, 0, 1, 1, 1);
 
@@ -672,12 +683,16 @@ function buildLandscape(outside, kit, glowing) {
                 if (p.x < 10.0 && abs(p.y-8.0) < 2.1) {
                     shoal = smoothstep(1.1,2.0,abs(p.y-8.0));
                 }
-                vec3 pool = mix(vec3(.022,.105,.115),vec3(.095,.217,.175),shoal);
+                vec3 pool = mix(vec3(.012,.155,.202),vec3(.069,.362,.327),shoal);
+                float caustic = abs(sin(5.*p.x+skew.y*3.+time*.31)+cos(p.y*4.+swell-time*.58));
+                pool += vec3(.04,.13,.09)*(1.-smoothstep(.02,.13,caustic))*shoal;
                 vec3 reflection = reflect(-view,n);
                 float gleam = pow(max(0.0,dot(reflection,normalize(vec3(-.56,.79,.25)))),24.0);
                 vec3 reflectedSky = mix(sky, zenith, smoothstep(-.05,.7,reflection.y));
                 vec3 color = pool*light + reflectedSky*skySheen*(.53+.055*swell+.048*ripple);
-                color += skyLight*gleam*light*.34;
+                color += skyLight*gleam*light*.38;
+                float glint = sin(p.x*5.+swell*2.6+time*.84+skew.x*2.) + cos(p.y*23.+ripple*3.8+time*1.8);
+                color += vec3(.42,.58,.54)*smoothstep(1.925,1.995,glint)*light;
                 if (night > .025) {
                     float bearing = atan(reflection.z, reflection.x);
                     float height = .135 + .052 * sin(bearing * 2.0 - time * .105);
@@ -698,7 +713,7 @@ function buildLandscape(outside, kit, glowing) {
                 #include <encodings_fragment>
             }`
     });
-    mesh(outside, new T.CircleGeometry(1, 88), water, lake.x, -.305, lake.z, lake.rx + .58, lake.rz + .69, 1).rotation.x = -Math.PI / 2;
+    mesh(outside, new T.CircleGeometry(1, 88), water, lake.x, -.305, lake.z, lake.rx + .86, lake.rz + .86, 1).rotation.x = -Math.PI / 2;
     mesh(outside, new T.PlaneGeometry(38, 4), water, -6, -.304, 8, 1, 1, 1).rotation.x = -Math.PI / 2;
     for (let i = 0; i < 132; i++) {
         const a = i / 132 * TAU;
@@ -779,34 +794,15 @@ function buildLandscape(outside, kit, glowing) {
             const px = x + Math.cos(angle) * radius;
             const pz = z + Math.sin(angle) * radius;
             if (!canWalk(px, pz)) continue;
-            const height = .15 + random() * .31;
+            const height = .11 + random() * .23;
             for (let j = 0; j < 3; j++) {
-                batch(outside, "leaf", leaves[(i + j) % leaves.length], px, -.022, pz, height * .82,
+                batch(outside, "leaf", leaves[(i + j) % leaves.length], px, -.022, pz, height * .42,
                     height * (.82 + random() * .45), height * 1.02, angle + j * 2.4);
             }
         }
     }
 
-    function treeAt(x, z, size) {
-        const tone = [0x3a6241, 0x4e7747, 0x678845, 0x82a25b];
-        batch(outside, "rod", colors.bark, x, size * .52, z, size * .13, size * 1.04, size * .13);
-        for (let i = 0; i < 6; i++) {
-            const angle = i * 2.399;
-            const spread = size * (.29 + random() * .34);
-            batch(outside, "pebble", tone[i % 4], x + Math.cos(angle) * spread, size * (.93 + random() * .65), z + Math.sin(angle) * spread,
-                size * (.53 + random() * .45), size * (.44 + random() * .36), size * (.54 + random() * .34), angle, true);
-        }
-    }
-    for (let i = 0; i < 244; i++) {
-        const x = (random() - .5) * 117;
-        const z = (random() - .5) * 118;
-        const inApproach = x > -35 && x < airfield.west && Math.abs(z - airfield.runwayZ) < 5.4;
-        if ((x > -25 && x < 35 && z > -18 && z < 27) || inLake(x, z, -1.4) || inApproach) continue;
-        treeAt(x, z, 1.6 + random() * 4);
-    }
-    for (const [x, z,size] of [[-20,-12,3.5],[-13,-15,2.9],[2,-13,4.5],[18,-8,3.8],[26,-2,3],[-10.8,10.9,2.2],[-19.3,12,3.3],[-21,14.9,3.1],[5.7,23.7,2.3],[33,6,2.3],[27,29,3.6],[14,27,2.4],[36,11,3.1]]) {
-        treeAt(x, z, size);
-    }
+    orchard(outside,kit,glowing,paths,walkHeight,inLake);
     for (const [x, z] of [[-18,14],[-10,12.6],[-10,11],[-14,-2],[-1,-5],[4,-8],[19,4],[22,2],[25,1],[29,3],[34,8],[37,14],[17,28],[24,30],[31,27]]) {
         for (let i = 0; i < 7; i++) {
             const angle = i * 2.4;
@@ -825,14 +821,16 @@ function buildLandscape(outside, kit, glowing) {
             const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
             if (inLake(px, pz) || !canWalk(px, pz)) continue;
             const height = .13 + random() * .34;
-            batch(outside, "pebble", i % 2 ? 0x597a48 : 0x82a15d, px, height * .27, pz, .25, height * .58, .22, a);
+            for (let j=0;j<4;j++) {
+                batch(outside,"leaf",leaves[(i+j)%4],px,-.021,pz,.16,height*.67,.36,a+j*1.57);
+            }
             batch(outside, "box", 0x55774b, px, height / 2, pz, .025, height, .025, a);
             if (i % 3) {
-                const pollen = [.09, .09, .10, .092, .08];
-                const petals = [0xffe9cb, 0xeab5c4, 0xd7bcea, 0xf7d2af][i % 4];
+                const pollen = [.069, .065, .077, .071, .062];
+                const petals = [0xffe9cb, 0xf284a0, 0xc593e7, 0xffbf38][i % 4];
                 for (let j = 0; j < 5; j++) {
                     const turn = j * TAU / 5;
-                    batch(outside, "sphere", petals, px + Math.sin(turn) * .075, height, pz + Math.cos(turn) * .075, pollen[j], .042, .062, turn);
+                    batch(outside, "bud", petals, px + Math.sin(turn) * .075, height, pz + Math.cos(turn) * .075, pollen[j], .042, .062, turn);
                 }
                 batch(outside, "sphere", 0xe5b465, px, height + .023, pz, .047, .039, .047);
             }
@@ -885,7 +883,7 @@ function buildWheel(outside, kit, glowing, planks) {
         .map(([r,y]) => new T.Vector2(r,y)), 30);
     const canopy = new T.LatheGeometry([[0,.643],[.77,.651],[.76,.68],[.56,.711],[.36,.763],[.18,.86],[.045,.91]]
         .map(([r,y]) => new T.Vector2(r,y)), 30);
-    const occupants = [0xe1a3a1, 0x75a595, 0xe0bd89, 0xa295b0];
+    const occupants = [0xcf4757, 0x299090, 0xe69729, 0x8861b1];
     const rails = new T.TorusGeometry(.70, .021, 8, 40).rotateX(-Math.PI / 2);
     for (let i = 0; i < 10; i++) {
         const a = i * TAU / 10;
@@ -916,6 +914,8 @@ function buildWheel(outside, kit, glowing, planks) {
         mesh(cabin, "rounded", colors.cream, 0, -.226, -.442, 1.044, .429, .093);
         const seat = group(cabin, 0, -.55, -.168);
         const view = group(cabin, 0, .25, .28);
+        dressWheel(kit,rotor,cabin,trim,i,glowing);
+        instanceParts(cabin);
         cabins.push({ pivot, seat, view });
     }
     const haloPositions = [];
@@ -962,6 +962,8 @@ function buildWheel(outside, kit, glowing, planks) {
     }
     bar(wheel, [-1.40, 2.40, front + .15], [1.40, 2.40, front + .15], .055, colors.gold);
     mesh(wheel, crest, colors.rose, 0, 2.48, front + .22, .54, .54, .54);
+    instanceParts(wheel);
+    instanceParts(rotor);
     return { rotor, cabins, rideLamps, halos };
 }
 
@@ -1322,6 +1324,10 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
         mesh(room, "cone", colors.cream, side * 4.6, 3.22, -5.64, .24, .27, .21);
         mesh(room, "sphere", glowing, side * 4.6, 3.10, -5.61, .115, .11, .10);
     }
+    roomDecor(room, kit, glowing, isTree);
+    instanceParts(hearth);
+    instanceParts(shelf);
+    instanceParts(sofa);
     room.visible = false;
     return { room, flames };
 }
@@ -1448,8 +1454,9 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
     const root = group(scene);
     const frame = group(root);
     const arms = [], legs = [], ears = [], eyes = [];
-    const face = group(frame, 0, 1.02, .01);
-    const cloth = new T.MeshStandardMaterial({ color: coat, map: sculpture.fabric, roughness: .99 });
+    const face = group(frame, 0, 1.028, .01);
+    face.scale.setScalar(1.065);
+    const cloth = new T.MeshStandardMaterial({ color: coat === 0xc88464 ? 0xe89738 : coat, map: sculpture.fabric, roughness: .99 });
     const contact = mesh(root, new T.PlaneGeometry(1, 1), new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -1528,7 +1535,7 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
     mesh(face, "sphere", 0xdca3a1, -.009, -.055, .357, .021, .009, .006);
     for (const side of [-1, 1]) {
         const ear = group(face, side * .164, .207, -.029);
-        ear.scale.y = side === -1 ? 1 : .947;
+        ear.scale.y = side === -1 ? 1.12 : 1.05;
         mesh(ear, sculpture.ear, sculpture.fur, 0, 0, 0, -side, 1, 1, true);
         mesh(ear, sculpture.ear, sculpture.innerEar, side * .007, .080, .044, -side * .70, .815, .54);
         ears.push(ear);
@@ -1565,6 +1572,8 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
         mesh(leg, "rounded", 0xc99b74, 0, -.203, .098, .112, .038, .077);
         legs.push(leg);
     }
+    dressRabbit(kit,face,frame,backpack,ears,coat === 0xc88464 ? 0 : coat === 0x85a683 ? 1 : 2);
+    for (const section of [face,frame,backpack,neckerchief,...arms,...legs,...eyes]) instanceParts(section);
     let stride = 0;
     let sit = 0;
     function animate(time, dt, pace, seated = false, turning = 0, jump = null, wave = 0) {
@@ -1632,6 +1641,8 @@ export function createWorld(scene) {
         resident.rabbit.root.scale.setScalar(i ? .78 : .86);
         resident.rabbit.root.rotation.y = i ? .98 : -.36;
     }
+    instanceParts(outside);
+    instanceParts(harbor.boat);
     kit.flush();
     return { outside, ...landscape, ...harbor, aircraft, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
         chime: building.chime, chimeTubes: building.chimeTubes };
