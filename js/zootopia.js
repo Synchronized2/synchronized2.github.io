@@ -1,6 +1,6 @@
-import { createWorld, walkHeight, walkingSurface, keepTreeOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
+import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
     stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=2";
-import { airfield, createFlight, keepHangarOutsideCamera } from "./zootopia-flight.js";
+import { airfield, createFlight } from "./zootopia-flight.js";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=2";
 
 const T = window.THREE;
@@ -242,7 +242,7 @@ function begin() {
     startButton.addEventListener("click", start);
     get("center").addEventListener("click", () => {
         orientCamera();
-        if (mode === "wheel" || mode === "flight" || mode === "carousel") updateCamera(1, true);
+        if (mode !== "walk") updateCamera(1, true);
     });
     get("weather").addEventListener("click", () => {
         weatherIndex = (weatherIndex + 1) % weather.length;
@@ -434,10 +434,8 @@ function begin() {
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
         passenger = !passenger;
-        if (mode === "wheel" || mode === "flight" || mode === "carousel") {
-            player.visible = !passenger;
-            updateCamera(1, true);
-        }
+        player.visible = !passenger;
+        updateCamera(1, true);
         updateInterface();
     });
 
@@ -821,8 +819,8 @@ function begin() {
         } else if (passenger) {
             const azimuth = cameraYaw - Math.PI;
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
-            wanted.set(anchor.x + dx * .27, anchor.y + .82, anchor.z + dz * .27);
-            look.set(wanted.x + dx * 6, wanted.y + (.32 - tilt) * 4, wanted.z + dz * 6);
+            wanted.set(anchor.x, anchor.y + .85, anchor.z);
+            look.set(wanted.x + dx * 6, wanted.y - (.12 + tilt) * 5, wanted.z + dz * 6);
         } else {
             const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
             look.copy(anchor);
@@ -837,8 +835,7 @@ function begin() {
                 look.x -= Math.sin(cameraYaw) * .65;
                 look.z -= Math.cos(cameraYaw) * .65;
             } else if (mode === "walk") {
-                keepTreeOutsideCamera(look, wanted);
-                keepHangarOutsideCamera(look, wanted);
+                keepBuildingsOutsideCamera(look, wanted);
             }
         }
         const blend = snap || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);

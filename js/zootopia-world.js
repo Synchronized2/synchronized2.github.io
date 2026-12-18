@@ -1,5 +1,5 @@
 import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls } from "./zootopia-flight.js";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js";
 import { moonDirection } from "./zootopia-sky.js?v=2";
 import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=2";
 
@@ -106,15 +106,20 @@ export function treeJumpLanding(x, z, minimum, maximum) {
     return canWalk(x, z) && ground >= minimum && ground <= maximum ? ground : null;
 }
 
-export function keepTreeOutsideCamera(aim, eye) {
-    if (aim.y >= 9.3 || Math.hypot(aim.x - treehouse.x, aim.z - treehouse.z) > 8.5) return;
+export function keepBuildingsOutsideCamera(aim, eye) {
+    if (aim.y < 9.3) avoidCylinder(aim, eye, treehouse, 2.03);
+    if (aim.y < 5.1) avoidCylinder(aim, eye, carouselGround, carouselGround.platform);
+    keepHangarOutsideCamera(aim, eye);
+}
+
+function avoidCylinder(aim, eye, center, radius) {
     const dx = eye.x - aim.x;
     const dz = eye.z - aim.z;
-    const ox = aim.x - treehouse.x;
-    const oz = aim.z - treehouse.z;
+    const ox = aim.x - center.x;
+    const oz = aim.z - center.z;
     const a = dx * dx + dz * dz;
     const b = ox * dx + oz * dz;
-    const c = ox * ox + oz * oz - 2.03 ** 2;
+    const c = ox * ox + oz * oz - radius ** 2;
     const discriminant = b * b - a * c;
     if (a < .001 || c < 0 || discriminant < 0) return;
     const hit = (-b - Math.sqrt(discriminant)) / a;
