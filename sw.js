@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v42-zootopia";
+const CACHE_NAME = "solar-system-v43-zootopia";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",

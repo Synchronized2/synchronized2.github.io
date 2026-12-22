@@ -101,6 +101,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo-panel h2 { margin: 0 38px 12px 0; font-size: 24px; }
 .zoo .zoo-dismiss { position: absolute; top: 12px; right: 12px; font-size: 18px; padding: 5px 9px; }
 #zoo-map-art { display: block; width: 100%; height: auto; border-radius: 7px; background: #deddb4; }
+.zoo-route-note { margin: 9px 2px 0; color: #567064; font-size: 12px; line-height: 1.45; }
 .zoo-places { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .zoo-places button { font-size: 12px; padding: 7px 9px; }
 .zoo-stamps { list-style: none; padding: 0; margin: 0; font-size: 14px; }

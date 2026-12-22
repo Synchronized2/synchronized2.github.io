@@ -12,6 +12,7 @@ const colors = {
     pink: 0xe9ac9e, rose: 0xa55c60, wood: 0x91634a, bark: 0x6e5040,
     leaf: 0x638754, path: 0xbba788, milk: 0xfff5df, eye: 0x30241e
 };
+export const diveEntry = { x: 10.15, z: 16.95 };
 
 export const places = {
     ...parks,
@@ -23,14 +24,15 @@ export const places = {
     dock: { name: "云湾码头", x: 8.15, z: 15.4, label: [9.4, 1.8, 15.4], action: "开小船" },
     airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" },
     fishing: { name: "湖边钓鱼", x: 10.7, z: 14.9, label: [10.7, 2.5, 14.9], action: "抛下鱼线" },
-    dive: { name: "水下探索", x: 17.5, z: 16, label: [17.5, 2.6, 16], action: "戴上氧气罩" }
+    dive: { name: "水下探索", x: diveEntry.x, z: diveEntry.z, label: [diveEntry.x, 2.6, diveEntry.z], action: "戴上氧气罩" }
 };
 
 export const spawn = { x: 0, z: 16.7 };
 export const lake = { x: 22, z: 16, rx: 14, rz: 12.5 };
 export const dockPoint = { x: 10.05, z: 15.7 };
 export const inLake = (x, z, margin = 0) => ((x - lake.x) / (lake.rx - margin)) ** 2 + ((z - lake.z) / (lake.rz - margin)) ** 2 < 1;
-const onPier = (x, z) => x >= 6.4 && x <= 9.45 && Math.abs(z - 15.4) <= 1.17;
+const onPier = (x, z) => (x >= 6.4 && x <= 9.45 && Math.abs(z - 15.4) <= 1.17) ||
+    (x >= 9.25 && x <= 11.25 && Math.abs(z - 16.15) <= 1.52);
 const wheelCenter = { x: 12, z: -1.1 };
 const wheelDeck = { front: 4.63, back: 2.51, width: 2.63, stepDepth: .36, stepRise: .074, steps: 3 };
 const treehouse = { x: -16, z: 2.25, radius: 3.17, width: 1.58, turn: TAU * 1.25, rise: 6.32, steps: 71 };
@@ -1082,6 +1084,18 @@ function buildHarbor(outside, kit, glowing, planks) {
     mesh(pier, "rounded", colors.darkTeal, .31, 1.34, -1.17, .82, .34, .14);
     mesh(pier, heart(.122), colors.cream, .31, 1.35, -1.09, 1, 1, 1);
     bar(pier, [.31,.10,-1.17], [.31,1.46,-1.17], .043, colors.bark);
+
+    const diveDeck = group(outside, diveEntry.x, 0, diveEntry.z - .80);
+    for (let i = -2; i <= 2; i++) {
+        batch(diveDeck, "box", planks[(i + 2) % planks.length], i * .37, -.055, 0, .34, .16, 1.82);
+    }
+    for (const x of [-.87, .87]) {
+        mesh(diveDeck, "cylinder", colors.bark, x, -.14, 0, .105, 1.25, .105, true);
+        bar(diveDeck, [x, .18, -.73], [x, .93, -.73], .041, colors.cream);
+        bar(diveDeck, [x, .18, .73], [x, .93, .73], .041, colors.cream);
+    }
+    bar(diveDeck, [-.87, .93, -.73], [.87, .93, -.73], .041, colors.cream);
+    mesh(diveDeck, "box", glowing, 0, .78, -.73, .72, .10, .06);
 
     const boat = group(outside, dockPoint.x, -.06, dockPoint.z);
     const hull = new T.Shape();

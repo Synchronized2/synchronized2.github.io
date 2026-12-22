@@ -153,7 +153,7 @@ function begin() {
     const touchKeys = new Map();
     const stick = { id: null, x: 0, y: 0, reach: 0, horizontal: 0, forward: 0 };
     let companion = null;
-    let companionFollow = true;
+    let companionFollow = false;
     let companionAttached = false;
     let activeParkId = null;
     const stamps = new Set();
@@ -273,6 +273,16 @@ function begin() {
         companion.rabbit.root.rotation.y = Math.PI;
         companionAttached = false;
     }
+    function setCompanion(resident) {
+        if (!resident) return;
+        if (companion && companion !== resident && companionAttached) {
+            detachCompanion(player.position.x - 1.2, player.position.z + .8);
+        }
+        companion = resident;
+        companionFollow = true;
+        companionButton.hidden = false;
+        companionButton.textContent = resident.name + "休息一下";
+    }
     function openPanel(panel, trigger) {
         clearInput();
         mapPanel.hidden = panel !== mapPanel;
@@ -314,10 +324,10 @@ function begin() {
         get("landmarks").hidden = true;
         get("actions").hidden = false;
         enableSound();
-        companion = world.residents[0];
-        companionFollow = true;
-        companionButton.hidden = false;
-        companionButton.textContent = "栗栗跟着我";
+        companion = null;
+        companionFollow = false;
+        companionAttached = false;
+        companionButton.hidden = true;
         canvas.focus({ preventScroll: true });
         orientCamera();
         notice(treasures[foundStars] ? "去石桥南岸找栗栗，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
@@ -325,9 +335,10 @@ function begin() {
     }
     startButton.addEventListener("click", start);
     companionButton.addEventListener("click", () => {
+        if (!companion) return;
         companionFollow = !companionFollow;
-        companionButton.textContent = companionFollow ? "栗栗跟着我" : "栗栗休息一下";
-        notice(companionFollow ? "栗栗会跟着你走。" : "栗栗在原地等你。");
+        companionButton.textContent = companionFollow ? companion.name + "休息一下" : companion.name + "跟着我";
+        notice(companionFollow ? companion.name + "会跟着你走。" : companion.name + "在原地等你。");
     });
     get("center").addEventListener("click", () => {
         orientCamera();
@@ -444,7 +455,13 @@ function begin() {
     function interact() {
         if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
         if (mode === "fishing") { mode = "walk"; notice("鱼竿收好啦。"); return; }
-        if (mode === "dive") { mode = "walk"; world.fish.visible = false; player.position.set(10.7, walkHeight(10.7, 14.9), 14.9); notice("回到岸边啦。"); return; }
+        if (mode === "dive") {
+            mode = "walk";
+            world.fish.visible = false;
+            player.position.set(places.dive.x, walkHeight(places.dive.x, places.dive.z), places.dive.z);
+            notice("回到潜水台啦。");
+            return;
+        }
         if (mode === "walk" && jump.progress < 1) return;
         if (mode === "wheel") {
             if (wheelReturn) return;
@@ -486,7 +503,14 @@ function begin() {
         } else if (room && hint === "hearth") {
             notice("炉火把房间照暖了。");
         } else if (hint === "resident") {
-            notice(nearbyResident.name + "说：“" + (treasures[foundStars]?.clue ?? "星星找齐了，来湖边看看风景吧！") + "”", 5);
+            if (companion === nearbyResident && companionFollow) {
+                companionFollow = false;
+                companionButton.textContent = nearbyResident.name + "跟着我";
+                notice(nearbyResident.name + "先在这里等你。", 3.5);
+            } else {
+                setCompanion(nearbyResident);
+                notice(nearbyResident.name + "会跟着你走啦！", 3.5);
+            }
         } else if (hint === "chime") {
             if (elapsed - chimeAt > 1.4) ringChime();
         } else if (hint === "castle" || hint === "treehouse") {
@@ -631,7 +655,8 @@ function begin() {
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "chime" ? "听风铃" :
-                hint === "resident" ? "和" + nearbyResident.name + "打招呼" : places[hint]?.action || "";
+                hint === "resident" ? (companion === nearbyResident && companionFollow ?
+                    "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
         if (action !== lastAction) {
             actionButton.textContent = action;
             actionButton.hidden = !action;
