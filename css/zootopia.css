@@ -81,7 +81,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo-jump { display: none; }
 .zoo-status { top: max(153px, calc(env(safe-area-inset-top) + 140px)); max-width: min(450px, 85vw); width: max-content; margin: 0; padding: 8px 14px; border-radius: 17px; background: #234336ee; font-size: 13px; pointer-events: none; }
 .zoo-keys { bottom: max(10px, env(safe-area-inset-bottom)); width: 100%; margin: 0; font-size: 12px; color: #fff8e1; text-shadow: 0 2px 8px #172f24, 0 0 4px #172f24; pointer-events: none; }
-.zoo-pad, .zoo-joystick { display: none; }
+.zoo-pad, .zoo-joystick { display: none; -webkit-touch-callout: none; }
+.zoo #zoo-companion { background: #d9f0ca; }
+.zoo #zoo-season { background: #f7d9e7; }
 .zoo-panel {
     position: absolute;
     top: max(85px, calc(env(safe-area-inset-top) + 68px));
@@ -118,6 +120,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     .zoo-status { top: max(128px, calc(env(safe-area-inset-top) + 114px)); }
 }
 @media (pointer: coarse) {
+    .zoo-pad { display: none !important; }
+    .zoo-joystick { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #zoo-companion { min-height: 42px; }
     .zoo-tools button { min-height: 36px; }
     .zoo-places { display: grid; grid-template-columns: 1fr 1fr; }
     .zoo-places button, .zoo-actions button { min-height: 42px; }

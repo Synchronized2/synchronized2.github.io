@@ -1,7 +1,9 @@
-import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js";
+import { parks, buildParks } from "./zootopia-parks.js";
+import { buildIsland, insidePark } from "./zootopia-island.js";
+import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=3";
 import { moonDirection } from "./zootopia-sky.js?v=2";
-import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=2";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=3";
 
 const T = window.THREE;
 const TAU = Math.PI * 2;
@@ -12,13 +14,16 @@ const colors = {
 };
 
 export const places = {
+    ...parks,
     castle: { name: "兔兔城堡", x: -5, z: -2.6, label: [-5, 14.7, -8], action: "进兔兔城堡" },
     treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "进风铃树屋" },
     wheel: { name: "星愿摩天轮", x: 12, z: 2.75, label: [12, 15.4, -1], action: "登上摩天轮" },
     carousel: { name: "云朵木马", x: carouselGround.boardingX, z: carouselGround.z,
         label: [carouselGround.x, 5.7, carouselGround.z], action: "骑木马" },
     dock: { name: "云湾码头", x: 8.15, z: 15.4, label: [9.4, 1.8, 15.4], action: "开小船" },
-    airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" }
+    airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" },
+    fishing: { name: "湖边钓鱼", x: 10.7, z: 14.9, label: [10.7, 2.5, 14.9], action: "抛下鱼线" },
+    dive: { name: "水下探索", x: 17.5, z: 16, label: [17.5, 2.6, 16], action: "戴上氧气罩" }
 };
 
 export const spawn = { x: 0, z: 16.7 };
@@ -200,13 +205,18 @@ export function walkHeight(x, z) {
 }
 
 export function canWalk(x, z) {
-    if (x < -23 || x > 34 || z < -22 || z > 24) return false;
+    if (!insidePark(x,z)) return false;
     if (inLake(x, z, -.12) && !onPier(x, z)) return false;
-    if (x < 13 && Math.abs(z - 8) < 2.12 && Math.abs(x) > 1.46) return false;
+    if (x > -25.1 && x < 13 && Math.abs(z - 8) < 2.12 && Math.abs(x) > 1.46) return false;
     if (x > -10 && x < 0 && z > -12.7 && z < -3.3) return false;
     if (Math.hypot(x + 16, z - 2.25) < 2.35) return false;
     if (Math.hypot(x - carouselGround.x, z - carouselGround.z) < carouselGround.platform + .10) return false;
     if (Math.abs(x - wheelCenter.x) < 7.2 && z > -2.75 && z < wheelCenter.z + wheelDeck.back) return false;
+    for (const park of Object.values(parks)) {
+        const rideDistance = Math.hypot(x - park.cx, z - park.cz);
+        const entryDistance = Math.hypot(x - park.x, z - park.z);
+        if (rideDistance < park.radius * .78 && entryDistance > 2.45) return false;
+    }
     for (const [cx, cz] of [[1.9, -7.9], [-12.3, -8.7], [-20, -4.8], [21, -9]]) {
         if (Math.abs(x - cx) < 1.74 && Math.abs(z - cz) < 1.95) return false;
     }
@@ -847,11 +857,7 @@ function buildLandscape(outside, kit, glowing) {
         batch(outside, "cylinder", i % 3 ? 0x57815c : 0x8bb879, x, -.279, z, .18 + random() * .29, .026, .21, random() * TAU);
         if (i % 4 === 0) batch(outside, "sphere", 0xe9a9b1, x, -.20, z, .125, .10, .115);
     }
-    for (let i = 0; i < 14; i++) {
-        const angle = (i / 14) * TAU;
-        const x = Math.sin(angle) * 94, z = Math.cos(angle) * 92;
-        mesh(outside, "pebble", i % 3 ? 0x778a75 : 0x8b9c85, x, -2, z, 13 + random()*15, 9 + random()*14, 16 + random()*12);
-    }
+    buildIsland(outside,kit,glowing,water);
     return { water, paths };
 }
 
@@ -1618,6 +1624,42 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
     return { root, animate };
 }
 
+function buildFish(outside, kit) {
+    const { group, mesh } = kit;
+    const root = group(outside);
+    const fish = [];
+    const colors = [0xf4a261, 0xffd166, 0x6ec6c8, 0xf28f8f, 0xe5f2c9];
+    const positions = [
+        [15.2, -1.08, 14.4], [16.8, -1.34, 15.8], [18.9, -1.62, 14.2], [21.1, -1.22, 17.4],
+        [25.5, -2.42, 16.7], [28.2, -1.64, 20.5], [18.7, -2.62, 22.1], [12.9, -1.94, 20.8],
+        [24.4, -2.9, 11.8], [30.1, -1.9, 15.1], [20.3, -2.35, 24.9], [15.8, -1.58, 11.7]
+    ];
+    for (const [i, [x, y, z]] of positions.entries()) {
+        const node = group(root, x, y, z);
+        const body = mesh(node, "sphere", colors[i % colors.length], 0, 0, 0, .34, .13, .09);
+        body.rotation.y = Math.PI / 2;
+        mesh(node, "cone", colors[i % colors.length], -.32, 0, 0, .15, .11, .15).rotation.z = -Math.PI / 2;
+        mesh(node, "sphere", 0xfff4cf, .245, .045, -.052, .028, .028, .022);
+        node.rotation.y = i % 2 ? Math.PI : 0;
+        fish.push({ node, x, y, z, phase: i * 1.71, speed: .55 + i % 4 * .08, radius: .45 + i % 3 * .18 });
+    }
+    root.visible = false;
+    return {
+        get visible() { return root.visible; },
+        set visible(value) { root.visible = value; },
+        update(dt, time) {
+            if (!root.visible) return;
+            for (const item of fish) {
+                const angle = time * item.speed + item.phase;
+                item.node.position.x = item.x + Math.sin(angle) * item.radius;
+                item.node.position.z = item.z + Math.cos(angle * .73) * item.radius * .72;
+                item.node.position.y = item.y + Math.sin(angle * 1.3) * .08;
+                item.node.rotation.y = Math.atan2(Math.cos(angle) * item.radius, -Math.sin(angle * .73) * item.radius * .72);
+            }
+        }
+    };
+}
+
 export function createWorld(scene) {
     const kit = modeling();
     const outside = kit.group(scene);
@@ -1630,6 +1672,8 @@ export function createWorld(scene) {
     const harbor = buildHarbor(outside, kit, glowing, planks);
     const treasureTrail = buildTreasureTrail(outside, kit);
     const aircraft = buildAirfield(outside, kit, glowing, planks);
+    const park = buildParks(outside, kit, glowing);
+    const fish = buildFish(outside, kit);
     const roomSurfaces = roomMaterials(kit.random, planks);
     const rooms = {
         castle: buildRoom(scene, kit, glowing, building, roomSurfaces, false),
@@ -1649,6 +1693,6 @@ export function createWorld(scene) {
     instanceParts(outside);
     instanceParts(harbor.boat);
     kit.flush();
-    return { outside, ...landscape, ...harbor, aircraft, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
+    return { outside, ...landscape, ...harbor, aircraft, park, fish, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

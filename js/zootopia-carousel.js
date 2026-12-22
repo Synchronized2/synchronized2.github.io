@@ -1,4 +1,4 @@
-import { instanceParts } from "./zootopia-art.js";
+import { instanceParts } from "./zootopia-art.js?v=3";
 const T = window.THREE;
 const fullTurn = Math.PI * 2;
 const entrance = Math.PI / 2;

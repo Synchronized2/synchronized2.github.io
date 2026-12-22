@@ -1,5 +1,5 @@
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=2";
+    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=3";
 import { airfield, createFlight } from "./zootopia-flight.js";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=2";
 
@@ -10,6 +10,7 @@ const startButton = get("start");
 const actionButton = get("action");
 const jumpButton = get("jump");
 const viewButton = get("view");
+const companionButton = get("companion");
 const mapPanel = get("map-panel");
 const guide = get("guide");
 const joystick = get("joystick");
@@ -42,6 +43,64 @@ const carouselMelody = [
     [523.25, 659.25, 783.99, 659.25, 587.33, 698.46],
     [659.25, 783.99, 880, 783.99, 659.25, 523.25]
 ];
+const seasonNames = ["春季", "夏季", "秋季", "冬季"];
+
+function createSeasonEffects(scene) {
+    const count = 300;
+    const positions = new Float32Array(count * 3);
+    const phase = new Float32Array(count);
+    const speed = new Float32Array(count);
+    let seed = 73129;
+    const random = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+    };
+    for (let i = 0; i < count; i++) {
+        positions[i * 3] = (random() - .5) * 190;
+        positions[i * 3 + 1] = random() * 30 + 1;
+        positions[i * 3 + 2] = (random() - .5) * 170;
+        phase[i] = random() * Math.PI * 2;
+        speed[i] = .7 + random() * 1.4;
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+    const material = new T.PointsMaterial({ color: 0xffb7ce, size: .16, transparent: true, opacity: .58, depthWrite: false, sizeAttenuation: true });
+    const points = new T.Points(geometry, material);
+    points.frustumCulled = false;
+    scene.add(points);
+    let index = 0;
+    const palette = [0xffb7ce, 0x9ed9ed, 0xd98d48, 0xf4f8ff];
+    const sizes = [.16, .075, .17, .13];
+    const opacity = [.58, .45, .64, .68];
+    function setSeason(next) {
+        index = (next + seasonNames.length) % seasonNames.length;
+        material.color.setHex(palette[index]);
+        material.size = sizes[index];
+        material.opacity = opacity[index];
+        points.visible = true;
+    }
+    function update(dt, time) {
+        const positions = geometry.attributes.position.array;
+        const rain = index === 1;
+        const snow = index === 3;
+        for (let i = 0; i < count; i++) {
+            const p = i * 3;
+            const sway = rain ? .08 : snow ? .32 : .72;
+            positions[p] += Math.sin(time * (rain ? 2.8 : 1.1) + phase[i]) * sway * dt;
+            positions[p + 2] += Math.cos(time * (rain ? 2.2 : .9) + phase[i]) * sway * .55 * dt;
+            positions[p + 1] -= speed[i] * (rain ? 7.2 : snow ? 1.15 : 1.72) * dt;
+            if (positions[p + 1] < -.6) {
+                positions[p] = (random() - .5) * 190;
+                positions[p + 1] = 26 + random() * 9;
+                positions[p + 2] = (random() - .5) * 170;
+            }
+        }
+        geometry.attributes.position.needsUpdate = true;
+        points.rotation.y = Math.sin(time * .04) * .025;
+    }
+    setSeason(0);
+    return { setSeason, update, setVisible(value) { points.visible = value; }, get index() { return index; } };
+}
 
 function begin() {
     T.ColorManagement.legacyMode = false;
@@ -55,7 +114,7 @@ function begin() {
     const scene = new T.Scene();
     scene.background = new T.Color(weather[0].sky);
     scene.fog = new T.FogExp2(weather[0].sky, .0105);
-    const camera = new T.PerspectiveCamera(47, 1, .08, 235);
+    const camera = new T.PerspectiveCamera(47, 1, .08, 430);
     const sky = createSky(scene, weather[0]);
     const fill = new T.HemisphereLight(0xedf5ff, 0xa38a7f, weather[0].ambient);
     scene.add(fill);
@@ -81,6 +140,7 @@ function begin() {
     });
 
     const world = createWorld(scene);
+    const seasonEffects = createSeasonEffects(scene);
     const player = world.player.root;
     const flight = createFlight(world.aircraft);
     const wanted = new T.Vector3();
@@ -92,6 +152,10 @@ function begin() {
     const playerKeys = new Set();
     const touchKeys = new Map();
     const stick = { id: null, x: 0, y: 0, reach: 0, horizontal: 0, forward: 0 };
+    let companion = null;
+    let companionFollow = true;
+    let companionAttached = false;
+    let activeParkId = null;
     const stamps = new Set();
     const storageKey = "zootopia-guide-v1";
     let foundStars = 0;
@@ -193,6 +257,22 @@ function begin() {
         touchKeys.clear();
         releaseStick();
     }
+    function attachCompanion(parent, x = .72, y = .08, z = -.18, scale = .56) {
+        if (!companion) return;
+        parent.add(companion.rabbit.root);
+        companion.rabbit.root.position.set(x, y, z);
+        companion.rabbit.root.rotation.set(0, 0, 0);
+        companion.rabbit.root.scale.setScalar(scale);
+        companionAttached = true;
+    }
+    function detachCompanion(x, z) {
+        if (!companion || !companionAttached) return;
+        world.outside.add(companion.rabbit.root);
+        companion.rabbit.root.position.set(x, walkHeight(x, z), z);
+        companion.rabbit.root.scale.setScalar(.86);
+        companion.rabbit.root.rotation.y = Math.PI;
+        companionAttached = false;
+    }
     function openPanel(panel, trigger) {
         clearInput();
         mapPanel.hidden = panel !== mapPanel;
@@ -234,12 +314,21 @@ function begin() {
         get("landmarks").hidden = true;
         get("actions").hidden = false;
         enableSound();
+        companion = world.residents[0];
+        companionFollow = true;
+        companionButton.hidden = false;
+        companionButton.textContent = "栗栗跟着我";
         canvas.focus({ preventScroll: true });
         orientCamera();
         notice(treasures[foundStars] ? "去石桥南岸找栗栗，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
         updateInterface();
     }
     startButton.addEventListener("click", start);
+    companionButton.addEventListener("click", () => {
+        companionFollow = !companionFollow;
+        companionButton.textContent = companionFollow ? "栗栗跟着我" : "栗栗休息一下";
+        notice(companionFollow ? "栗栗会跟着你走。" : "栗栗在原地等你。");
+    });
     get("center").addEventListener("click", () => {
         orientCamera();
         if (mode !== "walk") updateCamera(1, true);
@@ -247,6 +336,12 @@ function begin() {
     get("weather").addEventListener("click", () => {
         weatherIndex = (weatherIndex + 1) % weather.length;
         get("weather").textContent = weather[weatherIndex].name;
+    });
+    get("season").addEventListener("click", () => {
+        const next = (seasonEffects.index + 1) % seasonNames.length;
+        seasonEffects.setSeason(next);
+        get("season").textContent = seasonNames[next];
+        notice(next === 1 ? "夏雨来了，记得沿着小路慢慢走。" : next === 3 ? "冬雪落下，湖边的小鱼还在游。" : next === 2 ? "秋叶变成了金黄色。" : "春风吹来，花瓣轻轻落下。", 3.2);
     });
 
     function enterRoom(id) {
@@ -348,6 +443,8 @@ function begin() {
     }
     function interact() {
         if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
+        if (mode === "fishing") { mode = "walk"; notice("鱼竿收好啦。"); return; }
+        if (mode === "dive") { mode = "walk"; world.fish.visible = false; player.position.set(10.7, walkHeight(10.7, 14.9), 14.9); notice("回到岸边啦。"); return; }
         if (mode === "walk" && jump.progress < 1) return;
         if (mode === "wheel") {
             if (wheelReturn) return;
@@ -359,6 +456,13 @@ function begin() {
             if (world.carousel.returning) return;
             world.carousel.stopAtEntrance();
             notice("木马正返回登乘口。", 3);
+        } else if (mode === "park") {
+            world.park.leave();
+            const parkPlace = places[activeParkId];
+            detachCompanion((parkPlace?.x ?? player.position.x) - 1.2, (parkPlace?.z ?? player.position.z) + .8);
+            stepOff(activeParkId);
+            activeParkId = null;
+            notice("到站啦，可以继续探索。");
         } else if (mode === "flight") {
             if (flight.phase !== "cruise") return;
             flight.returnHome();
@@ -374,6 +478,7 @@ function begin() {
             boatTravel = 0;
             world.wake.clear();
             world.mooring.visible = true;
+            detachCompanion(dockPoint.x - 1.2, dockPoint.z + .8);
             stepOff("dock");
             stamp("dock");
         } else if (room && hint === "exit") {
@@ -389,6 +494,7 @@ function begin() {
         } else if (hint === "wheel") {
             mode = "wheel";
             world.wheel.cabins[0].seat.add(player);
+            if (companionFollow) attachCompanion(world.wheel.cabins[0].seat, .55, .1, .18, .53);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.68);
@@ -399,6 +505,7 @@ function begin() {
         } else if (hint === "carousel") {
             mode = "carousel";
             world.carousel.rider.seat.add(player);
+            if (companionFollow) attachCompanion(world.carousel.rider.seat, .62, .08, .12, .53);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.73);
@@ -411,6 +518,7 @@ function begin() {
         } else if (hint === "airfield") {
             mode = "flight";
             world.aircraft.seat.add(player);
+            if (companionFollow) attachCompanion(world.aircraft.seat, .72, .05, -.35, .53);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.63);
@@ -423,11 +531,34 @@ function begin() {
             mode = "boat";
             world.mooring.visible = false;
             world.boat.add(player);
+            if (companionFollow) attachCompanion(world.boat, .72, .47, -.08, .53);
             player.position.set(0, .47, -.58);
             player.rotation.set(0, 0, 0);
             clearInput();
             orientCamera();
             notice("前进和后退控制速度，左右转向。");
+        } else if (hint === "fishing") {
+            mode = "fishing";
+            clearInput();
+            notice("鱼线落下啦，等一等，水面会有小波纹。", 5);
+        } else if (hint === "dive") {
+            mode = "dive";
+            player.position.set(17.5, -1.4, 16);
+            world.fish.visible = true;
+            clearInput();
+            notice("氧气罩已戴好。水下只有小鱼和水草。", 5);
+        } else if (places[hint]?.ride) {
+            activeParkId = hint;
+            mode = "park";
+            const seat = world.park.board(hint);
+            seat.add(player);
+            player.position.set(0, 0, 0);
+            player.rotation.set(0, 0, 0);
+            player.scale.setScalar(.66);
+            if (companionFollow) attachCompanion(seat);
+            clearInput();
+            updateCamera(1, true);
+            notice("出发啦，沿途看看风景。");
         }
         updateInterface();
     }
@@ -496,6 +627,7 @@ function begin() {
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
         const action = mode === "flight" ? flightActions[flight.phase] :
+            mode === "park" ? "返回入口" : mode === "fishing" ? "收起鱼竿" : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "chime" ? "听风铃" :
@@ -511,8 +643,8 @@ function begin() {
         const viewText = passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
-        get("pad").hidden = panelOpen || (mode !== "boat" && (mode !== "flight" || flight.phase !== "cruise"));
-        joystick.hidden = panelOpen || mode !== "walk";
+        get("pad").hidden = true;
+        joystick.hidden = panelOpen || !["walk", "boat", "flight"].includes(mode);
         jumpButton.hidden = panelOpen || mode !== "walk";
         get("keys").hidden = mode === "intro";
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
@@ -599,7 +731,10 @@ function begin() {
         joystick.style.setProperty("--stick-x", stick.horizontal * stick.reach + "px");
         joystick.style.setProperty("--stick-y", -stick.forward * stick.reach + "px");
     }
+    joystick.addEventListener("contextmenu", event => event.preventDefault());
     joystick.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        event.stopPropagation();
         if (event.button !== 0 || stick.id !== null || joystick.hidden) return;
         const box = joystick.getBoundingClientRect();
         stick.id = event.pointerId;
@@ -609,9 +744,11 @@ function begin() {
         joystick.setPointerCapture(event.pointerId);
         moveStick(event);
     });
-    joystick.addEventListener("pointermove", moveStick);
+    joystick.addEventListener("pointermove", event => { event.preventDefault(); event.stopPropagation(); moveStick(event); });
+    canvas.addEventListener("contextmenu", event => event.preventDefault());
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
         joystick.addEventListener(type, event => {
+            event.preventDefault();
             if (event.pointerId === stick.id) releaseStick();
         });
     }
@@ -778,7 +915,7 @@ function begin() {
         if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
         if (mode === "intro") {
             const angle = cameraYaw + .11;
-            const distance = (camera.aspect < .9 ? Math.max(49, 30.5 / camera.aspect) : 41) * zoom;
+            const distance = (camera.aspect < .9 ? Math.max(170, 130 / camera.aspect) : 150) * zoom;
             wanted.set(Math.sin(angle) * distance, 6 + distance * Math.sin(tilt + .18) - sky.night * 6.6, Math.cos(angle) * distance);
             look.set(camera.aspect < .9 ? -2.5 : -1.5, 4.5 + sky.night * 7.8, 2.8);
         } else if (mode === "flight") {
@@ -816,6 +953,12 @@ function begin() {
             const azimuth = cameraYaw - wheelCameraYaw + Math.atan2(x, z);
             const fall = (wanted.y - .3) / Math.max(14, Math.hypot(x, z));
             look.set(wanted.x + Math.sin(azimuth) * 6, wanted.y + (.23 - tilt - fall) * 6, wanted.z + Math.cos(azimuth) * 6);
+        } else if (mode === "dive") {
+            const distance = 5.2 * zoom;
+            look.copy(anchor);
+            look.y += .12;
+            wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + .42,
+                look.z + Math.cos(cameraYaw) * distance);
         } else if (passenger) {
             const azimuth = cameraYaw - Math.PI;
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
@@ -849,12 +992,12 @@ function begin() {
     function drawMap() {
         const map = get("map-art");
         const context = map.getContext("2d");
-        const project = (x, z) => [200 + x * 6.2, 139 + z * 5.25];
+        const project = (x, z) => [210 + x * 2.05, 150 + z * 1.72];
         context.fillStyle = "#d9ddad";
         context.fillRect(0, 0, map.width, map.height);
         context.fillStyle = "#81b6aa";
         context.beginPath();
-        context.ellipse(...project(lake.x, lake.z), lake.rx * 6.2, lake.rz * 5.25, 0, 0, Math.PI * 2);
+        context.ellipse(...project(lake.x, lake.z), lake.rx * 2.05, lake.rz * 1.72, 0, 0, Math.PI * 2);
         context.fill();
         context.fillRect(0, project(0, 8)[1] - 8.7, project(10, 0)[0], 17.4);
         context.strokeStyle = "#f7e7c3";
@@ -916,8 +1059,10 @@ function begin() {
         const dt = Math.min(.048, Math.max(0, (now - clock) * .001));
         clock = now;
         elapsed += dt;
-        const horizontal = Number(isDown("right")) - Number(isDown("left"));
-        const forward = Number(isDown("up")) - Number(isDown("down"));
+        const keyboardHorizontal = Number(isDown("right")) - Number(isDown("left"));
+        const keyboardForward = Number(isDown("up")) - Number(isDown("down"));
+        const horizontal = keyboardHorizontal || (mode !== "walk" ? stick.horizontal : 0);
+        const forward = keyboardForward || (mode !== "walk" ? stick.forward : 0);
         if (mode === "walk") {
             const moveX = horizontal || stick.horizontal;
             const moveZ = forward || stick.forward;
@@ -932,15 +1077,29 @@ function begin() {
                 clearInput();
                 notice("前后键升降，左右键转向。", 4);
             } else if (event === "parked") {
+                detachCompanion(places.airfield.x - 1.2, places.airfield.z + .8);
                 stepOff("airfield");
                 setFlightControls(false);
                 notice("降落完成。");
                 stamp("airfield");
             }
         }
+        if (mode === "park") {
+            if (world.park.update(dt, elapsed)) {
+                world.park.leave();
+                const parkPlace = places[activeParkId];
+                detachCompanion((parkPlace?.x ?? player.position.x) - 1.2, (parkPlace?.z ?? player.position.z) + .8);
+                stepOff(activeParkId);
+                activeParkId = null;
+                notice("到站啦，可以继续探索。");
+            }
+        }
         if (mode === "carousel") {
             const carousel = world.carousel;
             if (carousel.update(dt)) {
+                const drop = new T.Vector3();
+                world.carousel.rider.horse.getWorldPosition(drop);
+                detachCompanion(drop.x - 1.2, drop.z + .8);
                 stepOff("carousel");
                 notice("到站啦，可以继续逛小镇。");
                 stamp("carousel");
@@ -964,6 +1123,7 @@ function begin() {
             for (const { pivot } of world.wheel.cabins) pivot.rotation.z = -wheelPhase;
             if (arrived) {
                 wheelReturn = null;
+                detachCompanion(12, 3.4);
                 stepOff("wheel");
                 notice("到站了，可以继续逛小镇。");
             }
@@ -991,6 +1151,25 @@ function begin() {
             world.treasureTrail.update(dt, elapsed, foundStars);
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.rabbit.root;
+                if (resident === companion && mode !== "walk") {
+                    resident.rabbit.animate(elapsed, dt, 0, true, 0, null, 0);
+                    continue;
+                }
+                if (resident === companion && companionFollow) {
+                    const targetX = player.position.x - Math.sin(walkYaw) * 1.58;
+                    const targetZ = player.position.z - Math.cos(walkYaw) * 1.58;
+                    const gap = Math.hypot(targetX - actor.position.x, targetZ - actor.position.z);
+                    if (gap > .38 && canWalk(targetX, targetZ)) {
+                        actor.position.x = T.MathUtils.damp(actor.position.x, targetX, 4.2, dt);
+                        actor.position.z = T.MathUtils.damp(actor.position.z, targetZ, 4.2, dt);
+                        actor.position.y = walkHeight(actor.position.x, actor.position.z);
+                    }
+                    const face = Math.atan2(player.position.x - actor.position.x, player.position.z - actor.position.z);
+                    const turn = face - actor.rotation.y;
+                    actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
+                    resident.rabbit.animate(elapsed, dt, gap > .42 ? .64 : .08, false, 0, null, 0);
+                    continue;
+                }
                 const dx = player.position.x - actor.position.x;
                 const dz = player.position.z - actor.position.z;
                 const close = mode === "walk" && player.position.y < 2.1 && Math.hypot(dx, dz) < 3.1;
@@ -1042,6 +1221,9 @@ function begin() {
         world.water.uniforms.skyLight.value.copy(sun.color);
         world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
         world.water.uniforms.night.value = sky.night;
+        seasonEffects.setVisible(!room);
+        seasonEffects.update(dt, elapsed);
+        world.fish?.update?.(dt, elapsed);
         updateCamera(dt);
         updateInterface();
         if (mode === "intro") {

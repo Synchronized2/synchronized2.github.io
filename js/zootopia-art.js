@@ -315,11 +315,6 @@ export function orchard(outside,kit,glowing,paths,walkHeight,inLake) {
             }
         }
     }
-    for(let i=0;i<203;i++) {
-        const x=(random()-.5)*117, z=(random()-.5)*118;
-        if((x>-25&&x<35&&z>-18&&z<31)||inLake(x,z,-2)||(x<-20&&Math.abs(z-20.75)<6)) continue;
-        tree(x,z,1.86+random()*3.14,random()<.57?0:1,false);
-    }
     for(const coords of [[-19,-12,3.7,0],[-14,-14,3.4,1],[2,-13,4,0],[18,-8,4,2],[26,-2,3,0],[-10.8,10.9,2.2,2],
         [-19.5,11.3,3.3,2],[-22,15,3.3,0],[33,5,2.8,2],[28,29,3.6,1],[14,27,2.6,0],[36,11,3.1,1],
         [-10.55,-3.7,2.2,2],[3.25,-3.5,2.88,2],[5.2,-7,2.6,0],[-19,-1,2.64,0],[20,1,2.2,1],[7.3,24.4,1.65,1]]) {
@@ -502,7 +497,7 @@ export function dressRabbit(kit,face,frame,bag,ears,style) {
 
 export function treeLodge(tree,kit,glowing) {
     const {part,beam,ball,link,pipe}=craft(tree,kit);
-    for (const level of [.12,3.22,6.32]) {
+    for (const level of Array.from({length:24},(_,i)=>.12+i*.42)) {
         const r=level<1 ? 2.10 : 1.87;
         for(const [y,scale,shade] of [[.13,1.02,teal],[.32,1,honey],[1.98,1.02,0x884f31],[2.14,1.1,teal]]) {
             part("cylinder",shade,0,level+y,0,r*scale,.092,r*scale);

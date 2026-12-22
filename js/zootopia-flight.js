@@ -1,3 +1,4 @@
+import { instanceParts } from "./zootopia-art.js?v=3";
 const T = window.THREE;
 const { clamp, damp, lerp, smoothstep } = T.MathUtils;
 
@@ -6,7 +7,8 @@ export const airfield = {
     parkX: -11.25, runwayZ: 20.75, west: -22.6, east: -3.15, runwayWidth: 3.45
 };
 const runwayHeight = .057;
-const cruiseHeight = 16.8;
+const cruiseHeight = 19;
+export const airspace = { x: 115, z: 101 };
 const teal = 0x3e776e, dark = 0x2e4c45, cream = 0xf5e3bb, red = 0xbd5960, gold = 0xcda460;
 
 function onRunway(x, z) {
@@ -52,6 +54,102 @@ export function keepHangarOutsideCamera(aim, eye) {
         if (cameraRay.intersectBox(obstacle, hitPoint)) distance = Math.min(distance, hitPoint.distanceTo(aim) - .20);
     }
     cameraRay.at(Math.max(.15, distance), eye);
+}
+
+
+// Airfoil cross sections are swept along the span. Raised seams follow the
+// camber, including the curved tips and the centre cutout above the cockpit.
+function airfoil(span, chord, upper) {
+    const positions = [], colors = [], indices = [];
+    const chordSteps = 24, steps = 64;
+    const tint = new T.Color();
+    for (let i = 0; i <= steps; i++) {
+        const u = i / steps * 2 - 1, edge = Math.abs(u);
+        const tip = Math.sqrt(1 - smoothstep(edge, .84, 1) * .988);
+        const stripe = edge >= .86 || (edge > .76 && edge < .8);
+        for (let j = 0; j < chordSteps; j++) {
+            const a = j / chordSteps * Math.PI * 2;
+            const c = Math.cos(a);
+            const relief = upper ? .36 * (1 - smoothstep(edge, 0, .27)) : 0;
+            const z = c * tip * chord * .5 - .085 * edge ** 2 + relief * (.5 - .5*c);
+            const y = .05 * edge ** 2 + tip * (.072*Math.sin(a)*(.95+.27*c) + .026*(1-c*c));
+            positions.push(u*span*.5, y, z);
+            tint.setHex(stripe ? 0xd74837 : c > .93 ? 0xedac41 : 0xffebbc);
+            if (i % 4 === 0) tint.multiplyScalar(.87);
+            colors.push(tint.r,tint.g,tint.b);
+            if (i === steps) continue;
+            const p = i*chordSteps+j, q = i*chordSteps+(j+1)%chordSteps;
+            indices.push(p,p+chordSteps,q,q,p+chordSteps,q+chordSteps);
+        }
+    }
+    const surface = new T.BufferGeometry();
+    surface.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+    surface.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+    surface.setIndex(indices);
+    surface.computeVertexNormals();
+    return surface;
+}
+
+function dressPlane(plane, kit, glowing, rotor) {
+    const {mesh, bar, group} = kit;
+    const part = (...args) => mesh(plane,...args);
+    const ink = 0x173749, brass = 0xf0b350, enamel = 0x197780;
+    const collar = (z,r,d,color) => part("cylinder",color,0,.8,z,r,d,r).rotation.x = Math.PI/2;
+    collar(1.16,.495,.078,brass);
+    collar(1.48,.406,.048,cream);
+    collar(-1.36,.213,.09,red);
+    collar(-1.23,.247,.055,cream);
+    for(let i=0;i<9;i++) {
+        const a=i*Math.PI*2/9;
+        const x=Math.sin(a), y=Math.cos(a);
+        part("rod",ink,.238*x,.80+.238*y,1.61,.048,.18,.055).rotation.z=-a;
+        part("sphere",brass,.30*x,.8+.30*y,1.64,.037,.037,.025);
+    }
+    for(const s of [-1,1]) {
+        for (let j=0;j<5;j++){
+            const x=s*(.539-j*.008);
+            part("rounded",ink,x,.891,.562+j*.104,.049,.188,.047).rotation.x=-.22;
+        }
+        for (const y of [.735,.786]){
+            const line = new T.CatmullRomCurve3([[-1.72,.116],[-1.16,.238],[-.72,.439],[-.13,.556],[.54,.536],[1.13,.486]]
+                .map(([z,x])=>new T.Vector3(x*s,y,z)));
+            part(new T.TubeGeometry(line,28,.018,5),y>.75?cream:brass,0,0,0,1,1,1);
+        }
+        part("sphere",enamel,s*.80,.345,.556,.147,.19,.403,true);
+        part("sphere",red,s*.80,.371,.704,.15,.162,.273);
+        part("cylinder",brass,s*.897,.246,.55,.083,.027,.083).rotation.z=Math.PI/2;
+        part("sphere",glowing,s*2.44,2.29,.32,.062,.044,.064);
+        bar(plane,[s*.39,.713,.02],[s*1.64,2.218,.77],.011,ink);
+        bar(plane,[s*1.5,.745,.71],[s*.55,2.2,.18],.011,ink);
+        part("sphere",cream,s*.055,1.34,-1.64,.019,.13,.131);
+        part("sphere",enamel,s*.071,1.34,-1.64,.012,.081,.081);
+    }
+    mesh(rotor,"sphere",0xf06539,0,0,.115,.113,.113,.107);
+    const sweep = mesh(rotor,new T.RingGeometry(.20,.75,36),new T.MeshBasicMaterial({
+        color:0xfbd788, transparent:true, opacity:.11, side:T.DoubleSide, depthWrite:false
+    }),0,0,.011,1,1,1);
+    sweep.visible = false;
+    // The three gauges face aft, with needles linked to the flight controller.
+    const dash = group(plane,0,1.37,.024);
+    dash.rotation.x = -.29;
+    mesh(dash,"rounded",ink,0,0,0,.762,.232,.083);
+    const needles = [];
+    for (const x of [-.214,0,.214]) {
+        for (const [r,z,c] of [[.096,-.047,brass],[.082,-.055,0xfff4cf]]) {
+            mesh(dash,"cylinder",c,x,0,z,r,.013,r).rotation.x=Math.PI/2;
+        }
+        for (let i=-3;i<4;i++) {
+            const a=i*.69;
+            mesh(dash,"box",ink,x+Math.sin(a)*.064,Math.cos(a)*.064,-.063,.008,.018,.004).rotation.z=-a;
+        }
+        const pivot = group(dash,x,0,-.067);
+        mesh(pivot,"rounded",red,0,.026,0,.011,.063,.005);
+        mesh(pivot,"bud",ink,0,0,0,.014,.014,.009);
+        needles.push(pivot);
+    }
+    instanceParts(plane);
+    instanceParts(dash);
+    return {needles,sweep};
 }
 
 export function buildAirfield(parent, kit, glowing, planks) {
@@ -171,9 +269,9 @@ export function buildAirfield(parent, kit, glowing, planks) {
     plane.rotation.y = Math.PI / 2;
     const profile = [[0,-1.92],[.13,-1.66],[.23,-1.17],[.43,-.72],[.55,-.13],[.53,.54],[.48,1.15],[.37,1.50],[0,1.53]];
     const body = new T.LatheGeometry(profile.map(([r,z]) => new T.Vector2(r,z)), 32).rotateX(Math.PI / 2);
-    mesh(plane, body, teal, 0, .797, 0, 1, 1, 1, true);
+    mesh(plane, body, 0x177983, 0, .797, 0, 1, 1, 1, true);
     const cowl = new T.CylinderGeometry(.369, .464, .40, 32).rotateX(Math.PI / 2);
-    mesh(plane, cowl, red, 0, .80, 1.36, 1, 1, 1, true);
+    mesh(plane, cowl, 0xdc4632, 0, .80, 1.36, 1, 1, 1, true);
     const rim = new T.TorusGeometry(.372, .027, 10, 32);
     mesh(plane, rim, gold, 0, .8, 1.55, 1, 1, 1);
     mesh(plane, "sphere", dark, 0, .80, 1.545, .337, .337, .058);
@@ -197,18 +295,18 @@ export function buildAirfield(parent, kit, glowing, planks) {
     bar(plane, [-.34,1.39,-.061], [-.34,1.58,-.109], .026, gold);
     bar(plane, [.34,1.39,-.061], [.34,1.58,-.109], .026, gold);
     bar(plane, [-.34,1.58,-.109], [.34,1.58,-.109], .027, gold);
-    const view = group(plane, 0, 1.72, .02);
-    for (const [height, span, z] of [[.68, 3.98, .31], [2.24, 4.58, .39]]) {
-        mesh(plane, "rounded", cream, 0, height, z, span, .111, .92, true);
+    const view = group(plane, 0, 1.706, -.557);
+    const silk = new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide});
+    for (const [height, span, z] of [[.68, 4.34, .31], [2.24, 4.96, .39]]) {
+        mesh(plane, airfoil(span,1.06,height>1), silk, 0,height,z,1,1,1,true);
         for (const side of [-1, 1]) {
-            mesh(plane, "rounded", red, side * (span / 2 - .095), height + .002, z, .33, .114, .901);
-            mesh(plane, "cylinder", red, side * 1.47, height + .059, z, .186, .014, .186);
-            mesh(plane, "cylinder", cream, side * 1.47, height + .069, z, .101, .011, .101);
-            mesh(plane, "cylinder", teal, side * 1.47, height + .077, z, .050, .008, .050);
+            mesh(plane, "cylinder", red, side * 1.47, height + .124, z, .186, .014, .186);
+            mesh(plane, "cylinder", cream, side * 1.47, height + .134, z, .101, .011, .101);
+            mesh(plane, "cylinder", teal, side * 1.47, height + .144, z, .050, .008, .050);
         }
     }
-    mesh(plane, "rounded", cream, 0, .83, -1.50, 1.88, .085, .50);
-    const fin = mesh(plane, "rounded", red, 0, 1.17, -1.55, .095, .68, .51, true);
+    mesh(plane, airfoil(2.09,.61,false), silk, 0, .83, -1.50, 1, 1, 1);
+    const fin = mesh(plane, "sphere", 0xd74032, 0, 1.16, -1.58, .067, .51, .349, true);
     fin.rotation.x = -.27;
     for (const side of [-1, 1]) {
         const x = side * 1.52;
@@ -222,14 +320,15 @@ export function buildAirfield(parent, kit, glowing, planks) {
     }
     bar(plane, [0,.66,-1.47], [0,.16,-1.58], .039, gold);
     mesh(plane, "sphere", 0x3d3e3b, 0, .118, -1.59, .07, .12, .12);
-    return { plane, seat, view, rotor, sleeve };
+    return { plane, seat, view, rotor, sleeve, ...dressPlane(plane,kit,glowing,rotor) };
 }
 
-export function createFlight({ plane, rotor, sleeve }) {
+export function createFlight({ plane, rotor, sleeve, needles, sweep }) {
     const { parkX, runwayZ } = airfield;
     const position = plane.position;
     const tangent = new T.Vector3();
     let phase = "parked", heading = Math.PI / 2, pitch = 0, bank = 0;
+    let destination = null;
     let curve, duration = 0, time = 0;
 
     function flyRoute(points, nextPhase, speed, endTime) {
@@ -246,11 +345,12 @@ export function createFlight({ plane, rotor, sleeve }) {
     }
 
     function returnHome() {
+        destination = null;
         const { x, y, z } = position;
         const ahead = [x + Math.sin(heading) * 5, y, z + Math.cos(heading) * 5];
-        flyRoute([ahead, [-30, Math.max(y * .72, cruiseHeight), 22.1], [-26, 11, runwayZ],
+        flyRoute([ahead, [-44, cruiseHeight + 3, 25], [-33, 16, runwayZ], [-26, 10, runwayZ],
             [-22.8, 5.4, runwayZ], [-18.7, 1.30, runwayZ], [-15.9, runwayHeight, runwayZ], [parkX, runwayHeight, runwayZ]],
-        "landing", 10.5);
+        "landing", 14);
     }
 
     function update(dt, elapsed, horizontal, vertical) {
@@ -261,14 +361,23 @@ export function createFlight({ plane, rotor, sleeve }) {
         let tiltTarget = -vertical * .19;
         let event = null;
         if (phase === "cruise") {
-            const edge = Math.hypot((position.x - 2) / 39, (position.z - 5) / 34);
-            const towardCenter = Math.atan2(2 - position.x, 5 - position.z);
-            const turn = Math.atan2(Math.sin(towardCenter - heading), Math.cos(towardCenter - heading));
-            const correction = horizontal ? smoothstep(edge, .99, 1.12) : smoothstep(edge, .81, 1.03);
-            heading += lerp(horizontal, clamp(turn * 2, -1, 1), correction) * 1.14 * dt;
-            position.x += Math.sin(heading) * 8.2 * dt;
-            position.z += Math.cos(heading) * 8.2 * dt;
-            position.y = clamp(position.y + vertical * 4.5 * dt, cruiseHeight, 30);
+            if (horizontal) destination = null;
+            const {x,z} = position;
+            const edge = Math.hypot(x/airspace.x, z/airspace.z);
+            const steer = angle => clamp(Math.atan2(Math.sin(angle-heading), Math.cos(angle-heading))*2, -1, 1);
+            let input = -horizontal;
+            if (destination) {
+                const dx = destination.x - x, dz = destination.z - z;
+                // Blend an approach into a clockwise sightseeing orbit.
+                const offset = Math.atan2(17, Math.hypot(dx,dz)-21);
+                input = steer(Math.atan2(dx,dz) - offset);
+            }
+            const correction = smoothstep(edge, .83, .97);
+            heading += lerp(input, steer(Math.atan2(-x,-z)), correction) * 1.18 * dt;
+            const speed = destination ? 11.5 : 10.4;
+            position.x += Math.sin(heading) * speed * dt;
+            position.z += Math.cos(heading) * speed * dt;
+            position.y = clamp(position.y + vertical * 6.2 * dt, cruiseHeight, 43);
         } else {
             time = Math.min(duration, time + dt);
             const t = time / duration;
@@ -294,9 +403,16 @@ export function createFlight({ plane, rotor, sleeve }) {
         } else {
             rotor.rotation.z += dt * 29;
         }
+        sweep.visible = phase !== "parked";
+        needles[0].rotation.z = bank*1.5;
+        needles[1].rotation.z = position.y * .095 - 2.07;
+        needles[2].rotation.z = heading;
         plane.rotation.set(pitch, heading, bank, "YXZ");
         return event;
     }
 
-    return { depart, returnHome, update, get phase() { return phase; }, get heading() { return heading; } };
+    return { depart, returnHome, update,
+        navigate(place) { destination = place; },
+        get destination() { return destination; },
+        get phase() { return phase; }, get heading() { return heading; } };
 }
