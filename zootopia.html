@@ -7,10 +7,10 @@
     <meta name="description" content="从石桥走进绘本小镇，跳木桩、找星星、驾驶双翼飞机。">
     <title>动物乌托邦</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=3">
+    <link rel="stylesheet" href="css/zootopia.css?v=4">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=3"></script>
+    <script type="module" src="js/zootopia.js?v=4"></script>
 </head>
 <body>
     <main class="zoo">
@@ -24,7 +24,7 @@
             </div>
             <nav class="zoo-tools" aria-label="游园工具">
                 <button id="zoo-weather" type="button">晴昼</button>
-                <button id="zoo-season" type="button">春季</button>
+                <button id="zoo-season" type="button" title="切换季节">春季</button>
                 <button id="zoo-map" type="button" aria-expanded="false" aria-controls="zoo-map-panel">地图</button>
                 <button id="zoo-book" type="button" aria-expanded="false" aria-controls="zoo-guide">游园手册 <span id="zoo-count">0</span></button>
                 <button id="zoo-photo" type="button" aria-label="拍照保存">拍照</button>
@@ -37,10 +37,17 @@
             <span data-place="carousel">云朵木马</span>
             <span data-place="dock">云湾码头</span>
             <span data-place="airfield">风铃飞行站</span>
+            <span data-place="coaster">赤岩过山车</span>
+            <span data-place="cups">糖果茶杯</span>
+            <span data-place="rocket">星环飞船</span>
+            <span data-place="pirate">灯塔海盗船</span>
+            <span data-place="balloon">风车花田</span>
+            <span data-place="jungle">雨林小火车</span>
         </div>
         <section id="zoo-intro" class="zoo-intro">
             <button id="zoo-start" type="button" disabled>正在布置小镇…</button>
-            <p id="zoo-hint">走过石桥，去城堡和湖边看看。</p>
+            <button id="zoo-overview" type="button">俯瞰全岛</button>
+            <p id="zoo-hint">拖动看风景，点右上角的季节给小镇换装。</p>
         </section>
         <div id="zoo-actions" class="zoo-actions" hidden>
             <button id="zoo-action" type="button" hidden></button>

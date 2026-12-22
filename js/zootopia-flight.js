@@ -185,7 +185,7 @@ export function buildAirfield(parent, kit, glowing, planks) {
         roof.rotation.z = -side * .342;
         mesh(roof, "rounded", dark, 0, 0, 0, 3.54, .18, hangarDepth + .67, true);
         for (let i = 0; i < 13; i++) {
-            batch(roof, "box", [0x416f66, 0x4b796e, 0x517d72][i % 3], 0, .10,
+            batch(roof, "roofBoard", [0x416f66, 0x4b796e, 0x517d72][i % 3], 0, .10,
                 (i - 6) * .406, 3.49, .048, .393);
             batch(roof, "box", dark, 0, .136, (i - 6) * .406 + .194, 3.51, .045, .047);
         }

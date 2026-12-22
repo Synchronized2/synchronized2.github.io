@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v43-zootopia";
+const CACHE_NAME = "solar-system-v44-zootopia";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -22,16 +22,17 @@ const APP_SHELL = [
     "./js/beijing-studios.js",
     "./js/beijing-experiences.js",
     "./zootopia.html",
-    "./css/zootopia.css?v=3",
+    "./css/zootopia.css?v=4",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=3",
-    "./js/zootopia-world.js?v=3",
-    "./js/zootopia-art.js",
-    "./js/zootopia-flight.js",
-    "./js/zootopia-carousel.js?v=2",
-    "./js/zootopia-sky.js?v=2",
-    "./js/zootopia-island.js",
-    "./js/zootopia-parks.js",
+    "./js/zootopia.js?v=4",
+    "./js/zootopia-world.js?v=4",
+    "./js/zootopia-art.js?v=3",
+    "./js/zootopia-flight.js?v=4",
+    "./js/zootopia-carousel.js?v=3",
+    "./js/zootopia-sky.js?v=4",
+    "./js/zootopia-seasons.js?v=4",
+    "./js/zootopia-island.js?v=4",
+    "./js/zootopia-parks.js?v=4",
     "./js/zootopia-rail.js",
     "./images/zootopia-preview.webp?v=2",
     "./christmas.html",

@@ -1,8 +1,9 @@
-import { parks, buildParks } from "./zootopia-parks.js";
-import { buildIsland, insidePark } from "./zootopia-island.js";
+import { parks, buildParks } from "./zootopia-parks.js?v=4";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
+import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=3";
-import { moonDirection } from "./zootopia-sky.js?v=2";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=4";
+import { moonDirection } from "./zootopia-sky.js?v=4";
 import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=3";
 
 const T = window.THREE;
@@ -225,7 +226,7 @@ export function canWalk(x, z) {
     return clearOfHangarWalls(x, z);
 }
 
-function modeling() {
+function modeling(seasons) {
     const geometries = {
         box: new T.BoxGeometry(), rounded: roundedBox(.20), sphere: new T.SphereGeometry(1, 14, 10),
         shingle: shingleGeometry(),
@@ -239,6 +240,10 @@ function modeling() {
         rod: new T.CylinderGeometry(1, 1, 1, 9),
         cone: new T.ConeGeometry(1, 1, 24)
     };
+    geometries.shrub = geometries.pebble;
+    geometries.roofBoard = geometries.box;
+    seasons.canopy(geometries.crown);
+    seasons.canopy(geometries.pine);
     const materials = new Map();
     const up = new T.Vector3(0, 1, 0);
     const vector = new T.Vector3();
@@ -292,6 +297,7 @@ function modeling() {
                 set.setMatrixAt(i, matrix);
                 if (!color?.isMaterial) set.setColorAt(i, new T.Color(color));
             });
+            seasons.batch(set, shape, transforms);
             boundInstances(set);
             set.castShadow = shadow;
             set.receiveShadow = true;
@@ -305,7 +311,7 @@ function modeling() {
         stick.quaternion.setFromUnitVectors(up, vector.normalize());
         return stick;
     }
-    return { mesh, group, batch, flush, bar, random };
+    return { mesh, group, batch, flush, bar, random, seasons };
 }
 
 function arch(width, height) {
@@ -374,7 +380,9 @@ function paperTexture(random, base, mode) {
 
 function buildBuildings(outside, kit, glowing, planks) {
     const { mesh, group, bar, batch, random } = kit;
-    const roof = paperTexture(random, "#568783", "roof");
+    const roof = paperTexture(random, "#efefef", "roof");
+    roof.color.setHex(0x5b928c);
+    kit.seasons.surface(roof, "roof");
     const plaster = paperTexture(random, "#e7ad9f");
     function archWindow(parent, x, y, z, w, h) {
         mesh(parent, arch(w + .27, h + .22), 0xc89c80, x, y - .06, z, 1, 1, 1);
@@ -644,7 +652,7 @@ function buildLandscape(outside, kit, glowing) {
             uv.push(x / 6, z / 6, x / 6, (z + 1) / 6, (x + 1) / 6, z / 6,
                 x / 6, (z + 1) / 6, (x + 1) / 6, (z + 1) / 6, (x + 1) / 6, z / 6);
             const verge = .90 + Math.sin(x * .29 + z * .36) * .12 + Math.cos(z * .49 - x * .46) * .10;
-            tint.setHex(0x548848).multiplyScalar(.63 + verge*.39 + random() * .017);
+            tint.setScalar(.63 + verge*.39 + random() * .017);
             for (let i = 0; i < 6; i++) shade.push(tint.r, tint.g, tint.b);
         }
     }
@@ -652,7 +660,7 @@ function buildLandscape(outside, kit, glowing) {
     ground.setAttribute("color", new T.Float32BufferAttribute(shade, 3));
     ground.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     ground.computeVertexNormals();
-    const grass = paperTexture(random, "#e3efd9");
+    const grass = kit.seasons.surface(paperTexture(random, "#f9fcf5"), "meadow");
     grass.vertexColors = true;
     mesh(outside, ground, grass, 0, 0, 0, 1, 1, 1);
 
@@ -697,7 +705,7 @@ function buildLandscape(outside, kit, glowing) {
                 float skySheen = .12 + grazing*.48;
                 float edge = length((p-lakeOval.xy)/lakeOval.zw);
                 float shoal = smoothstep(.58,1.01,edge);
-                if (p.x < 10.0 && abs(p.y-8.0) < 2.1) {
+                if (p.x > -25.0 && p.x < 10.0 && abs(p.y-8.0) < 2.1) {
                     shoal = smoothstep(1.1,2.0,abs(p.y-8.0));
                 }
                 vec3 pool = mix(vec3(.012,.155,.202),vec3(.069,.362,.327),shoal);
@@ -726,6 +734,9 @@ function buildLandscape(outside, kit, glowing) {
                         + .51 * lanternReflection(p, vec2(12.0,5.55), ripple);
                     color += vec3(.40,.195,.062) * lamp * gold * sparkle;
                 }
+                // Fade the outer sea into the sky before its rectangular limits
+                // come into view in the portrait overview.
+                color = mix(color, sky, smoothstep(160., 300., length(p)));
                 gl_FragColor = vec4(color,1.0);
                 #include <encodings_fragment>
             }`
@@ -827,7 +838,7 @@ function buildLandscape(outside, kit, glowing) {
             const px = x + Math.cos(angle) * radius, pz = z + Math.sin(angle) * radius;
             if (inLake(px, pz, -.08)) continue;
             const size = .27 + random() * .55;
-            batch(outside, "pebble", [0x3e6d45, 0x4f7545, 0x6e914d][i % 3], px, size * .62, pz,
+            batch(outside, "shrub", [0x3e6d45, 0x4f7545, 0x6e914d][i % 3], px, size * .62, pz,
                 size * 1.15, size * .68, size, angle, true);
         }
     }
@@ -1675,7 +1686,8 @@ function buildFish(outside, kit) {
 }
 
 export function createWorld(scene) {
-    const kit = modeling();
+    const seasons = createSeasons(scene);
+    const kit = modeling(seasons);
     const outside = kit.group(scene);
     const glowing = new T.MeshStandardMaterial({ color: 0xffd997, emissive: 0xffb56f, emissiveIntensity: .48, roughness: .59 });
     const landscape = buildLandscape(outside, kit, glowing);
@@ -1707,6 +1719,7 @@ export function createWorld(scene) {
     instanceParts(outside);
     instanceParts(harbor.boat);
     kit.flush();
-    return { outside, ...landscape, ...harbor, aircraft, park, fish, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
+    seasons.setSeason(0);
+    return { outside, seasons, ...landscape, ...harbor, aircraft, park, fish, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

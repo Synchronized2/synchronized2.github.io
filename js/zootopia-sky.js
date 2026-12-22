@@ -53,6 +53,7 @@ export function createSky(scene, initial) {
             varying float radiance;
             void main() {
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                gl_Position.z = gl_Position.w;
                 gl_PointSize = (1.65 + magnitude * 2.9) * pixelRatio;
                 float glow = .84 + .16 * sin(time * (1.2 + magnitude * 2.7) + position.x * .27);
                 radiance = (.18 + magnitude * .72) * glow * smoothstep(12.0, 47.0, position.y);
@@ -100,6 +101,9 @@ const SKY_VERTEX = /* glsl */ `
     void main() {
         direction = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // Always behind the island, even when a portrait overview is farther
+        // away than the physical radius of the sky sphere.
+        gl_Position.z = gl_Position.w;
     }
 `;
 

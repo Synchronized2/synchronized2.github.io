@@ -377,9 +377,10 @@ export function buildParks(outside,kit,glow) {
         const front = Math.sign(p.entry);
         const build = {coaster:railScenery,jungle:railScenery,cups:teacups,balloon:balloons,rocket:rockets,pirate:pirateShip}[id];
         const ride=build(root,kit,glow,id==="coaster");
-        kit.mesh(root,"cylinder",{
-            coaster:0xe2a361,jungle:0x66984c,balloon:0x9abb49,cups:0xffb3a5,rocket:0x758abd,pirate:0xf4ce7e
-        }[id],0,-.08,0,p.radius,.137,p.radius);
+        const surface = id === "jungle" || id === "balloon"
+            ? kit.seasons.surface(new T.MeshStandardMaterial({roughness:.9}), "meadow")
+            : {coaster:0xe2a361,cups:0xffb3a5,rocket:0x758abd,pirate:0xf4ce7e}[id];
+        kit.mesh(root,"cylinder",surface,0,-.08,0,p.radius,.137,p.radius);
         signboard(root,kit,p.name,front*3.88,2.48,p.entry-front*.637,front>0?-.34:Math.PI-.34);
         instanceParts(root);
         ride.sample(0);

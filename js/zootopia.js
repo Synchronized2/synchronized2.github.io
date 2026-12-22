@@ -1,7 +1,8 @@
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=3";
-import { airfield, createFlight } from "./zootopia-flight.js";
-import { createSky, sunDirection } from "./zootopia-sky.js?v=2";
+    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=4";
+import { airfield, createFlight } from "./zootopia-flight.js?v=4";
+import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
+import { seasons } from "./zootopia-seasons.js?v=4";
 
 const T = window.THREE;
 const get = id => document.getElementById("zoo-" + id);
@@ -43,64 +44,7 @@ const carouselMelody = [
     [523.25, 659.25, 783.99, 659.25, 587.33, 698.46],
     [659.25, 783.99, 880, 783.99, 659.25, 523.25]
 ];
-const seasonNames = ["春季", "夏季", "秋季", "冬季"];
-
-function createSeasonEffects(scene) {
-    const count = 300;
-    const positions = new Float32Array(count * 3);
-    const phase = new Float32Array(count);
-    const speed = new Float32Array(count);
-    let seed = 73129;
-    const random = () => {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        return seed / 4294967296;
-    };
-    for (let i = 0; i < count; i++) {
-        positions[i * 3] = (random() - .5) * 190;
-        positions[i * 3 + 1] = random() * 30 + 1;
-        positions[i * 3 + 2] = (random() - .5) * 170;
-        phase[i] = random() * Math.PI * 2;
-        speed[i] = .7 + random() * 1.4;
-    }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
-    const material = new T.PointsMaterial({ color: 0xffb7ce, size: .16, transparent: true, opacity: .58, depthWrite: false, sizeAttenuation: true });
-    const points = new T.Points(geometry, material);
-    points.frustumCulled = false;
-    scene.add(points);
-    let index = 0;
-    const palette = [0xffb7ce, 0x9ed9ed, 0xd98d48, 0xf4f8ff];
-    const sizes = [.16, .075, .17, .13];
-    const opacity = [.58, .45, .64, .68];
-    function setSeason(next) {
-        index = (next + seasonNames.length) % seasonNames.length;
-        material.color.setHex(palette[index]);
-        material.size = sizes[index];
-        material.opacity = opacity[index];
-        points.visible = true;
-    }
-    function update(dt, time) {
-        const positions = geometry.attributes.position.array;
-        const rain = index === 1;
-        const snow = index === 3;
-        for (let i = 0; i < count; i++) {
-            const p = i * 3;
-            const sway = rain ? .08 : snow ? .32 : .72;
-            positions[p] += Math.sin(time * (rain ? 2.8 : 1.1) + phase[i]) * sway * dt;
-            positions[p + 2] += Math.cos(time * (rain ? 2.2 : .9) + phase[i]) * sway * .55 * dt;
-            positions[p + 1] -= speed[i] * (rain ? 7.2 : snow ? 1.15 : 1.72) * dt;
-            if (positions[p + 1] < -.6) {
-                positions[p] = (random() - .5) * 190;
-                positions[p + 1] = 26 + random() * 9;
-                positions[p + 2] = (random() - .5) * 170;
-            }
-        }
-        geometry.attributes.position.needsUpdate = true;
-        points.rotation.y = Math.sin(time * .04) * .025;
-    }
-    setSeason(0);
-    return { setSeason, update, setVisible(value) { points.visible = value; }, get index() { return index; } };
-}
+const daylight = seasons.map(({ sky, zenith, fill, sun }) => ({ ...weather[0], sky, zenith, fill, color: sun }));
 
 function begin() {
     T.ColorManagement.legacyMode = false;
@@ -114,7 +58,7 @@ function begin() {
     const scene = new T.Scene();
     scene.background = new T.Color(weather[0].sky);
     scene.fog = new T.FogExp2(weather[0].sky, .0105);
-    const camera = new T.PerspectiveCamera(47, 1, .08, 430);
+    const camera = new T.PerspectiveCamera(47, 1, .08, 900);
     const sky = createSky(scene, weather[0]);
     const fill = new T.HemisphereLight(0xedf5ff, 0xa38a7f, weather[0].ambient);
     scene.add(fill);
@@ -140,7 +84,7 @@ function begin() {
     });
 
     const world = createWorld(scene);
-    const seasonEffects = createSeasonEffects(scene);
+    const seasonEffects = world.seasons;
     const player = world.player.root;
     const flight = createFlight(world.aircraft);
     const wanted = new T.Vector3();
@@ -173,6 +117,7 @@ function begin() {
     }
 
     let mode = "intro";
+    let wideOverview = false;
     let room = null;
     let hint = null;
     let passenger = false;
@@ -334,6 +279,13 @@ function begin() {
         updateInterface();
     }
     startButton.addEventListener("click", start);
+    get("overview").addEventListener("click", () => {
+        wideOverview = !wideOverview;
+        get("overview").textContent = wideOverview ? "拉近小镇" : "俯瞰全岛";
+        cameraYaw = .015;
+        tilt = .285;
+        zoom = 1;
+    });
     companionButton.addEventListener("click", () => {
         if (!companion) return;
         companionFollow = !companionFollow;
@@ -349,10 +301,11 @@ function begin() {
         get("weather").textContent = weather[weatherIndex].name;
     });
     get("season").addEventListener("click", () => {
-        const next = (seasonEffects.index + 1) % seasonNames.length;
+        const next = (seasonEffects.index + 1) % seasons.length;
         seasonEffects.setSeason(next);
-        get("season").textContent = seasonNames[next];
-        notice(next === 1 ? "夏雨来了，记得沿着小路慢慢走。" : next === 3 ? "冬雪落下，湖边的小鱼还在游。" : next === 2 ? "秋叶变成了金黄色。" : "春风吹来，花瓣轻轻落下。", 3.2);
+        get("season").textContent = seasons[next].name;
+        get("season").style.background = seasons[next].accent;
+        if (mode !== "intro") notice(room ? "窗外已是" + seasons[next].name + "。" : seasons[next].hint);
     });
 
     function enterRoom(id) {
@@ -675,7 +628,8 @@ function begin() {
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
-        const location = mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
+        const location = mode === "intro" && wideOverview ? "游乐岛全景" :
+            mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
             mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
         const locationLabel = get("place");
         if (locationLabel.textContent !== location) locationLabel.textContent = location;
@@ -939,10 +893,17 @@ function begin() {
         player.getWorldPosition(anchor);
         if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
         if (mode === "intro") {
-            const angle = cameraYaw + .11;
-            const distance = (camera.aspect < .9 ? Math.max(170, 130 / camera.aspect) : 150) * zoom;
-            wanted.set(Math.sin(angle) * distance, 6 + distance * Math.sin(tilt + .18) - sky.night * 6.6, Math.cos(angle) * distance);
-            look.set(camera.aspect < .9 ? -2.5 : -1.5, 4.5 + sky.night * 7.8, 2.8);
+            // Fit the actual landmarks in the narrower dimension. Give the
+            // central park its own frame instead of shrinking it to island scale.
+            const angle = cameraYaw + (wideOverview ? .065 : .20);
+            const elevation = Math.min(1.38, tilt + (wideOverview ? .61 : .33));
+            const halfHeight = wideOverview ? Math.max(85, 119 / camera.aspect) : Math.max(17, 21 / camera.aspect);
+            const distance = Math.min(665, halfHeight * zoom / Math.tan(camera.fov * Math.PI / 360));
+            const span = Math.cos(elevation) * distance;
+            // Leave room below the railway for the start buttons on wide screens.
+            const islandCenter = 7 + 14 * T.MathUtils.smoothstep(camera.aspect, .72, 1.4);
+            look.set(wideOverview ? 0 : -1, wideOverview ? 2 : 4, wideOverview ? islandCenter : 5);
+            wanted.set(Math.sin(angle) * span, Math.sin(elevation) * distance, Math.cos(angle) * span).add(look);
         } else if (mode === "flight") {
             const { plane, view } = world.aircraft;
             if (passenger) {
@@ -1009,6 +970,15 @@ function begin() {
         const blend = snap || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
+        const range = camera.position.distanceTo(lastLook);
+        // Scale both haze and depth precision with the actual camera distance,
+        // including the flight from the island view down to the rabbit.
+        const near = range > 30 ? 1 : .08;
+        if (near !== camera.near) {
+            camera.near = near;
+            camera.updateProjectionMatrix();
+        }
+        if (!room) scene.fog.density = Math.min(weather[weatherIndex].fog, .28 / Math.max(range, 1));
         camera.lookAt(lastLook);
         camera.updateMatrixWorld();
         sky.centerOn(camera);
@@ -1069,16 +1039,19 @@ function begin() {
         camera.fov = camera.aspect < .85 ? (room ? 71 : 58) : (room ? 61 : 47);
         camera.updateProjectionMatrix();
     }
+    let introControls = [];
     function resize() {
         const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
         camera.aspect = width / height;
         updateFieldOfView();
         renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.55, Math.sqrt(2300000 / (width * height))));
         renderer.setSize(width, height, false);
+        if (mode === "intro") {
+            introControls = [get("hunt").parentElement, get("weather").parentElement, startButton, get("overview"), get("hint")]
+                .map(element => element.getBoundingClientRect());
+        }
     }
     new ResizeObserver(resize).observe(canvas);
-    resize();
-    updateCamera(1, true);
 
     function frame(now) {
         const dt = Math.min(.048, Math.max(0, (now - clock) * .001));
@@ -1217,12 +1190,12 @@ function begin() {
             }
             roomLight.intensity = 2.65 + Math.sin(elapsed * 7) * .29;
         }
-        const light = weather[weatherIndex];
+        const light = weatherIndex === 0 ? daylight[seasonEffects.index] : weather[weatherIndex];
         const fade = 1 - Math.exp(-dt * 2.7);
         sky.update(light, fade, elapsed, !room, renderer.getPixelRatio());
         scene.background.copy(sky.horizon);
         scene.fog.color.copy(sky.horizon);
-        scene.fog.density = room ? 0 : T.MathUtils.lerp(Math.max(scene.fog.density, .0105), light.fog, fade);
+        if (room) scene.fog.density = 0;
         fill.intensity = T.MathUtils.lerp(fill.intensity, room ? 1.06 : light.ambient, fade);
         fill.color.lerp(desiredColor.setHex(room ? weather[0].fill : light.fill), fade);
         sun.intensity = T.MathUtils.lerp(sun.intensity, room ? .22 : light.sun, fade);
@@ -1246,18 +1219,29 @@ function begin() {
         world.water.uniforms.skyLight.value.copy(sun.color);
         world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
         world.water.uniforms.night.value = sky.night;
-        seasonEffects.setVisible(!room);
-        seasonEffects.update(dt, elapsed);
         world.fish?.update?.(dt, elapsed);
         updateCamera(dt);
+        seasonEffects.update(camera, elapsed, sky.night, !room && mode !== "dive", renderer.getPixelRatio());
         updateInterface();
         if (mode === "intro") {
+            const occupied = [];
+            const labelWidth = innerWidth <= 650 ? 68 : 86;
+            const margin = labelWidth / 2 + 4;
             for (const label of labels) {
-                projected.fromArray(places[label.dataset.place].label).project(camera);
-                label.hidden = Math.abs(projected.x) > .91 || Math.abs(projected.y) > .84 || projected.z > 1;
+                const place = places[label.dataset.place];
+                if (!!place.ride !== wideOverview) { label.hidden = true; continue; }
+                if (wideOverview) projected.set(place.cx, 14, place.cz);
+                else projected.fromArray(place.label);
+                projected.project(camera);
+                const x = T.MathUtils.clamp((projected.x + 1) * .5 * innerWidth, margin, innerWidth - margin);
+                const y = Math.max(36, (1 - projected.y) * .5 * innerHeight);
+                label.hidden = Math.abs(projected.x) > .95 || Math.abs(projected.y) > .96 || Math.abs(projected.z) > 1 ||
+                    introControls.some(r => x > r.left - margin && x < r.right + margin && y > r.top - 4 && y < r.bottom + 32) ||
+                    occupied.some(pos => Math.abs(x - pos.x) < labelWidth && Math.abs(y - pos.y) < 30);
                 if (!label.hidden) {
-                    label.style.left = `clamp(42px, ${(projected.x + 1) * 50}%, 100% - 42px)`;
-                    label.style.top = (1 - projected.y) * 50 + "%";
+                    occupied.push({ x, y });
+                    label.style.left = x + "px";
+                    label.style.top = y + "px";
                 }
             }
         }
@@ -1301,6 +1285,8 @@ function begin() {
     });
     startButton.textContent = "从石桥出发";
     startButton.disabled = false;
+    resize();
+    updateCamera(1, true);
     schedule();
 }
 

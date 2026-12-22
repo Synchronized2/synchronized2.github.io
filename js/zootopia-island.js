@@ -1,4 +1,4 @@
-import { parks, trails } from "./zootopia-parks.js";
+import { parks, trails } from "./zootopia-parks.js?v=4";
 
 const T = window.THREE;
 const tau = Math.PI*2;
@@ -50,7 +50,8 @@ export function buildIsland(outside,kit,glowing,water) {
         greens.push(g,1,g);
     }
     grass.setAttribute("color",new T.Float32BufferAttribute(greens,3));
-    mesh(land,grass,new T.MeshStandardMaterial({color:0x538447,vertexColors:true}),0,-.046,0,1,1,1);
+    const meadow = kit.seasons.surface(new T.MeshStandardMaterial({vertexColors:true}), "meadow");
+    mesh(land,grass,meadow,0,-.046,0,1,1,1);
     const shore = new T.Shape();
     shore.absellipse(0,0,114,102,0,tau,false);
     shore.holes.push(hole);
