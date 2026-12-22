@@ -1,5 +1,6 @@
+import { loadBoy } from "./zootopia-boy.js?v=1";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=4";
+    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=5";
 import { airfield, createFlight } from "./zootopia-flight.js?v=4";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -46,7 +47,7 @@ const carouselMelody = [
 ];
 const daylight = seasons.map(({ sky, zenith, fill, sun }) => ({ ...weather[0], sky, zenith, fill, color: sun }));
 
-function begin() {
+async function begin() {
     T.ColorManagement.legacyMode = false;
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.outputEncoding = T.sRGBEncoding;
@@ -83,7 +84,11 @@ function begin() {
         return lamp;
     });
 
-    const world = createWorld(scene);
+    const boy = await loadBoy().catch(error => {
+        console.warn("男孩模型暂时无法加载，本次使用小兔。", error);
+        return null;
+    });
+    const world = createWorld(scene, boy);
     const seasonEffects = world.seasons;
     const player = world.player.root;
     const flight = createFlight(world.aircraft);
@@ -972,7 +977,7 @@ function begin() {
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
         // Scale both haze and depth precision with the actual camera distance,
-        // including the flight from the island view down to the rabbit.
+        // including the flight from the island view down to the player.
         const near = range > 30 ? 1 : .08;
         if (near !== camera.near) {
             camera.near = near;
@@ -1134,7 +1139,8 @@ function begin() {
         world.boat.position.y = -.06 + speed * .032 + Math.sin(elapsed * 1.73) * .043;
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
-        world.player.animate(elapsed, dt, sway, mode !== "walk" && mode !== "intro", mode === "walk" ? turning : 0, mode === "walk" ? jump : null);
+        world.player.animate(elapsed, dt, sway, mode !== "walk" && mode !== "intro",
+            mode === "walk" ? turning : 0, mode === "walk" ? jump : null, 0, mode);
         if (!room) {
             const sinceChime = elapsed - chimeAt;
             const ring = Math.max(0, 1 - sinceChime / 2.2);
@@ -1290,10 +1296,8 @@ function begin() {
     schedule();
 }
 
-try {
-    begin();
-} catch (error) {
+begin().catch(error => {
     startButton.textContent = "无法打开 3D 场景";
     get("hint").textContent = "请使用支持 WebGL 的浏览器打开。";
     console.error("动物乌托邦", error);
-}
+});

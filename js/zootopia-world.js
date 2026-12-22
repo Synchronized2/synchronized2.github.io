@@ -1,3 +1,4 @@
+import { boyAnimator } from "./zootopia-boy.js?v=1";
 import { parks, buildParks } from "./zootopia-parks.js?v=4";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
@@ -1485,14 +1486,7 @@ function rabbitMeshes(random) {
     return { head, ear, fabric, fur, innerEar };
 }
 
-function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f9689) {
-    const { mesh, group, bar } = kit;
-    const root = group(scene);
-    const frame = group(root);
-    const arms = [], legs = [], ears = [], eyes = [];
-    const face = group(frame, 0, 1.028, .01);
-    face.scale.setScalar(1.065);
-    const cloth = new T.MeshStandardMaterial({ color: coat === 0xc88464 ? 0xe89738 : coat, map: sculpture.fabric, roughness: .99 });
+function contactShadow(root, mesh) {
     const contact = mesh(root, new T.PlaneGeometry(1, 1), new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -1512,6 +1506,34 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
             }`
     }), 0, .056, .046, 1.42, .91, 1);
     contact.rotation.x = -Math.PI / 2;
+    return contact;
+}
+
+function buildBoy(scene, kit, model) {
+    const root = kit.group(scene);
+    const contact = contactShadow(root, kit.mesh);
+    const pose = boyAnimator(model);
+    root.add(model.root);
+    function animate(time, dt, pace, seated, turning, jump, _wave, mode) {
+        const lift = jump?.height || 0;
+        contact.visible = !seated;
+        contact.position.y = .056 - lift;
+        contact.scale.set(1.18 + lift * .42, .84 + lift * .28, 1);
+        contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
+        pose(time, dt, pace, seated, turning, jump, mode);
+    }
+    return { root, animate };
+}
+
+function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f9689) {
+    const { mesh, group, bar } = kit;
+    const root = group(scene);
+    const frame = group(root);
+    const arms = [], legs = [], ears = [], eyes = [];
+    const face = group(frame, 0, 1.028, .01);
+    face.scale.setScalar(1.065);
+    const cloth = new T.MeshStandardMaterial({ color: coat === 0xc88464 ? 0xe89738 : coat, map: sculpture.fabric, roughness: .99 });
+    const contact = contactShadow(root, mesh);
     const torsoProfile = [
         [0,.31],[.28,.31],[.35,.34],[.33,.39],[.29,.52],[.25,.65],[.254,.73],[.23,.80],[.16,.84],[0,.85]
     ];
@@ -1685,7 +1707,7 @@ function buildFish(outside, kit) {
     };
 }
 
-export function createWorld(scene) {
+export function createWorld(scene, boy) {
     const seasons = createSeasons(scene);
     const kit = modeling(seasons);
     const outside = kit.group(scene);
@@ -1706,7 +1728,7 @@ export function createWorld(scene) {
         treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, true)
     };
     const sculpture = rabbitMeshes(kit.random);
-    const player = buildRabbit(scene, kit, sculpture);
+    const player = boy ? buildBoy(scene, kit, boy) : buildRabbit(scene, kit, sculpture);
     const residents = [
         { name: "栗栗", x: 2.44, z: 14.06, rabbit: buildRabbit(outside, kit, sculpture, 0x85a683, 0xb87b66), wave: 0 },
         { name: "棉棉", x: -12.4, z: 5.75, rabbit: buildRabbit(outside, kit, sculpture, 0xa398bb, 0xe3b47b), wave: 0 }
