@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#10273c">
+    <meta name="description" content="从环球大地球出发，在北京环球度假区的七大主题景区乘车、飞行、探险和集章。">
+    <title>北京环球度假区</title>
+    <link rel="icon" href="images/beijing-icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/beijing.css">
+    <script defer src="js/site.js?v=1"></script>
+    <script defer src="js/vendor/three-r149.min.js"></script>
+    <script type="module" src="js/beijing.js"></script>
+</head>
+<body>
+    <main id="resort" class="welcome">
+        <canvas id="stage" tabindex="0" aria-label="北京环球度假区三维场景"></canvas>
+        <header>
+            <a class="pill back" href="./" aria-label="返回场景选择">
+                <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>场景选择</span>
+            </a>
+            <nav aria-label="游园工具">
+                <button id="sky" title="切换时段" disabled>
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+                    <span>晴昼</span>
+                </button>
+                <button id="photo" aria-label="拍照保存" title="拍照保存" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+                </button>
+                <button id="book" aria-label="游园护照" title="游园护照" disabled>
+                    <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="4"/><path d="M8 10h8M9 18h6"/></svg>
+                    <span id="score">0 / 19</span>
+                </button>
+                <button id="map" disabled>
+                    <svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>地图
+                </button>
+            </nav>
+        </header>
+        <section id="welcome">
+            <div class="eyebrow">UNIVERSAL BEIJING RESORT</div>
+            <h1>北京环球度假区</h1>
+            <button id="start" class="primary" disabled>正在布置园区…</button>
+            <p id="loading" role="status"></p>
+        </section>
+        <div id="hud" hidden>
+            <div id="location"><p id="zone"></p><h2 id="title"></h2></div>
+            <div id="markers"></div>
+            <div id="stick" hidden><span></span></div>
+            <div id="walk">
+                <button id="center" aria-label="视角回正" title="视角回正">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 16 2-6 6-2-2 6z"/></svg>
+                </button>
+                <button id="jump">跳</button>
+            </div>
+            <div id="interact">
+                <button id="action" class="primary" hidden></button>
+                <div id="playing" hidden>
+                    <div id="challenge" hidden></div>
+                    <div id="controls">
+                        <button id="view">切换视角</button>
+                        <button id="lift" hidden>升高</button>
+                        <button id="exit">结束体验</button>
+                    </div>
+                    <progress id="time" value="0" max="1" aria-label="体验进度"></progress>
+                </div>
+            </div>
+            <p id="keys">WASD / 方向键移动　·　空格跳跃　·　E 互动　·　拖动观察　·　M 地图</p>
+        </div>
+        <p id="status" class="pill" hidden role="status"></p>
+        <dialog id="guide" aria-labelledby="heading">
+            <div class="panel-head">
+                <h2 id="heading">园区地图</h2>
+                <button id="close" aria-label="关闭">×</button>
+            </div>
+            <div id="atlas">
+                <div id="plan"><canvas width="900" height="828" aria-label="七个景区、城市大道和当前位置"></canvas></div>
+                <div class="destinations">
+                    <div id="area-tabs"></div>
+                    <h3 id="area-name"></h3>
+                    <div id="places"></div>
+                </div>
+            </div>
+            <div id="passport" hidden></div>
+        </dialog>
+    </main>
+</body>
+</html>

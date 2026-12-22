@@ -1,10 +1,26 @@
-const CACHE_NAME = "solar-system-v40";
+const CACHE_NAME = "solar-system-v41-beijing";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
     "./index.html",
     "./solar.html",
-    "./css/worlds.css?v=8",
+    "./css/worlds.css?v=9",
+    "./beijing.html",
+    "./css/beijing.css",
+    "./images/beijing-icon.svg",
+    "./images/beijing-preview.webp",
+    "./js/beijing.js",
+    "./js/beijing-world.js",
+    "./js/beijing-kit.js",
+    "./js/beijing-park.js",
+    "./js/beijing-guide.js",
+    "./js/beijing-gate.js",
+    "./js/beijing-lands.js",
+    "./js/beijing-jungle.js",
+    "./js/beijing-tracks.js",
+    "./js/beijing-spinners.js",
+    "./js/beijing-studios.js",
+    "./js/beijing-experiences.js",
     "./zootopia.html",
     "./css/zootopia.css?v=2",
     "./images/zootopia-icon.svg",
