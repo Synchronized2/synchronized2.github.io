@@ -23,7 +23,10 @@ const profiles = {
         bodyScale: 1.10, headScale: .78, chin: 1.18 },
     sister: { skin: 0xffbd9c, sweater: 0xf48cad, sweaterLight: 0xffc3d2, pants: 0xf18db0,
         hair: 0x4a2d26, frame: 0xfff8f1, gold: 0xffb52c, cord: 0x9c2437, pendant: 0xf5a318,
-        bodyScale: .88, headScale: .84, chin: 1.06 }
+        // Keep the rigged neck and head in the same rest-pose relationship as
+        // the adult models. The child scale is applied to the finished actor
+        // in the world, so the head cannot float away from the neck.
+        bodyScale: 1.13, headScale: .86, chin: 1.19 }
 };
 const profile = profiles[variant] || profiles.boy;
 const modelName = variant === "boy" ? "Boy" : variant[0].toUpperCase() + variant.slice(1);
@@ -176,15 +179,29 @@ for (const f of [-1,1]) for (const col of [-1,1]) for(const strand of [-1,1]) {
     }
     sweep(torso, strand<0 ? 0xffb3c5 : 0xffb9cc,path,.015,30,6,.79);
 }
-for(const s of [-1,1]) {
-    sweep(torso,profile.cord,[[s*.113,1.014,.011],[s*.108,.989,.10],[s*.082,.943,.156],
-        [s*.04,.862,.186],[0,.799,.2]],.009,12);
+if (variant === "boy" || variant === "sister") {
+    for(const s of [-1,1]) {
+        sweep(torso,profile.cord,[[s*.113,1.014,.011],[s*.108,.989,.10],[s*.082,.943,.156],
+            [s*.04,.862,.186],[0,.799,.2]],.009,12);
+    }
+    ball(torso,gold,0,.803,.201,.019,.019,.019);
+    ball(torso,profile.pendant,0,.744,.209,.052,.052,.016,16,8);
+    loop(torso,0xffde68,0,.744,.219,.046,.046,.006);
+    for(let i=0;i<5;i++) ball(torso,0xffeb96,.018*sin(i*tau/5),.744+.018*cos(i*tau/5),.225,.011,.014,.005,7,4,-i*tau/5);
+    ball(torso,0xfff0b2,0,.744,.231,.01,.01,.005,8,4);
 }
-ball(torso,gold,0,.803,.201,.019,.019,.019);
-ball(torso,profile.pendant,0,.744,.209,.052,.052,.016,16,8);
-loop(torso,0xffde68,0,.744,.219,.046,.046,.006);
-for(let i=0;i<5;i++) ball(torso,0xffeb96,.018*sin(i*tau/5),.744+.018*cos(i*tau/5),.225,.011,.014,.005,7,4,-i*tau/5);
-ball(torso,0xfff0b2,0,.744,.231,.01,.01,.005,8,4);
+if (variant === "father") {
+    // A raised zip collar and the dark zipper make the father read as a
+    // separate outfit instead of the player's pink pullover.
+    sweep(torso,0xffffff,[[-.19,1.005,.08],[-.12,1.058,.15],[0,1.082,.19]],.031,9,6,.72);
+    sweep(torso,0xffffff,[[.19,1.005,.08],[.12,1.058,.15],[0,1.082,.19]],.031,9,6,.72);
+    sweep(torso,0x24252b,[[0,1.065,.202],[0,.95,.226],[0,.70,.219]],.008,10,5,.75);
+    ball(torso,0xb8bec5,0,.982,.231,.028,.040,.014,9,6);
+}
+if (variant === "mother") {
+    // Soft ribbed neckline and cuffs reinforce the pink knit sweater.
+    lathe("Chest",0xffb4c5,0,[[.985,0],[.997,.155,.14],[1.018,.164,.146],[1.034,.135,.12],[1.04,0]],24);
+}
 
 // Sleeves, hand silhouettes with a separate thumb and four fingertips, trousers and shoes.
 ball("Hips",cream,0,.497,-.008,.222,.086,.125,20,10);
@@ -279,13 +296,15 @@ for (const s of [-1,1]) {
     eye(0xffda94,.019,-.036,.005,.005,.014);
     sweep(head,hair,[[s*.075,1.454,.307],[s*.13,1.478,.289],[s*.19,1.476,.264],[s*.246,1.449,.227]],
         t=>.005+.016*pow(sin(t*PI),.62),10,7,.6);
-    loop(head,frame,s*.16,1.327,.395,.137,.107,.009,32,.73,.68);
-    sweep(head,frame,[[s*.245,1.42,.351],[s*.303,1.402,.33],[s*.297,1.369,.332]],.012,7,7);
-    sweep(head,frame,[[s*.297,1.389,.33],[s*.347,1.38,.281],[s*.397,1.375,.116],[s*.407,1.337,.01]],
-        .0125,10,7);
-    ball(head,0xffce8b,s*.299,1.395,.344,.007,.007,.005,7,4);
+    if (variant === "father" || variant === "mother") {
+        loop(head,frame,s*.16,1.327,.395,.137,.107,.009,32,.73,.68);
+        sweep(head,frame,[[s*.245,1.42,.351],[s*.303,1.402,.33],[s*.297,1.369,.332]],.012,7,7);
+        sweep(head,frame,[[s*.297,1.389,.33],[s*.347,1.38,.281],[s*.397,1.375,.116],[s*.407,1.337,.01]],
+            .0125,10,7);
+        ball(head,0xffce8b,s*.299,1.395,.344,.007,.007,.005,7,4);
+        if (s > 0) sweep(head,frame,[[-.032,1.351,.394],[0,1.359,.398],[.032,1.351,.394]],.012,7,7);
+    }
 }
-sweep(head,frame,[[-.032,1.351,.394],[0,1.359,.398],[.032,1.351,.394]],.012,7,7);
 ball(head,0xffac88,0,1.237,.332,.035,.026,.032,12,7);
 ball(head,0xffd1aa,-.006,1.249,.365,.013,.008,.006,8,5);
 // Each horizontal strip follows both the roundness of the chin and the smile.
@@ -385,8 +404,14 @@ if (variant === "father") {
     }
 } else if (variant === "sister") {
     for (const s of [-1,1]) {
-        ball(head,hair,s*.37,1.59,.01,.105,.13,.105,12,8);
-        lock([[s*.30,1.64,.10],[s*.37,1.56,.13],[s*.39,1.43,.10]],.072,1,[s,0,.3]);
+        lock([[s*.20,1.72,.17],[s*.27,1.62,.27],[s*.31,1.48,.29],[s*.30,1.34,.20]],.088,1,[s,0,.3]);
+        lock([[s*.31,1.68,.08],[s*.39,1.55,.13],[s*.41,1.40,.09]],.072,3,[s,0,.3]);
+    }
+    // Short straight bangs and two rounded side locks match the younger
+    // reference silhouette without adding animal-like ears.
+    for (let i = -3; i <= 3; i++) {
+        const x = i * .07;
+        lock([[x,1.73,.16],[x * 1.12,1.64,.31],[x * 1.10,1.52,.35]],.052,5 + i,[0,0,1],.52);
     }
     ball(torso,0xfffaf4,.19,.79,.216,.085,.075,.018,12,7);
 }

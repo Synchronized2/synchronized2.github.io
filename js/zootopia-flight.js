@@ -286,10 +286,17 @@ export function buildAirfield(parent, kit, glowing, planks) {
         mesh(rotor, "rounded", cream, side * .707, 0, 0, .13, .11, .053);
     }
     mesh(rotor, "sphere", gold, 0, 0, .023, .147, .147, .128);
-    const seat = group(plane, 0, 1.153, -.49);
-    mesh(plane, "sphere", 0x573e34, 0, 1.184, -.48, .415, .165, .478);
-    mesh(plane, "rounded", 0xa67854, 0, 1.29, -.86, .52, .38, .13);
-    mesh(plane, rim, gold, 0, 1.305, -.48, 1.08, 1.18, 1).rotation.x = -Math.PI / 2;
+    // Four real passenger mounts in two rows. The player uses seats[0] and
+    // followers use the remaining mounts, so every visible character has a
+    // physical position instead of being stacked on the pilot's lap.
+    const seatPositions = [[-.34, 1.153, -.18], [.34, 1.153, -.18],
+        [-.34, 1.153, -.88], [.34, 1.153, -.88]];
+    const seats = seatPositions.map(([x,y,z]) => group(plane, x, y, z));
+    for (const [x, y, z] of seatPositions) {
+        mesh(plane, "sphere", 0x573e34, x, y + .031, z, .225, .105, .265);
+        mesh(plane, "rounded", 0xa67854, x, y + .137, z - .30, .29, .31, .10);
+        mesh(plane, rim, gold, x, y + .15, z, .33, .36, .32).rotation.x = -Math.PI / 2;
+    }
     const windscreen = new T.MeshStandardMaterial({ color: 0x77b6b2, transparent: true, opacity: .62, roughness: .27, depthWrite: false });
     mesh(plane, "rounded", windscreen, 0, 1.475, -.04, .68, .25, .047).rotation.x = -.24;
     bar(plane, [-.34,1.39,-.061], [-.34,1.58,-.109], .026, gold);
@@ -320,7 +327,9 @@ export function buildAirfield(parent, kit, glowing, planks) {
     }
     bar(plane, [0,.66,-1.47], [0,.16,-1.58], .039, gold);
     mesh(plane, "sphere", 0x3d3e3b, 0, .118, -1.59, .07, .12, .12);
-    return { plane, seat, view, rotor, sleeve, ...dressPlane(plane,kit,glowing,rotor) };
+    const [pilotSeat, frontPassengerSeat, rearLeftSeat, rearRightSeat] = seats;
+    return { plane, seat: pilotSeat, seats, pilotSeat, frontPassengerSeat, rearLeftSeat, rearRightSeat,
+        view, rotor, sleeve, ...dressPlane(plane,kit,glowing,rotor) };
 }
 
 export function createFlight({ plane, rotor, sleeve, needles, sweep }) {

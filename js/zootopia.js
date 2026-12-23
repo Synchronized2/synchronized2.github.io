@@ -2,8 +2,8 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=3";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=7";
-import { airfield, createFlight } from "./zootopia-flight.js?v=4";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=8";
+import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
 
@@ -115,6 +115,7 @@ async function begin() {
     let companion = null;
     const followers = new Set();
     let activeParkId = null;
+    let activeRide = null;
     const stamps = new Set();
     const storageKey = "zootopia-guide-v1";
     let foundStars = 0;
@@ -224,46 +225,127 @@ async function begin() {
         releaseStick();
     }
     function followedResidents() {
-        return world.residents.filter(resident => followers.has(resident));
+        return world.residents.filter(resident => followers.has(resident) && !resident.pendingRest);
     }
-    function attachCompanion(parent, x = .72, y = .08, z = -.18, scale = .56, slots = null) {
-        const list = followedResidents();
-        if (!list.length) return;
-        const positions = slots || list.map((_, i) => [x + (i % 2 ? -.82 : .82), y, z + Math.floor(i / 2) * .78]);
-        list.forEach(resident => { resident.attached = false; });
-        list.forEach((resident, i) => {
-            if (!positions[i]) return;
-            const [px, py, pz] = positions[i];
-            parent.add(resident.actor.root);
-            resident.actor.root.position.set(px, py, pz);
-            resident.actor.root.rotation.set(0, 0, 0);
-            resident.actor.root.scale.setScalar(scale);
-            resident.attached = true;
-        });
-        if (list.length > positions.length) {
-            const waiting = list.slice(positions.length).map(resident => resident.name).join("、");
-            notice(waiting + "先在原地等候，座位空出后再一起玩。", 4);
+    function updateCompanionButton() {
+        if (!companion) {
+            companionButton.hidden = true;
+            return;
+        }
+        companionButton.hidden = false;
+        if (companion.attached) {
+            companionButton.textContent = companion.pendingRest ?
+                "结束后让" + companion.name + "休息" : companion.name + "休息一下";
+        } else {
+            companionButton.textContent = followers.has(companion) ? companion.name + "休息一下" : companion.name + "跟着我";
         }
     }
-    function detachCompanion(x, z) {
-        const list = followedResidents().filter(resident => resident.attached);
-        list.forEach((resident, i) => {
-            world.outside.add(resident.actor.root);
-            const px = x - 1.05 - (i % 2) * .82;
-            const pz = z + .72 + Math.floor(i / 2) * .72;
-            resident.actor.root.position.set(px, walkHeight(px, pz), pz);
-            resident.actor.root.scale.setScalar(resident.id === "sister" ? .72 : .98);
-            resident.actor.root.rotation.y = Math.PI;
-            resident.attached = false;
-        });
+    function restoreResidentScale(resident) {
+        const scale = resident.baseScale ?? (resident.id === "sister" ? .82 : .98);
+        resident.actor.root.scale.setScalar(scale);
     }
-    function setCompanion(resident) {
+    function safeGroundPosition(x, z, fallback) {
+        const candidates = [[x, z], [x - 1.15, z + .82], [x + 1.15, z + .82],
+            [x - 1.15, z - .82], [x + 1.15, z - .82], [x - 2.0, z + 1.4], [x + 2.0, z + 1.4]];
+        for (const [px, pz] of candidates) if (canWalk(px, pz)) return { x: px, z: pz };
+        return fallback ? { x: fallback.x, z: fallback.z } : { x, z };
+    }
+    function restoreResidentToGround(resident, safePosition, keepFollowing = true) {
+        const point = safeGroundPosition(safePosition?.x, safePosition?.z, resident.safeGroundPosition);
+        world.outside.add(resident.actor.root);
+        resident.actor.root.position.set(point.x, walkHeight(point.x, point.z), point.z);
+        resident.actor.root.rotation.set(0, Math.PI, 0);
+        restoreResidentScale(resident);
+        resident.attached = false;
+        resident.attachedRide = null;
+        resident.seatIndex = null;
+        resident.previousParent = world.outside;
+        resident.safeGroundPosition = { x: point.x, z: point.z };
+        resident.followState = keepFollowing ? "following" : "resting";
+    }
+    function boardFollowersToRide(ride, seatSlots, rideScale = .53) {
+        const slots = (seatSlots || []).filter(Boolean);
+        const list = followedResidents();
+        if (!list.length || !slots.length) return { boarded: [], waiting: list };
+        const rideInfo = typeof ride === "string" ? { rideId: ride, rideName: ride } : ride;
+        const boarded = [], waiting = [];
+        list.forEach((resident, i) => {
+            if (!slots[i]) { waiting.push(resident); resident.followState = "following"; return; }
+            const root = resident.actor.root;
+            resident.safeGroundPosition = { x: root.position.x, z: root.position.z };
+            resident.previousParent = root.parent || world.outside;
+            slots[i].add(root);
+            root.position.set(0, 0, 0);
+            root.rotation.set(0, 0, 0);
+            root.scale.setScalar(rideScale);
+            resident.attached = true;
+            resident.attachedRide = rideInfo.rideId;
+            resident.seatIndex = i;
+            resident.pendingRest = false;
+            resident.followState = "riding";
+            boarded.push(resident);
+        });
+        activeRide = { ...rideInfo, capacity: slots.length + 1, passengerSlots: slots,
+            seatParent: slots[0]?.parent || null, boardingPoint: null, disembarkPoint: null,
+            activePassengers: boarded };
+        if (waiting.length) notice(waiting.map(resident => resident.name).join("、") + "先在原地等候，座位空出后再一起玩。", 4);
+        validateRidePassengers(activeRide);
+        return { boarded, waiting };
+    }
+    function validateRidePassengers(ride = activeRide) {
+        if (!ride) return true;
+        const invalid = (ride.activePassengers || []).filter(resident =>
+            !resident.attached || resident.attachedRide !== ride.rideId || !ride.passengerSlots.includes(resident.actor.root.parent));
+        if (invalid.length) console.warn("NPC 乘客挂点异常", ride.rideId, invalid.map(resident => resident.name));
+        return invalid.length === 0;
+    }
+    function disembarkAllAttachedFollowers(reason, anchor) {
+        validateRidePassengers();
+        const attached = world.residents.filter(resident => resident.attached);
+        attached.forEach((resident, i) => {
+            const point = safeGroundPosition((anchor?.x ?? resident.safeGroundPosition.x) - 1.05 - (i % 2) * .82,
+                (anchor?.z ?? resident.safeGroundPosition.z) + .72 + Math.floor(i / 2) * .72,
+                resident.safeGroundPosition);
+            const keepFollowing = !resident.pendingRest && followers.has(resident);
+            restoreResidentToGround(resident, point, keepFollowing);
+            if (resident.pendingRest) {
+                followers.delete(resident);
+                resident.pendingRest = false;
+                resident.followState = "resting";
+            }
+        });
+        if (!attached.length) {
+            activeRide = null;
+            return;
+        }
+        activeRide = null;
+        notice(reason ? "" + reason + "，家人已经安全下车。" : "家人已经安全下车。", 3.4);
+    }
+    function requestResidentRest(resident) {
         if (!resident) return;
         companion = resident;
-        if (followers.has(resident)) followers.delete(resident);
-        else followers.add(resident);
-        companionButton.hidden = false;
-        companionButton.textContent = followers.has(resident) ? resident.name + "休息一下" : resident.name + "跟着我";
+        if (resident.attached) {
+            resident.pendingRest = !resident.pendingRest;
+            resident.followState = resident.pendingRest ? "pendingRest" : "riding";
+            updateCompanionButton();
+            notice(resident.pendingRest ? "结束后让" + resident.name + "在出口休息。" : resident.name + "会继续跟着你。", 3.5);
+            return;
+        }
+        if (followers.has(resident)) {
+            followers.delete(resident);
+            resident.followState = "resting";
+            resident.pendingRest = false;
+            notice(resident.name + "先在这里等你。", 3.5);
+        } else {
+            followers.add(resident);
+            resident.followState = "following";
+            resident.pendingRest = false;
+            notice(resident.name + "会跟着你走啦！", 3.5);
+        }
+        updateCompanionButton();
+    }
+    function setCompanion(resident) {
+        requestResidentRest(resident);
     }
     function openPanel(panel, trigger) {
         clearInput();
@@ -309,8 +391,18 @@ async function begin() {
         enableSound();
         companion = null;
         followers.clear();
-        world.residents.forEach(resident => { resident.attached = false; });
-        companionButton.hidden = true;
+        world.residents.forEach(resident => {
+            resident.attached = false;
+            resident.attachedRide = null;
+            resident.seatIndex = null;
+            resident.pendingRest = false;
+            resident.followState = "resting";
+            resident.previousParent = world.outside;
+            resident.safeGroundPosition = { x: resident.actor.root.position.x, z: resident.actor.root.position.z };
+            restoreResidentScale(resident);
+        });
+        activeRide = null;
+        updateCompanionButton();
         canvas.focus({ preventScroll: true });
         orientCamera();
         notice(treasures[foundStars] ? "去湖边和家人打个招呼，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
@@ -326,10 +418,7 @@ async function begin() {
     });
     companionButton.addEventListener("click", () => {
         if (!companion) return;
-        if (followers.has(companion)) followers.delete(companion);
-        else followers.add(companion);
-        companionButton.textContent = followers.has(companion) ? companion.name + "休息一下" : companion.name + "跟着我";
-        notice(followers.has(companion) ? companion.name + "会跟着你走。" : companion.name + "在原地等你。");
+        requestResidentRest(companion);
     });
     get("center").addEventListener("click", () => {
         orientCamera();
@@ -560,9 +649,9 @@ async function begin() {
             world.carousel.stopAtEntrance();
             notice("木马正返回登乘口。", 3);
         } else if (mode === "park") {
-            world.park.leave();
             const parkPlace = places[activeParkId];
-            detachCompanion((parkPlace?.x ?? player.position.x) - 1.2, (parkPlace?.z ?? player.position.z) + .8);
+            disembarkAllAttachedFollowers("游乐项目结束", parkPlace || player.position);
+            world.park.leave();
             stepOff(activeParkId);
             activeParkId = null;
             notice("到站啦，可以继续探索。");
@@ -581,7 +670,7 @@ async function begin() {
             boatTravel = 0;
             world.wake.clear();
             world.mooring.visible = true;
-            detachCompanion(dockPoint.x - 1.2, dockPoint.z + .8);
+            disembarkAllAttachedFollowers("船已靠岸", dockPoint);
             stepOff("dock");
             stamp("dock");
         } else if (room && hint === "exit") {
@@ -589,14 +678,7 @@ async function begin() {
         } else if (room && hint === "hearth") {
             notice("炉火把房间照暖了。");
         } else if (hint === "resident") {
-            if (followers.has(nearbyResident)) {
-                followers.delete(nearbyResident);
-                companionButton.textContent = nearbyResident.name + "跟着我";
-                notice(nearbyResident.name + "先在这里等你。", 3.5);
-            } else {
-                setCompanion(nearbyResident);
-                notice(nearbyResident.name + "会跟着你走啦！", 3.5);
-            }
+            setCompanion(nearbyResident);
         } else if (hint === "chime") {
             if (elapsed - chimeAt > 1.4) ringChime();
         } else if (hint === "castle" || hint === "treehouse") {
@@ -604,9 +686,9 @@ async function begin() {
         } else if (hint === "wheel") {
             mode = "wheel";
             setAmbientMode("park");
-            world.wheel.cabins[0].seat.add(player);
-            if (followers.size) attachCompanion(world.wheel.cabins[0].seat, .55, .1, .18, .53,
-                [[-.55,.1,.18],[.55,.1,.18]]);
+            const cabin = world.wheel.cabins[0];
+            cabin.seats[0].add(player);
+            boardFollowersToRide({ rideId: "wheel", rideName: "星愿摩天轮" }, cabin.seats.slice(1));
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.68);
@@ -617,9 +699,9 @@ async function begin() {
         } else if (hint === "carousel") {
             mode = "carousel";
             setAmbientMode("park");
-            world.carousel.rider.seat.add(player);
-            if (followers.size) attachCompanion(world.carousel.rider.seat, .62, .08, .12, .53,
-                [[-.56,.08,.12],[.56,.08,.12]]);
+            const carouselSeats = world.carousel.seats || [world.carousel.rider.seat];
+            carouselSeats[0].add(player);
+            boardFollowersToRide({ rideId: "carousel", rideName: "云朵木马" }, carouselSeats.slice(1));
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.73);
@@ -632,9 +714,9 @@ async function begin() {
         } else if (hint === "airfield") {
             mode = "flight";
             setAmbientMode("flight");
-            world.aircraft.seat.add(player);
-            if (followers.size) attachCompanion(world.aircraft.seat, .72, .05, -.35, .53,
-                [[-.48,.05,-.35],[.48,.05,-.35]]);
+            const aircraftSeats = world.aircraft.seats || [world.aircraft.seat];
+            aircraftSeats[0].add(player);
+            boardFollowersToRide({ rideId: "flight", rideName: "风铃飞行站" }, aircraftSeats.slice(1));
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.63);
@@ -646,10 +728,10 @@ async function begin() {
         } else if (hint === "dock" && atBerth(player.position.x, player.position.z)) {
             mode = "boat";
             world.mooring.visible = false;
-            world.boat.add(player);
-            if (followers.size) attachCompanion(world.boat, .72, .47, -.08, .53,
-                [[-.62,.47,.02],[.62,.47,.02],[0,.47,.72]]);
-            player.position.set(0, .47, -.58);
+            const boatSeats = world.boat.seats || [world.boat.seat];
+            boatSeats[0].add(player);
+            boardFollowersToRide({ rideId: "boat", rideName: "云湾小船" }, boatSeats.slice(1));
+            player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             clearInput();
             orientCamera();
@@ -661,12 +743,12 @@ async function begin() {
             mode = "park";
             setAmbientMode("park");
             const seat = world.park.board(hint);
-            seat.add(player);
+            const parkSeats = world.park.current?.seats || [seat];
+            parkSeats[0].add(player);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.66);
-            if (followers.size) attachCompanion(seat, .62, .08, .12, .53,
-                [[-.56,.08,.12],[.56,.08,.12]]);
+            boardFollowersToRide({ rideId: hint, rideName: places[hint].name }, parkSeats.slice(1), .53);
             clearInput();
             updateCamera(1, true);
             notice("出发啦，沿途看看风景。");
@@ -737,6 +819,7 @@ async function begin() {
     }
     function updateInterface() {
         hint = mode === "walk" && jump.progress === 1 ? nearestPlace() : null;
+        updateCompanionButton();
         const nearLake = canPlayAtLake();
         shore.hidden = !nearLake;
         if (nearLake && !hint) hint = "fishing";
@@ -1264,7 +1347,7 @@ async function begin() {
                 clearInput();
                 notice("前后键升降，左右键转向。", 4);
             } else if (event === "parked") {
-                detachCompanion(places.airfield.x - 1.2, places.airfield.z + .8);
+                disembarkAllAttachedFollowers("飞机已降落", places.airfield);
                 stepOff("airfield");
                 setFlightControls(false);
                 notice("降落完成。");
@@ -1273,9 +1356,9 @@ async function begin() {
         }
         if (mode === "park") {
             if (world.park.update(dt, elapsed)) {
-                world.park.leave();
                 const parkPlace = places[activeParkId];
-                detachCompanion((parkPlace?.x ?? player.position.x) - 1.2, (parkPlace?.z ?? player.position.z) + .8);
+                disembarkAllAttachedFollowers("游乐项目结束", parkPlace || player.position);
+                world.park.leave();
                 stepOff(activeParkId);
                 activeParkId = null;
                 notice("到站啦，可以继续探索。");
@@ -1286,7 +1369,7 @@ async function begin() {
             if (carousel.update(dt)) {
                 const drop = new T.Vector3();
                 world.carousel.rider.horse.getWorldPosition(drop);
-                detachCompanion(drop.x - 1.2, drop.z + .8);
+                disembarkAllAttachedFollowers("木马已停稳", drop);
                 stepOff("carousel");
                 notice("到站啦，可以继续逛小镇。");
                 stamp("carousel");
@@ -1310,7 +1393,7 @@ async function begin() {
             for (const { pivot } of world.wheel.cabins) pivot.rotation.z = -wheelPhase;
             if (arrived) {
                 wheelReturn = null;
-                detachCompanion(12, 3.4);
+                disembarkAllAttachedFollowers("摩天轮已到站", { x: 12, z: 3.4 });
                 stepOff("wheel");
                 notice("到站了，可以继续逛小镇。");
             }
@@ -1343,7 +1426,9 @@ async function begin() {
                     resident.actor.animate(elapsed, dt, 0, resident.attached, 0, null, 0);
                     continue;
                 }
+                if (!resident.attached) resident.safeGroundPosition = { x: actor.position.x, z: actor.position.z };
                 if (followers.has(resident)) {
+                    resident.followState = "following";
                     const order = [...followers].indexOf(resident);
                     const row = Math.floor(order / 2), side = order % 2 ? 1 : -1;
                     const targetX = player.position.x - Math.sin(walkYaw) * (1.55 + row * .82) + Math.cos(walkYaw) * side * (.58 + row * .12);
@@ -1360,6 +1445,7 @@ async function begin() {
                     resident.actor.animate(elapsed, dt, gap > .42 ? .64 : .08, false, 0, null, 0);
                     continue;
                 }
+                resident.followState = followers.has(resident) ? "following" : "resting";
                 const dx = player.position.x - actor.position.x;
                 const dz = player.position.z - actor.position.z;
                 const close = mode === "walk" && player.position.y < 2.1 && Math.hypot(dx, dz) < 3.1;

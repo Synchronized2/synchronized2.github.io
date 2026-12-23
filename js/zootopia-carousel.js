@@ -135,7 +135,7 @@ export function buildCarousel(outside, kit, glowing, planks) {
     instanceParts(rotor);
     let angle = 0, speed = 0, stop = null;
     return {
-        root, rider: mounts[0],
+        root, rider: mounts[0], seats: mounts.map(mount => mount.seat),
         get angle() { return rotor.rotation.y; },
         get returning() { return stop !== null; },
         stopAtEntrance() {

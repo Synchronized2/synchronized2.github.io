@@ -1,11 +1,11 @@
-import { boyAnimator } from "./zootopia-boy.js?v=2";
-import { parks, buildParks } from "./zootopia-parks.js?v=4";
+import { boyAnimator } from "./zootopia-boy.js?v=3";
+import { parks, buildParks } from "./zootopia-parks.js?v=5";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=4";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=5";
 import { moonDirection } from "./zootopia-sky.js?v=4";
-import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=3";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=4";
 
 const T = window.THREE;
 const TAU = Math.PI * 2;
@@ -234,7 +234,13 @@ export function canWalk(x, z) {
     for (const park of Object.values(parks)) {
         const rideDistance = Math.hypot(x - park.cx, z - park.cz);
         const entryDistance = Math.hypot(x - park.x, z - park.z);
-        if (rideDistance < park.radius * .78 && entryDistance > 2.45) return false;
+        const entryLength = Math.max(.001, Math.hypot(park.x - park.cx, park.z - park.cz));
+        const entryDirection = Math.sign(park.entry) || 1;
+        const alongEntry = ((x - park.cx) * (park.x - park.cx) + (z - park.cz) * (park.z - park.cz)) / entryLength;
+        const acrossEntry = Math.abs((x - park.cx) * (park.z - park.cz) - (z - park.cz) * (park.x - park.cx)) / entryLength;
+        const entryGate = acrossEntry < 1.72 && entryDirection * alongEntry >= Math.abs(park.entry) - .75 &&
+            entryDirection * alongEntry <= park.radius * 1.08;
+        if (rideDistance < park.radius * .78 && entryDistance > 2.45 && !entryGate) return false;
     }
     for (const [cx, cz] of [[1.9, -7.9], [-12.3, -8.7], [-20, -4.8], [21, -9]]) {
         if (Math.abs(x - cx) < 1.74 && Math.abs(z - cz) < 1.95) return false;
@@ -952,11 +958,18 @@ function buildWheel(outside, kit, glowing, planks) {
         mesh(cabin, "rounded", colors.wood, 0, -.576, -.255, 1.047, .218, .43);
         mesh(cabin, "rounded", colors.cream, 0, -.447, -.249, 1.052, .091, .416);
         mesh(cabin, "rounded", colors.cream, 0, -.226, -.442, 1.044, .429, .093);
-        const seat = group(cabin, 0, -.55, -.168);
+        const seatPositions = [[-.25, -.55, -.34], [.25, -.55, -.34],
+            [-.25, -.55, .16], [.25, -.55, .16]];
+        const seats = seatPositions.map(([sx, sy, sz]) => group(cabin, sx, sy, sz));
+        for (const [sx, sy, sz] of seatPositions) {
+            mesh(cabin, "rounded", colors.wood, sx, sy - .02, sz, .34, .12, .26);
+            mesh(cabin, "rounded", colors.cream, sx, sy + .09, sz - .16, .36, .06, .08);
+        }
+        const seat = seats[0];
         const view = group(cabin, 0, .25, .28);
         dressWheel(kit,rotor,cabin,trim,i,glowing);
         instanceParts(cabin);
-        cabins.push({ pivot, seat, view });
+        cabins.push({ pivot, seat, seats, view });
     }
     const haloPositions = [];
     for (let i = 0; i < 96; i++) {
@@ -1180,6 +1193,9 @@ function buildHarbor(outside, kit, glowing, planks) {
         mesh(boat, "rounded", z < 0 ? 0xd7a687 : 0xe0b899, 0, .489, z, 1.24, .077, .31);
         for (const x of [-.48, .48]) mesh(boat, "box", colors.bark, x, .32, z, .10, .187, .15);
     }
+    const boatSeatPositions = [[-.34, .50, -.79], [.34, .50, -.79],
+        [-.34, .50, .72], [.34, .50, .72]];
+    const seats = boatSeatPositions.map(([sx, sy, sz]) => group(boat, sx, sy, sz));
     const helm = group(boat, 0, .32, .26);
     mesh(helm, "rounded", colors.bark, 0, .30, 0, .276, .60, .31);
     const tiller = group(helm, 0, .59, -.17);
@@ -1203,7 +1219,7 @@ function buildHarbor(outside, kit, glowing, planks) {
     const dockRope = new T.QuadraticBezierCurve3(new T.Vector3(8.65, .187, 14.83),
         new T.Vector3(9.38, .087, 14.65), new T.Vector3(9.66, .49, 14.99));
     const mooring = mesh(outside, new T.TubeGeometry(dockRope, 18, .017, 6), 0xd6c19d, 0, 0, 0, 1, 1, 1);
-    return { boat, tiller, mooring, wake: boatWake(outside) };
+    return { boat, tiller, seats, seat: seats[0], mooring, wake: boatWake(outside) };
 }
 
 function woodenPlanks(random) {
@@ -1739,7 +1755,7 @@ export function createWorld(scene, boy, family = {}) {
     const familySpawns = [
         { id: "father", name: "爸爸", x: 2.44, z: 14.06, yaw: -.36, scale: 1 },
         { id: "mother", name: "妈妈", x: 12, z: 3.85, yaw: Math.PI, scale: .98 },
-        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, scale: .72 }
+        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, scale: .82 }
     ];
     const residents = familySpawns.flatMap(spec => {
         const model = family[spec.id];
@@ -1747,7 +1763,10 @@ export function createWorld(scene, boy, family = {}) {
         const actor = buildFamilyNPC(outside, kit, model, spec.scale);
         actor.root.position.set(spec.x, walkHeight(spec.x, spec.z), spec.z);
         actor.root.rotation.y = spec.yaw;
-        return [{ id: spec.id, name: spec.name, x: spec.x, z: spec.z, actor, wave: 0, attached: false }];
+        return [{ id: spec.id, name: spec.name, x: spec.x, z: spec.z, actor, wave: 0,
+            baseScale: spec.scale, attached: false, attachedRide: null, seatIndex: null,
+            pendingRest: false, followState: "resting", safeGroundPosition: { x: spec.x, z: spec.z },
+            previousParent: outside }];
     });
     instanceParts(outside);
     instanceParts(harbor.boat);

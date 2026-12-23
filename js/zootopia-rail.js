@@ -104,7 +104,7 @@ export function buildRailway(root,kit,glow,fast) {
     }
     instanceParts(trestle);
     const cars=[];
-    let seat;
+    const seats=[];
     for(let i=0;i<(fast?4:5);i++) {
         const car=group(root);
         const part=(...args)=>mesh(car,...args);
@@ -125,9 +125,10 @@ export function buildRailway(root,kit,glow,fast) {
         part("rounded",0x74352e,0,.59,-.21,.95,.151,.67);
         part("rounded",body,0,.68,.667,1.21,.46,.233);
         bar(car,[-.49,.93,.338],[.49,.93,.338],.042,gold);
+        const carSeat = group(car, 0, .653, -.139);
+        seats.push(carSeat);
         if(!i){
             part("bud",glow,0,.68,.795,.13,.13,.06);
-            seat=group(car,0,.653,-.139);
             if(!fast){
                 part("cylinder",navy,0,.964,.685,.104,.292,.104);
                 part("cylinder",gold,0,1.124,.685,.136,.084,.136);
@@ -146,5 +147,5 @@ export function buildRailway(root,kit,glow,fast) {
         cars.forEach((car,i)=>track.pose(car,d-i*1.83));
     }
     sample(0);
-    return {seat,seconds:track.seconds,sample,rail:true};
+    return {seat: seats[0], seats, seconds:track.seconds,sample,rail:true};
 }
