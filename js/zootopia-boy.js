@@ -30,6 +30,7 @@ export function parseBoy(buffer) {
     }
     root.add(joint(skin.skeleton));
     const primitive = gltf.meshes[0].primitives[0];
+    const positionAccessor = gltf.accessors[primitive.attributes.POSITION];
     const geometry = new T.BufferGeometry();
     for (const [key, name] of Object.entries({ POSITION: "position", NORMAL: "normal",
         COLOR_0: "color", JOINTS_0: "skinIndex", WEIGHTS_0: "skinWeight" })) {
@@ -57,11 +58,12 @@ export function parseBoy(buffer) {
         });
         return new T.AnimationClip(name, -1, tracks);
     });
-    return { root, clips };
+    return { root, clips,
+        height: Math.max(.001, (positionAccessor.max?.[1] ?? 1) - (positionAccessor.min?.[1] ?? 0)) };
 }
 
 export async function loadCharacter(id = "boy") {
-    const file = id === "boy" ? "zootopia-boy.glb?v=3" : "zootopia-" + id + ".glb?v=2";
+    const file = id === "boy" ? "zootopia-boy.glb?v=4" : "zootopia-" + id + ".glb?v=3";
     const url = new URL("../models/" + file, import.meta.url);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);

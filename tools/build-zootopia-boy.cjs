@@ -18,15 +18,15 @@ const profiles = {
     father: { skin: 0xffbd9c, sweater: 0xf0eee9, sweaterLight: 0xffffff, pants: 0xe9e6df,
         hair: 0x38251f, frame: 0x22232b, gold: 0xb9c0c8, cord: 0xf0eee9, pendant: 0xf0eee9,
         bodyScale: 1.17, headScale: .76, chin: 1.20 },
-    mother: { skin: 0xffbd9c, sweater: 0xf28daa, sweaterLight: 0xffc1d1, pants: 0xfffaf5,
+    mother: { skin: 0xffbd9c, sweater: 0xd878a6, sweaterLight: 0xf4b4d1, pants: 0xfffaf5,
         hair: 0x754532, frame: 0xfff8f1, gold: 0xf0b65f, cord: 0xf28daa, pendant: 0xf28daa,
         bodyScale: 1.10, headScale: .78, chin: 1.18 },
-    sister: { skin: 0xffbd9c, sweater: 0xf48cad, sweaterLight: 0xffc3d2, pants: 0xf18db0,
+    sister: { skin: 0xffbd9c, sweater: 0xf15f91, sweaterLight: 0xffb7cf, pants: 0xf7c0d4,
         hair: 0x4a2d26, frame: 0xfff8f1, gold: 0xffb52c, cord: 0x9c2437, pendant: 0xf5a318,
-        // Keep the rigged neck and head in the same rest-pose relationship as
-        // the adult models. The child scale is applied to the finished actor
-        // in the world, so the head cannot float away from the neck.
-        bodyScale: 1.13, headScale: .86, chin: 1.19 }
+        // Keep the child proportions in the mesh while keeping a generous
+        // overlap between the neck collar and the head. The final actor scale
+        // is applied by the world, so this relationship remains stable in play.
+        bodyScale: 1.05, headScale: .88, chin: 1.16 }
 };
 const profile = profiles[variant] || profiles.boy;
 const modelName = variant === "boy" ? "Boy" : variant[0].toUpperCase() + variant.slice(1);
@@ -164,10 +164,22 @@ const yarn = (p,a,v)=>rgb(pink).lerp(rgb(lightPink),.26+.15*cos(a*17))
     .multiplyScalar(.84+.18*sin(v*PI)-.19*smooth(v,.8,1));
 lathe(torso,yarn,0,[[.529,0],[.541,.21,.153],[.606,.25,.19],[.647,.263,.20],
     [.72,.247,.184],[.81,.241,.178],[.89,.251,.17],[.938,.231,.157],[.977,.151,.119],[.994,0]],36);
-lathe(torso,rib(0xf887a1,28),0,[[.525,0],[.533,.226,.164],[.542,.244,.177],[.593,.242,.183],[.61,.229,.172],[.612,0]],56);
-ball("Neck",(p,a,v)=>rgb(skin).multiplyScalar(.75+.22*sin(v*PI)),0,1.024,0,.102,.134,.10);
+// The outer knit follows each character's outfit. This used to be hard-coded
+// pink, which made the father and sister look like recoloured copies of the boy.
+lathe(torso,rib(pink,28),0,[[.525,0],[.533,.226,.164],[.542,.244,.177],[.593,.242,.183],[.61,.229,.172],[.612,0]],56);
+// A short tapered neck joins the chest collar and the underside of the head.
+// The previous capsule left a visible gap after the child scale was applied.
+lathe("Neck",(p,a,v)=>rgb(skin).multiplyScalar(.82+.14*sin(v*PI)),0,
+    [[.892,.108,.095],[.932,.130,.112],[.982,.140,.121],[1.035,.136,.117],
+        [1.083,.127,.110],[1.125,.101,.089],[1.155,.070,.062],[1.175,0]],28);
 lathe("Chest",rib(0xffa2b7,20),0,[[.937,0],[.951,.153,.136],[.981,.144,.132],[1.01,.129,.117],[1.013,0]],40);
 // Interlaced cable-knit columns, including the back seen by the chase camera.
+const knitDark = variant === "father" ? 0xd4d1cc : variant === "mother" ? 0xc45b8f :
+    variant === "sister" ? 0xd43d79 : 0xff9fb9;
+const knitLight = variant === "father" ? 0xfaf9f5 : variant === "mother" ? 0xed9fc2 :
+    variant === "sister" ? 0xff91b4 : 0xffb9cc;
+// The boy keeps the cable-knit columns. Adults and the child use their own
+// rib colours so the silhouettes do not read as the same sweater recoloured.
 for (const f of [-1,1]) for (const col of [-1,1]) for(const strand of [-1,1]) {
     const path=[];
     for(let i=0;i<=30;i++) {
@@ -177,9 +189,9 @@ for (const f of [-1,1]) for (const col of [-1,1]) for(const strand of [-1,1]) {
         const z=depth*Math.sqrt(1-(x/radius)**2)+.005+strand*.005*cos(a);
         path.push([x,y,f*z]);
     }
-    sweep(torso, strand<0 ? 0xffb3c5 : 0xffb9cc,path,.015,30,6,.79);
+    sweep(torso, strand<0 ? knitDark : knitLight,path,.015,30,6,.79);
 }
-if (variant === "boy" || variant === "sister") {
+if (variant === "boy") {
     for(const s of [-1,1]) {
         sweep(torso,profile.cord,[[s*.113,1.014,.011],[s*.108,.989,.10],[s*.082,.943,.156],
             [s*.04,.862,.186],[0,.799,.2]],.009,12);
@@ -201,6 +213,17 @@ if (variant === "father") {
 if (variant === "mother") {
     // Soft ribbed neckline and cuffs reinforce the pink knit sweater.
     lathe("Chest",0xffb4c5,0,[[.985,0],[.997,.155,.14],[1.018,.164,.146],[1.034,.135,.12],[1.04,0]],24);
+    sweep(torso,0xf7c6d9,[[-.19,.985,.08],[-.10,1.035,.16],[0,1.062,.19],[.10,1.035,.16],[.19,.985,.08]],.022,10,6,.76);
+    sweep(torso,0xb84f84,[[0,.67,.22],[0,.75,.23],[0,.83,.22]],.009,8,5,.76);
+}
+if (variant === "sister") {
+    // A small ribbed crew neck separates the child's sweatshirt from the
+    // adult silhouettes and visually closes the neck-to-body transition.
+    lathe("Chest",0xffd0dc,0,[[.982,0],[.994,.132,.12],[1.012,.148,.132],[1.032,.122,.108],[1.04,0]],24);
+    // Rounded hoodie pocket and a short centre seam give the child a clear
+    // outfit silhouette without sharing the player's pendant or glasses.
+    ball(torso,0xffb1c9,0,.704,.222,.145,.062,.018,14,7);
+    sweep(torso,0xffdbe8,[[0,.82,.214],[0,.75,.23],[0,.68,.223]],.008,7,5,.76);
 }
 
 // Sleeves, hand silhouettes with a separate thumb and four fingertips, trousers and shoes.
@@ -229,6 +252,19 @@ for(const s of [-1,1]) {
         [.22,.109,.12],[.292,.102,.111,.012],[.342,.107,.117,.008],[.43,.121,.133],
         [.50,.115,.136],[.539,.096,.12],[.55,0]],18);
     sweep(knee,0xdec9bc,[[s*.21,.533,.08],[s*.201,.491,.103],[s*.166,.463,.12]],.006,6,5);
+    if (variant === "father") {
+        // Straight trouser crease and a clean cuff match the father's loose
+        // white jogger-style pants.
+        sweep(knee,0xd8d4cf,[[s*.207,.52,.128],[s*.198,.40,.145],[s*.174,.255,.14]],.008,8,5);
+    } else if (variant === "mother") {
+        // The mother has wider, softer white trouser legs with a separate hem.
+        sweep(knee,0xffdfe2,[[s*.205,.27,.13],[s*.19,.18,.14],[s*.158,.13,.12]],.010,8,5);
+    } else if (variant === "sister") {
+        // Pink tracksuit side stripe and ribbed ankle make the child outfit
+        // visibly different from both adult trousers and the player's pants.
+        sweep(knee,0xffd7e2,[[s*.204,.52,.125],[s*.205,.39,.145],[s*.178,.23,.14]],.014,8,5);
+        sweep(knee,0xd45e94,[[s*.205,.18,.13],[s*.178,.13,.12]],.011,5,5);
+    }
     // Closed white soles with a heel, thick piping, inset tongue and laces.
     lathe(foot,0xd3bdad,h,[[0,0,0,.042],[0,.088,.151,.042],[.008,.105,.17,.042],
         [.023,.109,.172,.042],[.034,.103,.167,.042],[.037,0,0,.042]],18);
@@ -239,6 +275,10 @@ for(const s of [-1,1]) {
     for(let i=0;i<3;i++) {
         const y=.124+i*.014,z=.147-i*.026;
         sweep(foot,0xffffff,[[h-.062,y-.011,z],[h,y+.008,z+.005],[h+.062,y-.011,z]],.008,5,5);
+    }
+    if (variant === "sister") {
+        sweep(foot,0x3d7d86,[[h-.069,.145,.082],[h,.151,.10],[h+.069,.145,.082]],.014,5,5);
+        sweep(foot,0xf3cf49,[[h-.073,.127,.095],[h,.133,.112],[h+.073,.127,.095]],.011,5,5);
     }
     ball(foot,0xf1b3a7,h,.087,-.119,.051,.022,.008,10,5);
 }

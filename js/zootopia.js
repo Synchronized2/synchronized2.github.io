@@ -1,8 +1,8 @@
-import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=3";
+import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=4";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=8";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=9";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -227,8 +227,24 @@ async function begin() {
     function followedResidents() {
         return world.residents.filter(resident => followers.has(resident) && !resident.pendingRest);
     }
+    function nearestResidentAt(x, z, limit = 1.95) {
+        let closest = null, distance = limit;
+        for (const resident of world.residents) {
+            const dx = x - resident.actor.root.position.x;
+            const dz = z - resident.actor.root.position.z;
+            const next = Math.hypot(dx, dz);
+            if (next < distance) {
+                distance = next;
+                closest = resident;
+            }
+        }
+        return closest;
+    }
     function updateCompanionButton() {
-        if (!companion) {
+        // The nearby interaction button owns the current NPC. The companion
+        // button is only for a followed family member after the player has
+        // walked away, so two different names never compete on screen.
+        if (!companion || (hint === "resident" && nearbyResident)) {
             companionButton.hidden = true;
             return;
         }
@@ -311,7 +327,9 @@ async function begin() {
             if (resident.pendingRest) {
                 followers.delete(resident);
                 resident.pendingRest = false;
-                resident.followState = "resting";
+                resident.returning = true;
+                resident.returnTarget = safeGroundPosition(resident.x, resident.z, resident.safeGroundPosition);
+                resident.followState = "returning";
             }
         });
         if (!attached.length) {
@@ -333,11 +351,14 @@ async function begin() {
         }
         if (followers.has(resident)) {
             followers.delete(resident);
-            resident.followState = "resting";
+            resident.returning = true;
+            resident.returnTarget = safeGroundPosition(resident.x, resident.z, resident.safeGroundPosition);
+            resident.followState = "returning";
             resident.pendingRest = false;
-            notice(resident.name + "先在这里等你。", 3.5);
+            notice(resident.name + "会走回自己的位置休息。", 3.5);
         } else {
             followers.add(resident);
+            resident.returning = false;
             resident.followState = "following";
             resident.pendingRest = false;
             notice(resident.name + "会跟着你走啦！", 3.5);
@@ -396,6 +417,8 @@ async function begin() {
             resident.attachedRide = null;
             resident.seatIndex = null;
             resident.pendingRest = false;
+            resident.returning = false;
+            resident.returnTarget = { x: resident.x, z: resident.z };
             resident.followState = "resting";
             resident.previousParent = world.outside;
             resident.safeGroundPosition = { x: resident.actor.root.position.x, z: resident.actor.root.position.z };
@@ -472,7 +495,7 @@ async function begin() {
         const place = places[id];
         const z = place.z + (id === "wheel" ? .36 : 0);
         player.position.set(place.x, walkHeight(place.x, z), z);
-        player.scale.setScalar(1);
+        player.scale.setScalar(player.userData.baseScale ?? 1);
         walkYaw = 0;
         player.rotation.set(0, walkYaw, 0);
         mode = "walk";
@@ -677,6 +700,20 @@ async function begin() {
             leaveRoom();
         } else if (room && hint === "hearth") {
             notice("炉火把房间照暖了。");
+        } else if (room && hint === "tv") {
+            const interactive = world.rooms[room].interactive;
+            interactive.tvOn = !interactive.tvOn;
+            interactive.tvScreen.emissiveIntensity = interactive.tvOn ? .72 : 0;
+            interactive.tvGlow.material.emissiveIntensity = interactive.tvOn ? 1.2 : 0;
+            notice(interactive.tvOn ? "电视打开了，正在播放《云上小镇》！" : "电视关掉了，房间安静下来。", 3.5);
+        } else if (room && hint === "sofa") {
+            world.rooms[room].interactive.sofaPulse = 1;
+            notice("坐到沙发上歇一会儿，听听树叶和风铃的声音。", 3.5);
+        } else if (room && hint === "books") {
+            const interactive = world.rooms[room].interactive;
+            const title = interactive.bookTitles[interactive.bookIndex++ % interactive.bookTitles.length];
+            interactive.bookPulse = 1;
+            notice("你翻开了《" + title + "》。里面藏着一条小线索。", 3.5);
         } else if (hint === "resident") {
             setCompanion(nearbyResident);
         } else if (hint === "chime") {
@@ -794,6 +831,9 @@ async function begin() {
             const z = player.position.z;
             if (Math.hypot(x, z - 5.18) < 1.95) return "exit";
             if (Math.hypot(x + 1.15, z + 4.62) < 1.35) return "hearth";
+            if (Math.hypot(x + 4.52, z - 1.72) < 1.42) return "tv";
+            if (Math.hypot(x - 3.78, z - .10) < 1.48) return "sofa";
+            if (Math.hypot(x - 3.18, z + 4.45) < 1.35) return "books";
             return null;
         }
         if (player.position.y > 1.0) {
@@ -802,6 +842,11 @@ async function begin() {
             return nearChime ? "chime" : null;
         }
         const { x, z } = player.position;
+        // A family member standing beside a facility must remain clickable.
+        // Check the closest resident first so the airfield and dock zones do
+        // not swallow their interaction target.
+        nearbyResident = nearestResidentAt(x, z);
+        if (nearbyResident) return "resident";
         if (atBerth(x, z)) return "dock";
         if (Math.abs(x - airfield.parkX) < 2.75 && Math.abs(z - airfield.runwayZ) < 2.60) return "airfield";
         let best = 1.78, id = null;
@@ -810,15 +855,20 @@ async function begin() {
             const distance = Math.hypot(player.position.x - place.x, player.position.z - place.z);
             if (distance < best) { best = distance; id = key; }
         }
-        if (!id) {
-            nearbyResident = world.residents.find(({ actor }) =>
-                Math.hypot(x - actor.root.position.x, z - actor.root.position.z) < 1.85);
-            if (nearbyResident) return "resident";
-        }
         return id;
     }
     function updateInterface() {
         hint = mode === "walk" && jump.progress === 1 ? nearestPlace() : null;
+        // Keep the companion control bound to the character currently under
+        // the player, instead of leaving the previous father/mother/sister
+        // selected after that resident has gone to rest.
+        if (mode === "walk") {
+            const activeFollower = world.residents.find(resident => followers.has(resident) && !resident.pendingRest);
+            // The closest NPC gets priority while nearby. Once the player
+            // leaves that radius, fall back to the first followed NPC so the
+            // rest button remains predictable in follow order.
+            companion = nearbyResident || activeFollower || null;
+        }
         updateCompanionButton();
         const nearLake = canPlayAtLake();
         shore.hidden = !nearLake;
@@ -829,7 +879,9 @@ async function begin() {
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
-            hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "chime" ? "听风铃" :
+            hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "tv" ?
+                (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视") : hint === "sofa" ? "坐到沙发上" :
+                hint === "books" ? "读一本书" : hint === "chime" ? "听风铃" :
                 hint === "resident" ? (followers.has(nearbyResident) ?
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
         if (action !== lastAction) {
@@ -1428,6 +1480,7 @@ async function begin() {
                 }
                 if (!resident.attached) resident.safeGroundPosition = { x: actor.position.x, z: actor.position.z };
                 if (followers.has(resident)) {
+                    resident.returning = false;
                     resident.followState = "following";
                     const order = [...followers].indexOf(resident);
                     const row = Math.floor(order / 2), side = order % 2 ? 1 : -1;
@@ -1443,6 +1496,26 @@ async function begin() {
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
                     resident.actor.animate(elapsed, dt, gap > .42 ? .64 : .08, false, 0, null, 0);
+                    continue;
+                }
+                if (resident.returning) {
+                    const target = resident.returnTarget || { x: resident.x, z: resident.z };
+                    const gap = Math.hypot(target.x - actor.position.x, target.z - actor.position.z);
+                    const face = Math.atan2(target.x - actor.position.x, target.z - actor.position.z);
+                    const turn = face - actor.rotation.y;
+                    actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
+                    if (gap > .10) {
+                        actor.position.x = T.MathUtils.damp(actor.position.x, target.x, 3.4, dt);
+                        actor.position.z = T.MathUtils.damp(actor.position.z, target.z, 3.4, dt);
+                        actor.position.y = walkHeight(actor.position.x, actor.position.z);
+                        resident.actor.animate(elapsed, dt, .52, false, 0, null, 0);
+                    } else {
+                        actor.position.set(target.x, walkHeight(target.x, target.z), target.z);
+                        resident.safeGroundPosition = { x: target.x, z: target.z };
+                        resident.returning = false;
+                        resident.followState = "resting";
+                        resident.actor.animate(elapsed, dt, .08, false, 0, null, 0);
+                    }
                     continue;
                 }
                 resident.followState = followers.has(resident) ? "following" : "resting";
@@ -1467,6 +1540,18 @@ async function begin() {
                 flame.rotation.z = Math.sin(elapsed * 4.8 + i) * .18;
             }
             roomLight.intensity = 2.65 + Math.sin(elapsed * 7) * .29;
+            const interactive = world.rooms[room].interactive;
+            if (interactive) {
+                interactive.tvScreen.emissiveIntensity = interactive.tvOn ?
+                    .70 + Math.sin(elapsed * 3.8) * .12 : 0;
+                interactive.tvGlow.material.emissiveIntensity = interactive.tvOn ?
+                    1.15 + Math.sin(elapsed * 4.4) * .18 : 0;
+                interactive.sofaPulse = T.MathUtils.damp(interactive.sofaPulse, 0, 4.6, dt);
+                interactive.sofa.position.y = Math.sin(elapsed * 7.2) * .025 * interactive.sofaPulse;
+                interactive.bookPulse = Math.max(0, interactive.bookPulse - dt * .72);
+                interactive.bookGlow.visible = interactive.bookPulse > 0;
+                interactive.bookGlow.scale.setScalar(.72 + interactive.bookPulse * .7);
+            }
         }
         const light = weatherIndex === 0 ? daylight[seasonEffects.index] : weather[weatherIndex];
         const fade = 1 - Math.exp(-dt * 2.7);

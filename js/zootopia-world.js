@@ -1,4 +1,4 @@
-import { boyAnimator } from "./zootopia-boy.js?v=3";
+import { boyAnimator } from "./zootopia-boy.js?v=4";
 import { parks, buildParks } from "./zootopia-parks.js?v=5";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
@@ -1395,6 +1395,23 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
         pillow.rotation.z = side * .23;
         for (const z of [-.47, .51]) mesh(sofa, "rounded", colors.bark, side * 1.36, .13, z, .18, .25, .19);
     }
+    // A low television faces the sofa. Its private material lets the room
+    // interaction turn the screen glow on and off independently.
+    const tv = group(room, -5.18, 1.62, 1.72);
+    const tvFrame = new T.MeshStandardMaterial({ color: 0x263c48, roughness: .62 });
+    const tvScreen = new T.MeshStandardMaterial({ color: 0x16344e, emissive: 0x0a5d86,
+        emissiveIntensity: 0, roughness: .36, metalness: .08 });
+    mesh(tv, "rounded", tvFrame, 0, 0, 0, .18, 1.16, 1.88, true);
+    const screen = mesh(tv, "rounded", tvScreen, .104, .04, 0, .035, .88, 1.57, true);
+    mesh(tv, "box", colors.gold, .12, -.62, 0, .08, .08, .50);
+    mesh(tv, "rounded", colors.wood, .22, -.82, 0, .42, .16, 1.12, true);
+    mesh(tv, "cylinder", colors.gold, .25, -.69, -.41, .035, .17, .035);
+    const tvGlow = mesh(tv, "sphere", tvScreen, .145, -.31, -.68, .035, .035, .035);
+    const remote = group(room, -3.96, .11, 1.17);
+    mesh(remote, "rounded", colors.darkTeal, 0, 0, 0, .11, .035, .27);
+    mesh(remote, "sphere", colors.gold, 0, .038, .08, .025, .012, .025);
+    const bookGlow = mesh(shelf, "sphere", glowing, 1.03, 2.72, .38, .075, .075, .075);
+    bookGlow.visible = false;
     mesh(room, "cylinder", colors.wood, -1.44, .30, .65, .18, .59, .18);
     mesh(room, "cylinder", colors.wood, -1.44, .63, .65, .87, .13, .70);
     const tea = group(room, -1.42, .70, .67);
@@ -1420,7 +1437,11 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
     instanceParts(shelf);
     instanceParts(sofa);
     room.visible = false;
-    return { room, flames };
+    return { room, flames, interactive: {
+        tv, screen, tvScreen, tvGlow, remote, tvOn: false,
+        sofa, sofaPulse: 0, bookGlow, bookPulse: 0, bookIndex: 0,
+        bookTitles: ["风铃树屋日记", "云上植物图鉴", "小镇星星地图"]
+    } };
 }
 
 function buildTreasureTrail(outside, kit) {
@@ -1563,10 +1584,13 @@ function contactShadow(root, mesh) {
     return contact;
 }
 
-function buildBoy(scene, kit, model) {
+function buildBoy(scene, kit, model, targetHeight = null) {
     const root = kit.group(scene);
     const contact = contactShadow(root, kit.mesh);
     const pose = boyAnimator(model);
+    const baseScale = targetHeight && model?.height ? targetHeight / model.height : 1;
+    root.userData.baseScale = baseScale;
+    root.scale.setScalar(baseScale);
     root.add(model.root);
     function animate(time, dt, pace, seated, turning, jump, _wave, mode) {
         const lift = jump?.height || 0;
@@ -1576,12 +1600,11 @@ function buildBoy(scene, kit, model) {
         contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
         pose(time, dt, pace, seated, turning, jump, mode);
     }
-    return { root, animate };
+    return { root, animate, baseScale };
 }
 
-  function buildFamilyNPC(scene, kit, model, scale = 1) {
-      const actor = buildBoy(scene, kit, model);
-      actor.root.scale.setScalar(scale);
+  function buildFamilyNPC(scene, kit, model, targetHeight = null) {
+      const actor = buildBoy(scene, kit, model, targetHeight);
       return actor;
   }
 
@@ -1751,20 +1774,21 @@ export function createWorld(scene, boy, family = {}) {
         treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, true)
     };
     const sculpture = rabbitMeshes(kit.random);
-    const player = boy ? buildBoy(scene, kit, boy) : buildRabbit(scene, kit, sculpture);
+    const player = boy ? buildBoy(scene, kit, boy, 1.2) : buildRabbit(scene, kit, sculpture);
     const familySpawns = [
-        { id: "father", name: "爸爸", x: 2.44, z: 14.06, yaw: -.36, scale: 1 },
-        { id: "mother", name: "妈妈", x: 12, z: 3.85, yaw: Math.PI, scale: .98 },
-        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, scale: .82 }
+        { id: "father", name: "爸爸", x: 2.44, z: 14.06, yaw: -.36, targetHeight: 1.8 },
+        { id: "mother", name: "妈妈", x: 12, z: 3.85, yaw: Math.PI, targetHeight: 1.6 },
+        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, targetHeight: .8 }
     ];
     const residents = familySpawns.flatMap(spec => {
         const model = family[spec.id];
         if (!model) return [];
-        const actor = buildFamilyNPC(outside, kit, model, spec.scale);
+        const actor = buildFamilyNPC(outside, kit, model, spec.targetHeight);
         actor.root.position.set(spec.x, walkHeight(spec.x, spec.z), spec.z);
         actor.root.rotation.y = spec.yaw;
         return [{ id: spec.id, name: spec.name, x: spec.x, z: spec.z, actor, wave: 0,
-            baseScale: spec.scale, attached: false, attachedRide: null, seatIndex: null,
+            baseScale: actor.baseScale, targetHeight: spec.targetHeight,
+            attached: false, attachedRide: null, seatIndex: null,
             pendingRest: false, followState: "resting", safeGroundPosition: { x: spec.x, z: spec.z },
             previousParent: outside }];
     });
