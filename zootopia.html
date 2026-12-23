@@ -7,11 +7,11 @@
     <meta name="description" content="从石桥走进绘本小镇，跳木桩、找星星、驾驶双翼飞机。">
     <title>动物乌托邦</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=4">
-    <link rel="preload" as="fetch" href="models/zootopia-boy.glb?v=1" crossorigin>
+    <link rel="stylesheet" href="css/zootopia.css?v=5">
+    <link rel="preload" as="fetch" href="models/zootopia-boy.glb?v=2" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=5"></script>
+    <script type="module" src="js/zootopia.js?v=6"></script>
 </head>
 <body>
     <main class="zoo">
@@ -50,13 +50,23 @@
             <button id="zoo-overview" type="button">俯瞰全岛</button>
             <p id="zoo-hint">拖动看风景，点右上角的季节给小镇换装。</p>
         </section>
+        <div id="zoo-shore" class="zoo-shore" role="group" aria-label="湖边活动" hidden>
+            <button id="zoo-fish" type="button" aria-keyshortcuts="F"><span aria-hidden="true">🎣</span> 钓鱼</button>
+            <button id="zoo-dive" type="button" aria-keyshortcuts="V"><span aria-hidden="true">🤿</span> 水下探险</button>
+        </div>
         <div id="zoo-actions" class="zoo-actions" hidden>
             <button id="zoo-action" type="button" hidden></button>
+            <button id="zoo-pack" type="button" hidden>收起鱼竿</button>
             <button id="zoo-view" type="button" hidden>乘客视角</button>
             <button id="zoo-companion" type="button" hidden>栗栗跟着我</button>
             <button id="zoo-center" type="button" aria-label="相机回正">回正</button>
             <button id="zoo-jump" class="zoo-jump" type="button" aria-label="跳跃" hidden>跳</button>
         </div>
+        <div id="zoo-depth" class="zoo-depth" hidden>
+            <button type="button" data-move="rise">↑ 上浮</button>
+            <button type="button" data-move="sink">↓ 下潜</button>
+        </div>
+        <div id="zoo-pearl" hidden></div>
         <p id="zoo-status" class="zoo-status" role="status" hidden></p>
         <p id="zoo-keys" class="zoo-keys" hidden>WASD / 方向键移动　·　空格跳跃　·　E 互动　·　拖动观察</p>
         <div id="zoo-joystick" class="zoo-joystick" aria-hidden="true" hidden><span></span></div>
@@ -70,7 +80,7 @@
             <button type="button" class="zoo-dismiss" aria-label="关闭地图">×</button>
             <h2 id="zoo-map-title">小镇地图</h2>
             <canvas id="zoo-map-art" width="420" height="300" aria-label="标有设施和当前位置的小镇地图"></canvas>
-            <p class="zoo-route-note">六个园区沿彩色步道可步行到达。水下探索从湖边潜水台进入。</p>
+            <p class="zoo-route-note">六个园区沿彩色步道可步行到达。沿湖岸都能钓鱼、潜水。开船请去云湾码头。</p>
             <div class="zoo-places" aria-label="目的地">
                 <button type="button" data-destination="castle">兔兔城堡</button>
                 <button type="button" data-destination="treehouse">风铃树屋</button>

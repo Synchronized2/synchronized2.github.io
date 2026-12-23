@@ -1,6 +1,8 @@
-import { loadBoy } from "./zootopia-boy.js?v=1";
+import { loadBoy } from "./zootopia-boy.js?v=2";
+import { createFishing } from "./zootopia-lake.js?v=1";
+import { createDive } from "./zootopia-dive.js?v=1";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=5";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=6";
 import { airfield, createFlight } from "./zootopia-flight.js?v=4";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -91,6 +93,10 @@ async function begin() {
     const world = createWorld(scene, boy);
     const seasonEffects = world.seasons;
     const player = world.player.root;
+    let fishing, dive, shoreReturn;
+    const shore = get("shore");
+    const park = canvas.closest(".zoo");
+    const pearl = get("pearl"), depthButtons = get("depth");
     const flight = createFlight(world.aircraft);
     const wanted = new T.Vector3();
     const look = new T.Vector3();
@@ -122,6 +128,7 @@ async function begin() {
     }
 
     let mode = "intro";
+    let drag = null;
     let wideOverview = false;
     let room = null;
     let hint = null;
@@ -195,7 +202,8 @@ async function begin() {
 
     const bindings = {
         ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
-        ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right"
+        ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+        Space: "rise", KeyC: "sink"
     };
     function isDown(command) {
         for (const key of playerKeys) if (bindings[key] === command) return true;
@@ -203,6 +211,8 @@ async function begin() {
         return false;
     }
     function clearInput() {
+        if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+        drag = null;
         playerKeys.clear();
         touchKeys.clear();
         releaseStick();
@@ -258,11 +268,12 @@ async function begin() {
     get("hunt").addEventListener("click", () => togglePanel(guide, get("hunt")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
-    const arrivalYaw = { treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094 };
+    const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094 };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
             mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : room ? -.19 : arrivalYaw[destination] ?? .045;
-        tilt = mode === "intro" ? .285 : room ? .26 : destination === "airfield" ? .275 : .094;
+        if (mode === "dive" || mode === "fishing") cameraYaw = 0;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : room ? .26 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = true;
@@ -410,16 +421,71 @@ async function begin() {
         enableSound();
         playNotes([783.99, 1046.5, 1174.66, 1567.98]);
     }
+    function leaveLake() {
+        const kind = mode;
+        if (kind !== "fishing" && kind !== "dive") return;
+        if (kind === "fishing") fishing.hide();
+        else dive.leave();
+        delete park.dataset.lake;
+        get("keys").textContent = walkKeys;
+        scene.add(player);
+        player.position.copy(shoreReturn.position);
+        walkYaw = shoreReturn.walkYaw;
+        player.rotation.set(0, walkYaw, 0);
+        cameraYaw = shoreReturn.cameraYaw;
+        tilt = shoreReturn.tilt;
+        zoom = shoreReturn.zoom;
+        passenger = false;
+        shoreReturn = null;
+        mode = "walk";
+        clearInput();
+        updateCamera(1, true);
+        updateInterface();
+        notice(kind === "dive" ? "回到岸边啦。" : "鱼竿收好啦。");
+        canvas.focus({preventScroll:true});
+    }
+    get("pack").addEventListener("click", leaveLake);
+
+    function canPlayAtLake() {
+        return mode === "walk" && !room && jump.progress === 1 && player.position.y < .65 &&
+            mapPanel.hidden && guide.hidden && byLake(player.position.x, player.position.z);
+    }
+    get("fish").addEventListener("click", () => enterLake("fishing"));
+    get("dive").addEventListener("click", () => enterLake("dive"));
+    shore.addEventListener("contextmenu", event => event.preventDefault());
+
+    function enterLake(kind) {
+        if (!canPlayAtLake()) return;
+        shoreReturn = { position: player.position.clone(), walkYaw, cameraYaw, tilt, zoom };
+        clearInput();
+        enableSound();
+        mode = kind;
+        park.dataset.lake = mode;
+        messageUntil = 0;
+        get("status").hidden = true;
+        sway = 0;
+        if (kind === "fishing") {
+            fishing ??= createFishing(scene, player, playNotes);
+            const spot = fishingSpot(player.position.x, player.position.z);
+            player.position.set(spot.x, spot.y, spot.z);
+            player.rotation.set(0, Math.PI / 2 + spot.yaw, 0);
+            fishing.cast(spot.yaw, spot.reach);
+            get("keys").textContent = "浮漂动了就按 E 收线　·　再按 E 放生　·　Esc 收竿";
+        } else {
+            dive ??= createDive(player, playNotes);
+            dive.enter();
+            get("keys").textContent = "WASD 游动　·　空格上浮　·　C 下潜　·　拖动观察　·　E 回岸";
+            playNotes([523,392,330],.12,.045);
+        }
+        orientCamera();
+        updateCamera(1, true);
+        canvas.focus({preventScroll:true});
+    }
+
     function interact() {
         if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
-        if (mode === "fishing") { mode = "walk"; notice("鱼竿收好啦。"); return; }
-        if (mode === "dive") {
-            mode = "walk";
-            world.fish.visible = false;
-            player.position.set(places.dive.x, walkHeight(places.dive.x, places.dive.z), places.dive.z);
-            notice("回到潜水台啦。");
-            return;
-        }
+        if (mode === "fishing") { fishing.action(); return; }
+        if (mode === "dive") { leaveLake(); return; }
         if (mode === "walk" && jump.progress < 1) return;
         if (mode === "wheel") {
             if (wheelReturn) return;
@@ -509,7 +575,7 @@ async function begin() {
             setFlightControls(true);
             flight.depart();
             updateCamera(1, true);
-        } else if (hint === "dock") {
+        } else if (hint === "dock" && atBerth(player.position.x, player.position.z)) {
             mode = "boat";
             world.mooring.visible = false;
             world.boat.add(player);
@@ -519,16 +585,8 @@ async function begin() {
             clearInput();
             orientCamera();
             notice("前进和后退控制速度，左右转向。");
-        } else if (hint === "fishing") {
-            mode = "fishing";
-            clearInput();
-            notice("鱼线落下啦，等一等，水面会有小波纹。", 5);
-        } else if (hint === "dive") {
-            mode = "dive";
-            player.position.set(17.5, -1.4, 16);
-            world.fish.visible = true;
-            clearInput();
-            notice("氧气罩已戴好。水下只有小鱼和水草。", 5);
+        } else if (hint === "fishing" || hint === "dive") {
+            enterLake(hint);
         } else if (places[hint]?.ride) {
             activeParkId = hint;
             mode = "park";
@@ -591,9 +649,11 @@ async function begin() {
             return nearChime ? "chime" : null;
         }
         const { x, z } = player.position;
+        if (atBerth(x, z)) return "dock";
         if (Math.abs(x - airfield.parkX) < 2.75 && Math.abs(z - airfield.runwayZ) < 2.60) return "airfield";
         let best = 1.78, id = null;
         for (const [key, place] of Object.entries(places)) {
+            if (key === "dock") continue;
             const distance = Math.hypot(player.position.x - place.x, player.position.z - place.z);
             if (distance < best) { best = distance; id = key; }
         }
@@ -606,10 +666,13 @@ async function begin() {
     }
     function updateInterface() {
         hint = mode === "walk" && jump.progress === 1 ? nearestPlace() : null;
+        const nearLake = canPlayAtLake();
+        shore.hidden = !nearLake;
+        if (nearLake && !hint) hint = "fishing";
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
         const action = mode === "flight" ? flightActions[flight.phase] :
-            mode === "park" ? "返回入口" : mode === "fishing" ? "收起鱼竿" : mode === "dive" ? "回到岸边" :
+            mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "chime" ? "听风铃" :
@@ -617,23 +680,34 @@ async function begin() {
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
         if (action !== lastAction) {
             actionButton.textContent = action;
-            actionButton.hidden = !action;
-            actionButton.disabled = (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
+            actionButton.hidden = !action || hint === "fishing" || hint === "dive";
+            actionButton.disabled = (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = mode === "intro" || mode === "walk";
-        const viewText = passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
+        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing";
+        get("pack").hidden = mode !== "fishing";
+        const viewText = mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
-        joystick.hidden = panelOpen || !["walk", "boat", "flight"].includes(mode);
+        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive"].includes(mode);
+        depthButtons.hidden = pearl.hidden = panelOpen || mode !== "dive";
+        if (!pearl.hidden) {
+            const clue = dive.clue(cameraYaw);
+            if (pearl.textContent !== clue) pearl.textContent = clue;
+        }
         jumpButton.hidden = panelOpen || mode !== "walk";
         get("keys").hidden = mode === "intro";
+        if (mode === "walk") {
+            const text = nearLake ? "F 钓鱼　·　V 水下探险　·　E 互动　·　拖动观察" : walkKeys;
+            if (get("keys").textContent !== text) get("keys").textContent = text;
+        }
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
-        const location = mode === "intro" && wideOverview ? "游乐岛全景" :
+        const location = mode === "dive" ? "水深 " + dive.depth + " 米" : mode === "fishing" ? fishing.status :
+            mode === "intro" && wideOverview ? "游乐岛全景" :
             mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
             mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
         const locationLabel = get("place");
@@ -667,7 +741,11 @@ async function begin() {
     });
 
     window.addEventListener("keydown", event => {
-        if (event.key === "Escape") { openPanel(null); return; }
+        if (event.key === "Escape") {
+            if (mapPanel.hidden && guide.hidden) leaveLake();
+            else openPanel(null);
+            return;
+        }
         if (event.altKey || event.ctrlKey || event.metaKey || !mapPanel.hidden || !guide.hidden || mode === "intro") return;
         if ((event.code === "Space" || event.key === " ") && mode === "walk") {
             const target = event.target;
@@ -677,7 +755,13 @@ async function begin() {
             if (!event.repeat) startJump();
             return;
         }
+        if (["Space","KeyC"].includes(event.code)) {
+            if (mode !== "dive" || event.target.closest?.("button:focus-visible, a:focus-visible")) return;
+        }
         if (event.code === "KeyE" && !event.repeat) interact();
+        if (!event.repeat && (event.code === "KeyF" || event.code === "KeyV")) {
+            enterLake(event.code === "KeyF" ? "fishing" : "dive");
+        }
         if (event.code === "ShiftLeft" || event.code === "ShiftRight") playerKeys.add(event.code);
         if (bindings[event.code]) {
             event.preventDefault();
@@ -686,8 +770,11 @@ async function begin() {
     });
     window.addEventListener("keyup", event => playerKeys.delete(event.code));
     window.addEventListener("blur", clearInput);
-    for (const button of get("pad").children) {
+    for (const button of [...get("pad").children, ...depthButtons.children]) {
+        button.addEventListener("contextmenu", event => event.preventDefault());
         button.addEventListener("pointerdown", event => {
+            if (event.button !== 0) return;
+            event.preventDefault();
             button.setPointerCapture(event.pointerId);
             touchKeys.set(event.pointerId, button.dataset.move);
         });
@@ -736,7 +823,6 @@ async function begin() {
             if (event.pointerId === stick.id) releaseStick();
         });
     }
-    let drag = null;
     canvas.addEventListener("pointerdown", event => {
         if (event.button !== 0 || drag) return;
         canvas.setPointerCapture(event.pointerId);
@@ -745,7 +831,8 @@ async function begin() {
     canvas.addEventListener("pointermove", event => {
         if (drag?.id !== event.pointerId) return;
         cameraYaw -= (event.clientX - drag.x) * .006;
-        const minTilt = mode === "wheel" && passenger ? -.46 : .10;
+        if (mode === "fishing") cameraYaw = T.MathUtils.clamp(cameraYaw, -.48, .38);
+        const minTilt = mode === "dive" ? -.55 : mode === "wheel" && passenger ? -.46 : .10;
         tilt = T.MathUtils.clamp(tilt + (event.clientY - drag.y) * .005, minTilt, .91);
         drag.x = event.clientX;
         drag.y = event.clientY;
@@ -895,6 +982,10 @@ async function begin() {
     }
 
     function updateCamera(dt, snap = false) {
+        if (mode === "dive") {
+            dive.cameraPose(camera, cameraYaw, tilt, zoom, passenger);
+            return;
+        }
         player.getWorldPosition(anchor);
         if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
         if (mode === "intro") {
@@ -944,12 +1035,22 @@ async function begin() {
             const azimuth = cameraYaw - wheelCameraYaw + Math.atan2(x, z);
             const fall = (wanted.y - .3) / Math.max(14, Math.hypot(x, z));
             look.set(wanted.x + Math.sin(azimuth) * 6, wanted.y + (.23 - tilt - fall) * 6, wanted.z + Math.cos(azimuth) * 6);
-        } else if (mode === "dive") {
-            const distance = 5.2 * zoom;
+        } else if (mode === "fishing") {
+            const narrow = T.MathUtils.smoothstep(1 - camera.aspect, .06, .57);
+            const portrait = fishing.portrait;
+            const azimuth = fishing.yaw + .39 + .50 * narrow - .21 * portrait * narrow + T.MathUtils.clamp(cameraYaw, -.55, .51);
+            const extra = (fishing.length - 3.95) * (1 - portrait);
+            const halfWidth = 2.85 + .63 * extra - .59 * narrow - (.57 + .12 * narrow) * portrait;
+            const fit = Math.max(2.16 - .31 * portrait + extra * .38, halfWidth / camera.aspect);
+            const distance = fit * T.MathUtils.clamp(zoom, .92, 1.23) / Math.tan(camera.fov * Math.PI / 360);
             look.copy(anchor);
-            look.y += .12;
-            wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + .42,
-                look.z + Math.cos(cameraYaw) * distance);
+            const focus = 1.86 - .95 * portrait + .53 * extra;
+            look.x += focus * Math.cos(fishing.yaw);
+            look.z -= focus * Math.sin(fishing.yaw);
+            look.y += .89 + .43 * portrait;
+            const pitch = .125 + .19 * narrow - .08 * portrait + T.MathUtils.clamp(tilt, .08, .36);
+            wanted.set(Math.sin(azimuth) * Math.cos(pitch), Math.sin(pitch),
+                Math.cos(azimuth) * Math.cos(pitch)).multiplyScalar(distance).add(look);
         } else if (passenger) {
             const azimuth = cameraYaw - Math.PI;
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
@@ -1029,7 +1130,7 @@ async function begin() {
             context.fillStyle = "#b66b22";
             context.fillText("★", x - 8, y + 3);
         }
-        const actor = room ? places[room] : player.getWorldPosition(anchor);
+        const actor = shoreReturn?.position ?? (room ? places[room] : player.getWorldPosition(anchor));
         const [x, y] = project(actor.x, actor.z);
         context.fillStyle = "#af5948";
         context.strokeStyle = "#fff7df";
@@ -1059,13 +1160,24 @@ async function begin() {
     new ResizeObserver(resize).observe(canvas);
 
     function frame(now) {
-        const dt = Math.min(.048, Math.max(0, (now - clock) * .001));
+        const frameTime = Math.max(0, (now - clock) * .001);
+        const dt = Math.min(.048, frameTime);
         clock = now;
         elapsed += dt;
         const keyboardHorizontal = Number(isDown("right")) - Number(isDown("left"));
         const keyboardForward = Number(isDown("up")) - Number(isDown("down"));
         const horizontal = keyboardHorizontal || (mode !== "walk" ? stick.horizontal : 0);
         const forward = keyboardForward || (mode !== "walk" ? stick.forward : 0);
+        // A slow phone should not have to wait for dozens of frames for a bite.
+        // Limit swimming steps separately so a stall cannot skip an obstacle.
+        const activeDt = mapPanel.hidden && guide.hidden ? Math.min(frameTime, mode === "dive" ? .11 : .33) : 0;
+        if (mode === "dive") {
+            const rise = Number(isDown("rise")) - Number(isDown("sink"));
+            const pace = dive.update(activeDt, horizontal, forward, rise, cameraYaw);
+            world.player.animate(elapsed, activeDt, pace, true, 0, null, 0, mode);
+            finishFrame(activeDt);
+            return;
+        }
         if (mode === "walk") {
             const moveX = horizontal || stick.horizontal;
             const moveZ = forward || stick.forward;
@@ -1139,7 +1251,7 @@ async function begin() {
         world.boat.position.y = -.06 + speed * .032 + Math.sin(elapsed * 1.73) * .043;
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
-        world.player.animate(elapsed, dt, sway, mode !== "walk" && mode !== "intro",
+        world.player.animate(elapsed, dt, sway, mode !== "walk" && mode !== "intro" && mode !== "fishing",
             mode === "walk" ? turning : 0, mode === "walk" ? jump : null, 0, mode);
         if (!room) {
             const sinceChime = elapsed - chimeAt;
@@ -1225,7 +1337,11 @@ async function begin() {
         world.water.uniforms.skyLight.value.copy(sun.color);
         world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
         world.water.uniforms.night.value = sky.night;
-        world.fish?.update?.(dt, elapsed);
+        if (mode === "fishing") fishing.update(activeDt, elapsed);
+        finishFrame(dt);
+    }
+
+    function finishFrame(dt) {
         updateCamera(dt);
         seasonEffects.update(camera, elapsed, sky.night, !room && mode !== "dive", renderer.getPixelRatio());
         updateInterface();
@@ -1253,7 +1369,7 @@ async function begin() {
         }
         if (!mapPanel.hidden && elapsed >= renderMapAt) { drawMap(); renderMapAt = elapsed + .18; }
         if (messageUntil && elapsed > messageUntil) { get("status").hidden = true; messageUntil = 0; }
-        renderer.render(scene, camera);
+        renderer.render(mode === "dive" ? dive.scene : scene, camera);
         frameRequested = requestAnimationFrame(frame);
     }
     function schedule() {
@@ -1277,7 +1393,7 @@ async function begin() {
     });
     get("photo").addEventListener("click", () => {
         if (contextLost) return;
-        renderer.render(scene, camera);
+        renderer.render(mode === "dive" ? dive.scene : scene, camera);
         canvas.toBlob(blob => {
             if (!blob) return;
             const url = URL.createObjectURL(blob);

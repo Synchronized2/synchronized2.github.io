@@ -1,4 +1,4 @@
-import { boyAnimator } from "./zootopia-boy.js?v=1";
+import { boyAnimator } from "./zootopia-boy.js?v=2";
 import { parks, buildParks } from "./zootopia-parks.js?v=4";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
@@ -14,7 +14,7 @@ const colors = {
     pink: 0xe9ac9e, rose: 0xa55c60, wood: 0x91634a, bark: 0x6e5040,
     leaf: 0x638754, path: 0xbba788, milk: 0xfff5df, eye: 0x30241e
 };
-export const diveEntry = { x: 10.15, z: 16.95 };
+export const diveEntry = { x: 10.4, z: 18.18 };
 
 export const places = {
     ...parks,
@@ -25,7 +25,7 @@ export const places = {
         label: [carouselGround.x, 5.7, carouselGround.z], action: "骑木马" },
     dock: { name: "云湾码头", x: 8.15, z: 15.4, label: [9.4, 1.8, 15.4], action: "开小船" },
     airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" },
-    fishing: { name: "湖边钓鱼", x: 10.7, z: 14.9, label: [10.7, 2.5, 14.9], action: "抛下鱼线" },
+    fishing: { name: "湖边钓鱼", x: 10.8, z: 13, label: [10.8, 2.5, 13], action: "抛下鱼线" },
     dive: { name: "水下探索", x: diveEntry.x, z: diveEntry.z, label: [diveEntry.x, 2.6, diveEntry.z], action: "戴上氧气罩" }
 };
 
@@ -33,8 +33,23 @@ export const spawn = { x: 0, z: 16.7 };
 export const lake = { x: 22, z: 16, rx: 14, rz: 12.5 };
 export const dockPoint = { x: 10.05, z: 15.7 };
 export const inLake = (x, z, margin = 0) => ((x - lake.x) / (lake.rx - margin)) ** 2 + ((z - lake.z) / (lake.rz - margin)) ** 2 < 1;
-const onPier = (x, z) => (x >= 6.4 && x <= 9.45 && Math.abs(z - 15.4) <= 1.17) ||
-    (x >= 9.25 && x <= 11.25 && Math.abs(z - 16.15) <= 1.52);
+const onPier = (x, z) => (x >= 6.4 && x <= 8.66 && Math.abs(z - 15.4) <= 1.05) ||
+    (x >= 7.72 && x <= 8.66 && z >= 13 && z <= 18.18) ||
+    (x >= 8.25 && x <= 11.15 && (Math.abs(z - 13) <= .79 || Math.abs(z - 18.18) <= .79));
+// Walkable shores use the same ellipse as the water and walking collision.
+export function byLake(x, z) {
+    return inLake(x, z, -2.15) && (!inLake(x, z) || onPier(x, z));
+}
+export function atBerth(x, z) {
+    return x >= 6.4 && x <= 8.66 && Math.abs(z - 15.4) <= 1.05;
+}
+export function fishingSpot(x, z) {
+    // Stand where the child stopped. Near the harbour cast past the planks and boat.
+    const harbour = x < 11.3 && Math.abs(z - 16) < 6;
+    const yaw = harbour ? 0 : Math.atan2(z - lake.z, lake.x - x);
+    const reach = harbour && z > 11.45 && z < 19.65 ? Math.max(3.95, 12.78 - x) : 3.95;
+    return { x, y: onPier(x, z) ? .032 : walkHeight(x, z), z, yaw, reach };
+}
 const wheelCenter = { x: 12, z: -1.1 };
 const wheelDeck = { front: 4.63, back: 2.51, width: 2.63, stepDepth: .36, stepRise: .074, steps: 3 };
 const treehouse = { x: -16, z: 2.25, radius: 3.17, width: 1.58, turn: TAU * 1.25, rise: 6.32, steps: 71 };
@@ -1075,39 +1090,62 @@ function boatWake(outside) {
 function buildHarbor(outside, kit, glowing, planks) {
     const { mesh, group, bar, batch } = kit;
     const pier = group(outside, 6.4, 0, 15.4);
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 11; i++) {
         const x = .10 + i * .221;
         batch(pier, "box", planks[i % planks.length], x, -.058, 0, .211, .17, 2.32 + Math.sin(i * 2.4) * .035);
         for (const z of [-.94, .94]) batch(pier, "sphere", 0x574538, x, .028, z, .019, .007, .018);
     }
-    for (const x of [.14, 1.46, 2.89]) {
+    for (const x of [.14, 1.16]) {
         for (const z of [-1.06, 1.06]) {
             mesh(pier, "cylinder", colors.bark, x, -.18, z, .115, 1.44, .115, true);
             mesh(pier, "sphere", colors.cream, x, .57, z, .120, .075, .120);
         }
     }
-    for (const x of [.14, 1.46]) {
+    for (const x of [.14]) {
         const rope = new T.QuadraticBezierCurve3(new T.Vector3(x, .46, -1.06),
             new T.Vector3(x + .71, .20, -1.068), new T.Vector3(x + 1.34, .46, -1.06));
         mesh(pier, new T.TubeGeometry(rope, 16, .022, 6), 0xcbb590, 0, 0, 0, 1, 1, 1);
     }
-    for (const x of [2.38, 2.78]) mesh(pier, "rod", 0x58625d, x, .11, -.57, .049, .16, .049);
-    mesh(pier, "rounded", 0x58625d, 2.58, .182, -.57, .55, .086, .091);
+    for (const x of [2.02, 2.32]) mesh(pier, "rod", 0x58625d, x, .11, -.57, .049, .16, .049);
+    mesh(pier, "rounded", 0x58625d, 2.17, .182, -.57, .55, .086, .091);
     mesh(pier, "rounded", colors.darkTeal, .31, 1.34, -1.17, .82, .34, .14);
     mesh(pier, heart(.122), colors.cream, .31, 1.35, -1.09, 1, 1, 1);
     bar(pier, [.31,.10,-1.17], [.31,1.46,-1.17], .043, colors.bark);
 
-    const diveDeck = group(outside, diveEntry.x, 0, diveEntry.z - .80);
-    for (let i = -2; i <= 2; i++) {
-        batch(diveDeck, "box", planks[(i + 2) % planks.length], i * .37, -.055, 0, .34, .16, 1.82);
+    // Two short piers leave the central berth free for the boat.
+    for (const spot of [places.fishing, places.dive]) {
+        const deck = group(outside, 8, 0, spot.z);
+        const side = spot === places.dive ? 1 : -1;
+        for (let i = 0; i < 16; i++) {
+            const x = -.43 + i * .249;
+            batch(deck, "box", planks[i % planks.length], x, -.06, 0, .238, .17, 1.92);
+            for (const z of [-.78, .78]) batch(deck, "sphere", colors.bark, x, .03, z, .018, .006, .018);
+        }
+        for (let i = 0; i < (side === 1 ? 3 : 2); i++) {
+            batch(deck, "box", planks[i], .18, -.06, -side * (1.07 + i * .22), 1.31, .17, .21);
+        }
+        for (const x of [-.41, 1.34, 3.26]) {
+            mesh(deck, "cylinder", colors.bark, x, -.31, side * .85, .105, 1.31, .105);
+            mesh(deck, "sphere", colors.cream, x, .35, side * .85, .115, .065, .115);
+        }
+        if (side === 1) {
+            for (const x of [1.91, 2.82]) {
+                bar(deck, [x,.03,.79], [x,.68,.79], .038, colors.cream);
+                bar(deck, [x,.68,.79], [x,.68,1.22], .038, colors.cream);
+                bar(deck, [x,.68,1.22], [x,-.68,1.22], .038, colors.cream);
+            }
+            for (const y of [-.27,.05]) bar(deck, [1.91,y,1.22], [2.82,y,1.22], .05, colors.teal);
+            const buoy = group(deck, .38, .55, .72);
+            for (let i=0;i<8;i++) {
+                mesh(buoy, new T.TorusGeometry(.33,.092,7,7,TAU/8), i%2 ? 0xff6532 : colors.milk,
+                    0, 0, 0, 1, 1, 1).rotation.z = i * TAU / 8;
+            }
+        } else {
+            mesh(deck, "cylinder", colors.teal, 1.23,.20,-.50,.23,.36,.23);
+            mesh(deck, new T.TorusGeometry(.227,.029,7,24), colors.cream,1.23,.38,-.50,1,1,1).rotation.x=Math.PI/2;
+            mesh(deck, "sphere", 0xff522d,1.26,.38,-.55,.082,.11,.082);
+        }
     }
-    for (const x of [-.87, .87]) {
-        mesh(diveDeck, "cylinder", colors.bark, x, -.14, 0, .105, 1.25, .105, true);
-        bar(diveDeck, [x, .18, -.73], [x, .93, -.73], .041, colors.cream);
-        bar(diveDeck, [x, .18, .73], [x, .93, .73], .041, colors.cream);
-    }
-    bar(diveDeck, [-.87, .93, -.73], [.87, .93, -.73], .041, colors.cream);
-    mesh(diveDeck, "box", glowing, 0, .78, -.73, .72, .10, .06);
 
     const boat = group(outside, dockPoint.x, -.06, dockPoint.z);
     const hull = new T.Shape();
@@ -1162,7 +1200,7 @@ function buildHarbor(outside, kit, glowing, planks) {
         const strap = mesh(lifebuoy, "rounded", colors.milk, Math.cos(angle) * .164, Math.sin(angle) * .164, .016, .069, .049, .040);
         strap.rotation.z = angle;
     }
-    const dockRope = new T.QuadraticBezierCurve3(new T.Vector3(8.99, .187, 14.83),
+    const dockRope = new T.QuadraticBezierCurve3(new T.Vector3(8.65, .187, 14.83),
         new T.Vector3(9.38, .087, 14.65), new T.Vector3(9.66, .49, 14.99));
     const mooring = mesh(outside, new T.TubeGeometry(dockRope, 18, .017, 6), 0xd6c19d, 0, 0, 0, 1, 1, 1);
     return { boat, tiller, mooring, wake: boatWake(outside) };
@@ -1671,42 +1709,6 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
     return { root, animate };
 }
 
-function buildFish(outside, kit) {
-    const { group, mesh } = kit;
-    const root = group(outside);
-    const fish = [];
-    const colors = [0xf4a261, 0xffd166, 0x6ec6c8, 0xf28f8f, 0xe5f2c9];
-    const positions = [
-        [15.2, -1.08, 14.4], [16.8, -1.34, 15.8], [18.9, -1.62, 14.2], [21.1, -1.22, 17.4],
-        [25.5, -2.42, 16.7], [28.2, -1.64, 20.5], [18.7, -2.62, 22.1], [12.9, -1.94, 20.8],
-        [24.4, -2.9, 11.8], [30.1, -1.9, 15.1], [20.3, -2.35, 24.9], [15.8, -1.58, 11.7]
-    ];
-    for (const [i, [x, y, z]] of positions.entries()) {
-        const node = group(root, x, y, z);
-        const body = mesh(node, "sphere", colors[i % colors.length], 0, 0, 0, .34, .13, .09);
-        body.rotation.y = Math.PI / 2;
-        mesh(node, "cone", colors[i % colors.length], -.32, 0, 0, .15, .11, .15).rotation.z = -Math.PI / 2;
-        mesh(node, "sphere", 0xfff4cf, .245, .045, -.052, .028, .028, .022);
-        node.rotation.y = i % 2 ? Math.PI : 0;
-        fish.push({ node, x, y, z, phase: i * 1.71, speed: .55 + i % 4 * .08, radius: .45 + i % 3 * .18 });
-    }
-    root.visible = false;
-    return {
-        get visible() { return root.visible; },
-        set visible(value) { root.visible = value; },
-        update(dt, time) {
-            if (!root.visible) return;
-            for (const item of fish) {
-                const angle = time * item.speed + item.phase;
-                item.node.position.x = item.x + Math.sin(angle) * item.radius;
-                item.node.position.z = item.z + Math.cos(angle * .73) * item.radius * .72;
-                item.node.position.y = item.y + Math.sin(angle * 1.3) * .08;
-                item.node.rotation.y = Math.atan2(Math.cos(angle) * item.radius, -Math.sin(angle * .73) * item.radius * .72);
-            }
-        }
-    };
-}
-
 export function createWorld(scene, boy) {
     const seasons = createSeasons(scene);
     const kit = modeling(seasons);
@@ -1721,7 +1723,6 @@ export function createWorld(scene, boy) {
     const treasureTrail = buildTreasureTrail(outside, kit);
     const aircraft = buildAirfield(outside, kit, glowing, planks);
     const park = buildParks(outside, kit, glowing);
-    const fish = buildFish(outside, kit);
     const roomSurfaces = roomMaterials(kit.random, planks);
     const rooms = {
         castle: buildRoom(scene, kit, glowing, building, roomSurfaces, false),
@@ -1742,6 +1743,6 @@ export function createWorld(scene, boy) {
     instanceParts(harbor.boat);
     kit.flush();
     seasons.setSeason(0);
-    return { outside, seasons, ...landscape, ...harbor, aircraft, park, fish, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
+    return { outside, seasons, ...landscape, ...harbor, aircraft, park, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

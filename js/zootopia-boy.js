@@ -61,7 +61,7 @@ export function parseBoy(buffer) {
 }
 
 export async function loadBoy() {
-    const url = new URL("../models/zootopia-boy.glb?v=1", import.meta.url);
+    const url = new URL("../models/zootopia-boy.glb?v=2", import.meta.url);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
@@ -85,7 +85,8 @@ export function boyAnimator({ root, clips }) {
     // Only the local pose is animated, so a jump never gains a second vertical offset.
     return function animate(time, dt, pace, seated, turning, jump, mode) {
         const airborne = jump && jump.progress < 1;
-        if (seated || airborne || pace > .08) {
+        const waterPose = mode === "fishing" ? "fish" : mode === "dive" ? "swim" : null;
+        if (waterPose || seated || airborne || pace > .08) {
             waveLeft = 0;
             waveDelay = 8;
         } else if (jump) {
@@ -97,7 +98,8 @@ export function boyAnimator({ root, clips }) {
             }
         }
         waveLeft = Math.max(0, waveLeft - dt);
-        const next = seated ? "sit" : airborne ? "jump" : pace > .08 ? "walk" : waveLeft > 0 ? "wave" : "idle";
+        actions.swim.timeScale = .55 + Math.min(pace, 1);
+        const next = waterPose ? waterPose : seated ? "sit" : airborne ? "jump" : pace > .08 ? "walk" : waveLeft > 0 ? "wave" : "idle";
         actions.walk.timeScale = T.MathUtils.clamp(pace, .36, 1.48);
         if (airborne) actions.jump.time = jump.progress * actions.jump.getClip().duration;
         for (const name in actions) {

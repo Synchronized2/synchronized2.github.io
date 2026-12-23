@@ -210,3 +210,88 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     .zoo-places button { min-height: 40px; }
     .zoo .zoo-dismiss { top: 4px; right: 6px; }
 }
+
+/* Keep the playfield clear around the line, diver and touch controls. */
+.zoo[data-lake] h1, .zoo[data-lake] #zoo-hunt, .zoo[data-lake] #zoo-companion,
+.zoo[data-lake="dive"] :is(#zoo-weather, #zoo-season) { display: none; }
+.zoo[data-lake] #zoo-place { margin-top: 6px; color: #fff9d9; font-weight: 700; }
+.zoo[data-lake] .zoo-actions button, .zoo-depth button {
+    min-height: 44px;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.zoo[data-lake="fishing"] .zoo-actions { left: 0; right: 0; transform: none; width: 100%; justify-content: center; }
+.zoo[data-lake="fishing"] #zoo-action:not(:disabled) { background: #b73b24; border-color: #ffda83; }
+.zoo-depth {
+    position: absolute;
+    bottom: max(100px, calc(env(safe-area-inset-bottom) + 89px));
+    right: max(18px, env(safe-area-inset-right));
+    display: grid;
+    gap: 9px;
+}
+.zoo .zoo-depth button {
+    background: #103855de;
+    color: white;
+    border-color: #acf9ffab;
+    touch-action: none;
+}
+.zoo-depth button:active { background: #087588; }
+#zoo-pearl {
+    position: absolute;
+    left: 50%;
+    top: max(22px, env(safe-area-inset-top));
+    transform: translateX(-50%);
+    border-radius: 24px;
+    padding: 9px 17px;
+    border: 1px solid #fdffe388;
+    background: #093c5bcf;
+    color: #fff3c3;
+    box-shadow: 0 4px 18px #15506435;
+    font-size: 15px;
+    font-weight: bold;
+    pointer-events: none;
+    white-space: nowrap;
+}
+@media (max-width: 920px) {
+    #zoo-pearl { top: max(84px, calc(env(safe-area-inset-top) + 74px)); font-size: 14px; }
+    .zoo[data-lake] .zoo-tools { max-width: 53%; }
+    .zoo[data-lake="dive"] .zoo-actions { width: calc(100% - 116px); padding-inline: 4px; gap: 4px; }
+    .zoo[data-lake="dive"] .zoo-actions button { padding-inline: 8px; }
+}
+@media (max-height: 510px) {
+    #zoo-pearl { top: max(12px, env(safe-area-inset-top)); left: 39%; }
+    .zoo-depth { bottom: 79px; }
+}
+
+.zoo-shore {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    bottom: max(99px, calc(env(safe-area-inset-bottom) + 89px));
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+.zoo-shore button {
+    min-height: 46px;
+    color: white;
+    background: #285947;
+    box-shadow: 0 3px 14px #10293b55;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.zoo-shore button:hover { background: #397659; }
+.zoo-shore button:last-child { background: #145672; }
+.zoo-shore button:last-child:hover { background: #1c7495; }
+.zoo-shore span { font-size: 18px; vertical-align: middle; }
+@media (pointer: coarse) {
+    .zoo-shore { bottom: max(126px, calc(env(safe-area-inset-bottom) + 104px)); }
+}
+@media (pointer: coarse) and (max-height: 510px) {
+    .zoo-shore { bottom: max(77px, calc(env(safe-area-inset-bottom) + 62px)); left: auto; right: 14px; transform: none; }
+}
