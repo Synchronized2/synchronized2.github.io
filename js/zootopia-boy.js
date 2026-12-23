@@ -63,7 +63,7 @@ export function parseBoy(buffer) {
 }
 
 export async function loadCharacter(id = "boy") {
-    const file = id === "boy" ? "zootopia-boy.glb?v=4" : "zootopia-" + id + ".glb?v=3";
+    const file = id === "boy" ? "zootopia-boy.glb?v=5" : "zootopia-" + id + ".glb?v=4";
     const url = new URL("../models/" + file, import.meta.url);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);

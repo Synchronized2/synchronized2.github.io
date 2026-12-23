@@ -435,8 +435,8 @@ for(const s of [-1,1]) {
 // Family-specific silhouette details keep the three characters distinct
 // while sharing the same mobile-friendly rig and vertex-painted material.
 if (variant === "father") {
-    sweep(head,0x33343b,[[0,1.02,.175],[0,1.00,.205],[0,.978,.222]],.012,12,6);
-    ball(head,0xb7bec6,0,.991,.237,.035,.052,.018,10,6);
+    // Keep the father clean-shaven. His identity comes from the short hair,
+    // dark glasses and white zip sweater rather than a beard silhouette.
 } else if (variant === "mother") {
     for (const s of [-1,1]) {
         lock([[s*.29,1.58,.04],[s*.36,1.48,.02],[s*.39,1.31,.03],[s*.37,1.14,.045]],.095,2,[s,0,.2]);
