@@ -1563,6 +1563,12 @@ function buildBoy(scene, kit, model) {
     return { root, animate };
 }
 
+  function buildFamilyNPC(scene, kit, model, scale = 1) {
+      const actor = buildBoy(scene, kit, model);
+      actor.root.scale.setScalar(scale);
+      return actor;
+  }
+
 function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f9689) {
     const { mesh, group, bar } = kit;
     const root = group(scene);
@@ -1709,7 +1715,7 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
     return { root, animate };
 }
 
-export function createWorld(scene, boy) {
+export function createWorld(scene, boy, family = {}) {
     const seasons = createSeasons(scene);
     const kit = modeling(seasons);
     const outside = kit.group(scene);
@@ -1730,15 +1736,19 @@ export function createWorld(scene, boy) {
     };
     const sculpture = rabbitMeshes(kit.random);
     const player = boy ? buildBoy(scene, kit, boy) : buildRabbit(scene, kit, sculpture);
-    const residents = [
-        { name: "栗栗", x: 2.44, z: 14.06, rabbit: buildRabbit(outside, kit, sculpture, 0x85a683, 0xb87b66), wave: 0 },
-        { name: "棉棉", x: -12.4, z: 5.75, rabbit: buildRabbit(outside, kit, sculpture, 0xa398bb, 0xe3b47b), wave: 0 }
+    const familySpawns = [
+        { id: "father", name: "爸爸", x: 2.44, z: 14.06, yaw: -.36, scale: 1 },
+        { id: "mother", name: "妈妈", x: 12, z: 3.85, yaw: Math.PI, scale: .98 },
+        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, scale: .72 }
     ];
-    for (const [i, resident] of residents.entries()) {
-        resident.rabbit.root.position.set(resident.x, walkHeight(resident.x, resident.z), resident.z);
-        resident.rabbit.root.scale.setScalar(i ? .78 : .86);
-        resident.rabbit.root.rotation.y = i ? .98 : -.36;
-    }
+    const residents = familySpawns.flatMap(spec => {
+        const model = family[spec.id];
+        if (!model) return [];
+        const actor = buildFamilyNPC(outside, kit, model, spec.scale);
+        actor.root.position.set(spec.x, walkHeight(spec.x, spec.z), spec.z);
+        actor.root.rotation.y = spec.yaw;
+        return [{ id: spec.id, name: spec.name, x: spec.x, z: spec.z, actor, wave: 0, attached: false }];
+    });
     instanceParts(outside);
     instanceParts(harbor.boat);
     kit.flush();

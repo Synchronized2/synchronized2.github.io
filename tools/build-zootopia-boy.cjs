@@ -10,8 +10,25 @@ const clamp = x => Math.min(1, Math.max(0, x));
 const smooth = (x, a, b) => T.MathUtils.smoothstep(x, a, b);
 const rgb = c => c.isColor ? c.clone() : new T.Color(c);
 const sideName = s => s < 0 ? "Right" : "Left";
-const skin = 0xffbd9c, pink = 0xee7798, lightPink = 0xffb4c7, cream = 0xfff8ee;
-const hair = 0x40251f, frame = 0x221f27, gold = 0xffb52c;
+const variant = process.argv[2] || "boy";
+const profiles = {
+    boy: { skin: 0xffbd9c, sweater: 0xee7798, sweaterLight: 0xffb4c7, pants: 0xfff8ee,
+        hair: 0x40251f, frame: 0x221f27, gold: 0xffb52c, cord: 0xb51a2c, pendant: 0xf5a318,
+        bodyScale: 1.13, headScale: .79, chin: 1.19 },
+    father: { skin: 0xffbd9c, sweater: 0xf0eee9, sweaterLight: 0xffffff, pants: 0xe9e6df,
+        hair: 0x38251f, frame: 0x22232b, gold: 0xb9c0c8, cord: 0xf0eee9, pendant: 0xf0eee9,
+        bodyScale: 1.17, headScale: .76, chin: 1.20 },
+    mother: { skin: 0xffbd9c, sweater: 0xf28daa, sweaterLight: 0xffc1d1, pants: 0xfffaf5,
+        hair: 0x754532, frame: 0xfff8f1, gold: 0xf0b65f, cord: 0xf28daa, pendant: 0xf28daa,
+        bodyScale: 1.10, headScale: .78, chin: 1.18 },
+    sister: { skin: 0xffbd9c, sweater: 0xf48cad, sweaterLight: 0xffc3d2, pants: 0xf18db0,
+        hair: 0x4a2d26, frame: 0xfff8f1, gold: 0xffb52c, cord: 0x9c2437, pendant: 0xf5a318,
+        bodyScale: .88, headScale: .84, chin: 1.06 }
+};
+const profile = profiles[variant] || profiles.boy;
+const modelName = variant === "boy" ? "Boy" : variant[0].toUpperCase() + variant.slice(1);
+const skin = profile.skin, pink = profile.sweater, lightPink = profile.sweaterLight, cream = profile.pants;
+const hair = profile.hair, frame = profile.frame, gold = profile.gold;
 
 const bones = [], byName = {};
 function bone(name, parent, x, y, z = 0, spread = 0) {
@@ -160,11 +177,11 @@ for (const f of [-1,1]) for (const col of [-1,1]) for(const strand of [-1,1]) {
     sweep(torso, strand<0 ? 0xffb3c5 : 0xffb9cc,path,.015,30,6,.79);
 }
 for(const s of [-1,1]) {
-    sweep(torso,0xb51a2c,[[s*.113,1.014,.011],[s*.108,.989,.10],[s*.082,.943,.156],
+    sweep(torso,profile.cord,[[s*.113,1.014,.011],[s*.108,.989,.10],[s*.082,.943,.156],
         [s*.04,.862,.186],[0,.799,.2]],.009,12);
 }
 ball(torso,gold,0,.803,.201,.019,.019,.019);
-ball(torso,0xf5a318,0,.744,.209,.052,.052,.016,16,8);
+ball(torso,profile.pendant,0,.744,.209,.052,.052,.016,16,8);
 loop(torso,0xffde68,0,.744,.219,.046,.046,.006);
 for(let i=0;i<5;i++) ball(torso,0xffeb96,.018*sin(i*tau/5),.744+.018*cos(i*tau/5),.225,.011,.014,.005,7,4,-i*tau/5);
 ball(torso,0xfff0b2,0,.744,.231,.01,.01,.005,8,4);
@@ -356,8 +373,26 @@ for(const s of [-1,1]) {
         .068,3,[s,0,-.5]);
 }
 
+// Family-specific silhouette details keep the three characters distinct
+// while sharing the same mobile-friendly rig and vertex-painted material.
+if (variant === "father") {
+    sweep(head,0x33343b,[[0,1.02,.175],[0,1.00,.205],[0,.978,.222]],.012,12,6);
+    ball(head,0xb7bec6,0,.991,.237,.035,.052,.018,10,6);
+} else if (variant === "mother") {
+    for (const s of [-1,1]) {
+        lock([[s*.29,1.58,.04],[s*.36,1.48,.02],[s*.39,1.31,.03],[s*.37,1.14,.045]],.095,2,[s,0,.2]);
+        lock([[s*.33,1.53,-.01],[s*.41,1.39,-.015],[s*.40,1.23,.01]],.06,4,[s,0,.1]);
+    }
+} else if (variant === "sister") {
+    for (const s of [-1,1]) {
+        ball(head,hair,s*.37,1.59,.01,.105,.13,.105,12,8);
+        lock([[s*.30,1.64,.10],[s*.37,1.56,.13],[s*.39,1.43,.10]],.072,1,[s,0,.3]);
+    }
+    ball(torso,0xfffaf4,.19,.79,.216,.085,.075,.018,12,7);
+}
+
 // Resize the rest pose and its bind matrices together. Feet remain on the ground.
-const bodyScale=1.13, headScale=.79, chin=1.19;
+const bodyScale=profile.bodyScale, headScale=profile.headScale, chin=profile.chin;
 for(let i=0;i<xyz.length;i+=3) {
     const face=i>=faceStart;
     xyz[i]*=face?headScale:.92;
@@ -380,12 +415,12 @@ geometry.computeVertexNormals();
 geometry.computeBoundingBox();
 if (xyz.length/3 >= 65536 || xyz.some(x=>!Number.isFinite(x))) throw Error("Invalid geometry");
 const model = {
-    asset:{ version:"2.0", generator:"Stonebridge | Zootopia boy" }, scene:0,
+    asset:{ version:"2.0", generator:"Stonebridge | Zootopia "+variant }, scene:0,
     scenes:[{name:"Stonebridge",nodes:[0,bones.length]}],
     nodes:bones.map(b=>({
         name:b.name,translation:b.position.toArray(),rotation:b.quaternion.toArray(),
         ...(b.children.length?{children:b.children.map(child=>bones.indexOf(child))}:{})
-    })).concat({name:"Boy",mesh:0,skin:0}),
+    })).concat({name:modelName,mesh:0,skin:0}),
     materials:[{name:"Painted knit",pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.74}}],
     bufferViews:[],accessors:[],animations:[]
 };
@@ -400,7 +435,7 @@ function append(data,type,attributes={}) {
     size+=data.byteLength+pad;
     return model.accessors.push({componentType,bufferView,count,type,...attributes})-1;
 }
-model.skins=[{name:"BoyRig",joints:bones.map((b,i)=>i),skeleton:0,
+model.skins=[{name:modelName+"Rig",joints:bones.map((b,i)=>i),skeleton:0,
     inverseBindMatrices:append(Float32Array.from(inverse.flatMap(m=>m.toArray())),"MAT4")}];
 const attributes={
     POSITION:append(geometry.attributes.position.array,"VEC3",{
@@ -413,7 +448,7 @@ const attributes={
 const elements=append(Uint16Array.from(indices),"SCALAR");
 for (const i of Object.values(attributes)) model.bufferViews[model.accessors[i].bufferView].target=34962;
 model.bufferViews[model.accessors[elements].bufferView].target=34963;
-model.meshes=[{name:"Boy",primitives:[{attributes,indices:elements,material:0}]}];
+model.meshes=[{name:modelName,primitives:[{attributes,indices:elements,material:0}]}];
 function clip(name,duration,frames) {
     const channels=[], samplers=[], rotations=[];
     const samples=Array.from({length:frames+1},(_,i)=>i/frames);
@@ -500,5 +535,6 @@ const glb=Buffer.concat([u32(0x46546c67,2,28+Buffer.byteLength(json)+size,Buffer
     Buffer.from(json),u32(size,0x004e4942),...chunks]);
 const dir=path.resolve(__dirname,"../models");
 fs.mkdirSync(dir,{recursive:true});
-fs.writeFileSync(path.join(dir,"zootopia-boy.glb"),glb);
-console.log({bytes:glb.length,vertices:xyz.length/3,triangles:indices.length/3,joints:bones.length});
+const output=variant === "boy" ? "zootopia-boy.glb" : "zootopia-"+variant+".glb";
+fs.writeFileSync(path.join(dir,output),glb);
+console.log({variant,output,bytes:glb.length,vertices:xyz.length/3,triangles:indices.length/3,joints:bones.length});

@@ -70,13 +70,15 @@ const species=[
     ["桃花扇尾鱼",0xff6794,0xffe4cc,0xce3667],
     ["柠檬灯鱼",0xffce24,0xfffea3,0xff8723]
 ];
-const shapes=[];
-export function makeFish(parent,kind) {
+const shapes=new Map();
+export function makeFish(parent,kind,quality={}) {
     const [name,body,belly,fin]=species[kind];
-    if (!shapes[kind]) {
+    const detail=quality.low ? "low" : quality.mobile ? "mobile" : "full";
+    const key=kind+":"+detail;
+    if (!shapes.has(key)) {
         const parts=new T.Group(), fan=new T.Group();
         const height=[.19,.243,.215,.17][kind];
-        const geo=new T.SphereGeometry(1,32,16);
+        const geo=new T.SphereGeometry(1,detail==="low"?16:detail==="mobile"?22:32,detail==="low"?9:detail==="mobile"?12:16);
         const pos=geo.attributes.position, rgb=[];
         for (let i=0;i<pos.count;i++) {
             const x=pos.getX(i),y=pos.getY(i);
@@ -99,17 +101,17 @@ export function makeFish(parent,kind) {
             ball(fan,body,-.114,.054*s,.001,.13,.046,.031).rotation.z=-.49*s;
         }
         ball(parts,belly,.397,-.033,0,.028,.019,.049);
-        shapes[kind]=[bake(parts),bake(fan)];
+        shapes.set(key,[bake(parts),bake(fan)]);
     }
     const root=group(parent);
     root.name=name;
-    root.add(shapes[kind][0].clone());
+    root.add(shapes.get(key)[0].clone());
     const tail=group(root,-.348);
-    tail.add(shapes[kind][1].clone());
+    tail.add(shapes.get(key)[1].clone());
     return {root,tail,name};
 }
 
-export function createFishing(scene,player,play) {
+export function createFishing(scene,player,play,quality={}) {
     const rig=group(scene);
     const hand=player.getObjectByName("RightHand");
     const pole=group(rig);
@@ -147,7 +149,7 @@ export function createFishing(scene,player,play) {
         ring.rotation.x=-Math.PI/2;
         return ring;
     });
-    const fish=species.map((_,i)=>makeFish(rig,i));
+    const fish=species.map((_,i)=>makeFish(rig,i,quality));
     let stage,age,count=0,catchFish,portrait=0,castLength=3.95;
     const head=player.getObjectByName("Head");
     const water=-.305, smooth=t=>T.MathUtils.smoothstep(t,0,1);

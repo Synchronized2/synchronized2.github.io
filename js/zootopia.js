@@ -1,8 +1,8 @@
-import { loadBoy } from "./zootopia-boy.js?v=2";
-import { createFishing } from "./zootopia-lake.js?v=1";
-import { createDive } from "./zootopia-dive.js?v=1";
+import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=3";
+import { createFishing } from "./zootopia-lake.js?v=2";
+import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=6";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=7";
 import { airfield, createFlight } from "./zootopia-flight.js?v=4";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -51,11 +51,15 @@ const daylight = seasons.map(({ sky, zenith, fill, sun }) => ({ ...weather[0], s
 
 async function begin() {
     T.ColorManagement.legacyMode = false;
-    const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    const mobileDevice = matchMedia("(pointer: coarse)").matches || innerWidth < 720;
+    const limitedDevice = mobileDevice &&
+        (Number(navigator.deviceMemory || 8) <= 4 || Number(navigator.hardwareConcurrency || 8) <= 4);
+    const quality = { mobile: mobileDevice, low: limitedDevice };
+    const renderer = new T.WebGLRenderer({ canvas, antialias: !limitedDevice, powerPreference: "high-performance" });
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = .86;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !limitedDevice;
     renderer.shadowMap.type = T.PCFShadowMap;
 
     const scene = new T.Scene();
@@ -68,7 +72,7 @@ async function begin() {
     const sun = new T.DirectionalLight(weather[0].color, weather[0].sun);
     sun.position.set(-23, 28, 14);
     sun.castShadow = true;
-    const shadowSize = innerWidth < 700 ? 1024 : 2048;
+    const shadowSize = limitedDevice ? 512 : mobileDevice ? 768 : 2048;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.radius = 2.1;
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 29, bottom: -29, near: 1, far: 72 });
@@ -90,7 +94,8 @@ async function begin() {
         console.warn("男孩模型暂时无法加载，本次使用小兔。", error);
         return null;
     });
-    const world = createWorld(scene, boy);
+    const familyLoad = await loadFamilyNPCs();
+    const world = createWorld(scene, boy, familyLoad.models);
     const seasonEffects = world.seasons;
     const player = world.player.root;
     let fishing, dive, shoreReturn;
@@ -108,8 +113,7 @@ async function begin() {
     const touchKeys = new Map();
     const stick = { id: null, x: 0, y: 0, reach: 0, horizontal: 0, forward: 0 };
     let companion = null;
-    let companionFollow = false;
-    let companionAttached = false;
+    const followers = new Set();
     let activeParkId = null;
     const stamps = new Set();
     const storageKey = "zootopia-guide-v1";
@@ -155,6 +159,8 @@ async function begin() {
     let boatPitch = 0;
     let chimeAt = -Infinity;
     let chimeAudio;
+    let ambience = null;
+    let ambienceMode = "";
     let elapsed = 0;
     let clock = performance.now();
     let messageUntil = 0;
@@ -217,31 +223,47 @@ async function begin() {
         touchKeys.clear();
         releaseStick();
     }
-    function attachCompanion(parent, x = .72, y = .08, z = -.18, scale = .56) {
-        if (!companion) return;
-        parent.add(companion.rabbit.root);
-        companion.rabbit.root.position.set(x, y, z);
-        companion.rabbit.root.rotation.set(0, 0, 0);
-        companion.rabbit.root.scale.setScalar(scale);
-        companionAttached = true;
+    function followedResidents() {
+        return world.residents.filter(resident => followers.has(resident));
+    }
+    function attachCompanion(parent, x = .72, y = .08, z = -.18, scale = .56, slots = null) {
+        const list = followedResidents();
+        if (!list.length) return;
+        const positions = slots || list.map((_, i) => [x + (i % 2 ? -.82 : .82), y, z + Math.floor(i / 2) * .78]);
+        list.forEach(resident => { resident.attached = false; });
+        list.forEach((resident, i) => {
+            if (!positions[i]) return;
+            const [px, py, pz] = positions[i];
+            parent.add(resident.actor.root);
+            resident.actor.root.position.set(px, py, pz);
+            resident.actor.root.rotation.set(0, 0, 0);
+            resident.actor.root.scale.setScalar(scale);
+            resident.attached = true;
+        });
+        if (list.length > positions.length) {
+            const waiting = list.slice(positions.length).map(resident => resident.name).join("、");
+            notice(waiting + "先在原地等候，座位空出后再一起玩。", 4);
+        }
     }
     function detachCompanion(x, z) {
-        if (!companion || !companionAttached) return;
-        world.outside.add(companion.rabbit.root);
-        companion.rabbit.root.position.set(x, walkHeight(x, z), z);
-        companion.rabbit.root.scale.setScalar(.86);
-        companion.rabbit.root.rotation.y = Math.PI;
-        companionAttached = false;
+        const list = followedResidents().filter(resident => resident.attached);
+        list.forEach((resident, i) => {
+            world.outside.add(resident.actor.root);
+            const px = x - 1.05 - (i % 2) * .82;
+            const pz = z + .72 + Math.floor(i / 2) * .72;
+            resident.actor.root.position.set(px, walkHeight(px, pz), pz);
+            resident.actor.root.scale.setScalar(resident.id === "sister" ? .72 : .98);
+            resident.actor.root.rotation.y = Math.PI;
+            resident.attached = false;
+        });
     }
     function setCompanion(resident) {
         if (!resident) return;
-        if (companion && companion !== resident && companionAttached) {
-            detachCompanion(player.position.x - 1.2, player.position.z + .8);
-        }
         companion = resident;
-        companionFollow = true;
+        if (followers.has(resident)) followers.delete(resident);
+        else followers.add(resident);
         companionButton.hidden = false;
-        companionButton.textContent = resident.name + "休息一下";
+        companionButton.textContent = followers.has(resident) ? resident.name + "休息一下" : resident.name + "跟着我";
     }
     function openPanel(panel, trigger) {
         clearInput();
@@ -286,12 +308,12 @@ async function begin() {
         get("actions").hidden = false;
         enableSound();
         companion = null;
-        companionFollow = false;
-        companionAttached = false;
+        followers.clear();
+        world.residents.forEach(resident => { resident.attached = false; });
         companionButton.hidden = true;
         canvas.focus({ preventScroll: true });
         orientCamera();
-        notice(treasures[foundStars] ? "去石桥南岸找栗栗，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
+        notice(treasures[foundStars] ? "去湖边和家人打个招呼，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
         updateInterface();
     }
     startButton.addEventListener("click", start);
@@ -304,9 +326,10 @@ async function begin() {
     });
     companionButton.addEventListener("click", () => {
         if (!companion) return;
-        companionFollow = !companionFollow;
-        companionButton.textContent = companionFollow ? companion.name + "休息一下" : companion.name + "跟着我";
-        notice(companionFollow ? companion.name + "会跟着你走。" : companion.name + "在原地等你。");
+        if (followers.has(companion)) followers.delete(companion);
+        else followers.add(companion);
+        companionButton.textContent = followers.has(companion) ? companion.name + "休息一下" : companion.name + "跟着我";
+        notice(followers.has(companion) ? companion.name + "会跟着你走。" : companion.name + "在原地等你。");
     });
     get("center").addEventListener("click", () => {
         orientCamera();
@@ -364,6 +387,7 @@ async function begin() {
         walkYaw = 0;
         player.rotation.set(0, walkYaw, 0);
         mode = "walk";
+        setAmbientMode("walk");
         clearInput();
         orientCamera(id);
         updateCamera(1, true);
@@ -387,11 +411,47 @@ async function begin() {
     function canMoor(distance) {
         return distance <= 2.5 && Math.abs(boatSpeed) <= 1.25;
     }
+    function setAmbientMode(nextMode) {
+        if (!ambience || ambienceMode === nextMode) return;
+        ambienceMode = nextMode;
+        const settings = {
+            walk: [0.018, 920], boat: [0.028, 620], fishing: [0.036, 1280],
+            dive: [0.062, 520], flight: [0.010, 760], park: [0.014, 840]
+        }[nextMode] || [0, 800];
+        const now = chimeAudio.currentTime;
+        ambience.gain.gain.cancelScheduledValues(now);
+        ambience.gain.gain.linearRampToValueAtTime(settings[0], now + .24);
+        ambience.filter.frequency.cancelScheduledValues(now);
+        ambience.filter.frequency.linearRampToValueAtTime(settings[1], now + .24);
+    }
     function enableSound() {
         if (!window.AudioContext) return;
         try {
             chimeAudio ??= new window.AudioContext();
             chimeAudio.resume().catch(() => {});
+            if (!ambience) {
+                const length = Math.max(1, Math.floor(chimeAudio.sampleRate * 2.4));
+                const buffer = chimeAudio.createBuffer(1, length, chimeAudio.sampleRate);
+                const data = buffer.getChannelData(0);
+                let last = 0;
+                for (let i = 0; i < length; i++) {
+                    last = last * .985 + (Math.random() * 2 - 1) * .15;
+                    data[i] = last;
+                }
+                const source = chimeAudio.createBufferSource();
+                source.buffer = buffer;
+                source.loop = true;
+                const filter = chimeAudio.createBiquadFilter();
+                filter.type = "lowpass";
+                filter.frequency.value = 900;
+                filter.Q.value = .35;
+                const gain = chimeAudio.createGain();
+                gain.gain.value = 0;
+                source.connect(filter).connect(gain).connect(chimeAudio.destination);
+                source.start();
+                ambience = { filter, gain };
+            }
+            setAmbientMode(mode);
         } catch {}
     }
     function playNotes(pitches, interval = .14, volumeLevel = .09) {
@@ -438,6 +498,7 @@ async function begin() {
         passenger = false;
         shoreReturn = null;
         mode = "walk";
+        setAmbientMode("walk");
         clearInput();
         updateCamera(1, true);
         updateInterface();
@@ -460,19 +521,20 @@ async function begin() {
         clearInput();
         enableSound();
         mode = kind;
+        setAmbientMode(kind);
         park.dataset.lake = mode;
         messageUntil = 0;
         get("status").hidden = true;
         sway = 0;
         if (kind === "fishing") {
-            fishing ??= createFishing(scene, player, playNotes);
+            fishing ??= createFishing(scene, player, playNotes, quality);
             const spot = fishingSpot(player.position.x, player.position.z);
             player.position.set(spot.x, spot.y, spot.z);
             player.rotation.set(0, Math.PI / 2 + spot.yaw, 0);
             fishing.cast(spot.yaw, spot.reach);
             get("keys").textContent = "浮漂动了就按 E 收线　·　再按 E 放生　·　Esc 收竿";
         } else {
-            dive ??= createDive(player, playNotes);
+            dive ??= createDive(player, playNotes, quality);
             dive.enter();
             get("keys").textContent = "WASD 游动　·　空格上浮　·　C 下潜　·　拖动观察　·　E 回岸";
             playNotes([523,392,330],.12,.045);
@@ -527,8 +589,8 @@ async function begin() {
         } else if (room && hint === "hearth") {
             notice("炉火把房间照暖了。");
         } else if (hint === "resident") {
-            if (companion === nearbyResident && companionFollow) {
-                companionFollow = false;
+            if (followers.has(nearbyResident)) {
+                followers.delete(nearbyResident);
                 companionButton.textContent = nearbyResident.name + "跟着我";
                 notice(nearbyResident.name + "先在这里等你。", 3.5);
             } else {
@@ -541,8 +603,10 @@ async function begin() {
             enterRoom(hint);
         } else if (hint === "wheel") {
             mode = "wheel";
+            setAmbientMode("park");
             world.wheel.cabins[0].seat.add(player);
-            if (companionFollow) attachCompanion(world.wheel.cabins[0].seat, .55, .1, .18, .53);
+            if (followers.size) attachCompanion(world.wheel.cabins[0].seat, .55, .1, .18, .53,
+                [[-.55,.1,.18],[.55,.1,.18]]);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.68);
@@ -552,8 +616,10 @@ async function begin() {
             stamp("wheel");
         } else if (hint === "carousel") {
             mode = "carousel";
+            setAmbientMode("park");
             world.carousel.rider.seat.add(player);
-            if (companionFollow) attachCompanion(world.carousel.rider.seat, .62, .08, .12, .53);
+            if (followers.size) attachCompanion(world.carousel.rider.seat, .62, .08, .12, .53,
+                [[-.56,.08,.12],[.56,.08,.12]]);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.73);
@@ -565,8 +631,10 @@ async function begin() {
             updateCamera(1, true);
         } else if (hint === "airfield") {
             mode = "flight";
+            setAmbientMode("flight");
             world.aircraft.seat.add(player);
-            if (companionFollow) attachCompanion(world.aircraft.seat, .72, .05, -.35, .53);
+            if (followers.size) attachCompanion(world.aircraft.seat, .72, .05, -.35, .53,
+                [[-.48,.05,-.35],[.48,.05,-.35]]);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.63);
@@ -579,7 +647,8 @@ async function begin() {
             mode = "boat";
             world.mooring.visible = false;
             world.boat.add(player);
-            if (companionFollow) attachCompanion(world.boat, .72, .47, -.08, .53);
+            if (followers.size) attachCompanion(world.boat, .72, .47, -.08, .53,
+                [[-.62,.47,.02],[.62,.47,.02],[0,.47,.72]]);
             player.position.set(0, .47, -.58);
             player.rotation.set(0, 0, 0);
             clearInput();
@@ -590,12 +659,14 @@ async function begin() {
         } else if (places[hint]?.ride) {
             activeParkId = hint;
             mode = "park";
+            setAmbientMode("park");
             const seat = world.park.board(hint);
             seat.add(player);
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
             player.scale.setScalar(.66);
-            if (companionFollow) attachCompanion(seat);
+            if (followers.size) attachCompanion(seat, .62, .08, .12, .53,
+                [[-.56,.08,.12],[.56,.08,.12]]);
             clearInput();
             updateCamera(1, true);
             notice("出发啦，沿途看看风景。");
@@ -658,8 +729,8 @@ async function begin() {
             if (distance < best) { best = distance; id = key; }
         }
         if (!id) {
-            nearbyResident = world.residents.find(({ rabbit }) =>
-                Math.hypot(x - rabbit.root.position.x, z - rabbit.root.position.z) < 1.85);
+            nearbyResident = world.residents.find(({ actor }) =>
+                Math.hypot(x - actor.root.position.x, z - actor.root.position.z) < 1.85);
             if (nearbyResident) return "resident";
         }
         return id;
@@ -676,7 +747,7 @@ async function begin() {
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "chime" ? "听风铃" :
-                hint === "resident" ? (companion === nearbyResident && companionFollow ?
+                hint === "resident" ? (followers.has(nearbyResident) ?
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
         if (action !== lastAction) {
             actionButton.textContent = action;
@@ -1150,7 +1221,8 @@ async function begin() {
         const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
         camera.aspect = width / height;
         updateFieldOfView();
-        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.55, Math.sqrt(2300000 / (width * height))));
+        const pixelCap = quality.low ? 1.05 : quality.mobile ? 1.3 : 1.55;
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt(2300000 / (width * height))));
         renderer.setSize(width, height, false);
         if (mode === "intro") {
             introControls = [get("hunt").parentElement, get("weather").parentElement, startButton, get("overview"), get("hint")]
@@ -1266,14 +1338,16 @@ async function begin() {
         if (!room) {
             world.treasureTrail.update(dt, elapsed, foundStars);
             for (const [i, resident] of world.residents.entries()) {
-                const actor = resident.rabbit.root;
-                if (resident === companion && mode !== "walk") {
-                    resident.rabbit.animate(elapsed, dt, 0, true, 0, null, 0);
+                const actor = resident.actor.root;
+                if (mode !== "walk") {
+                    resident.actor.animate(elapsed, dt, 0, resident.attached, 0, null, 0);
                     continue;
                 }
-                if (resident === companion && companionFollow) {
-                    const targetX = player.position.x - Math.sin(walkYaw) * 1.58;
-                    const targetZ = player.position.z - Math.cos(walkYaw) * 1.58;
+                if (followers.has(resident)) {
+                    const order = [...followers].indexOf(resident);
+                    const row = Math.floor(order / 2), side = order % 2 ? 1 : -1;
+                    const targetX = player.position.x - Math.sin(walkYaw) * (1.55 + row * .82) + Math.cos(walkYaw) * side * (.58 + row * .12);
+                    const targetZ = player.position.z - Math.cos(walkYaw) * (1.55 + row * .82) - Math.sin(walkYaw) * side * (.58 + row * .12);
                     const gap = Math.hypot(targetX - actor.position.x, targetZ - actor.position.z);
                     if (gap > .38 && canWalk(targetX, targetZ)) {
                         actor.position.x = T.MathUtils.damp(actor.position.x, targetX, 4.2, dt);
@@ -1283,7 +1357,7 @@ async function begin() {
                     const face = Math.atan2(player.position.x - actor.position.x, player.position.z - actor.position.z);
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
-                    resident.rabbit.animate(elapsed, dt, gap > .42 ? .64 : .08, false, 0, null, 0);
+                    resident.actor.animate(elapsed, dt, gap > .42 ? .64 : .08, false, 0, null, 0);
                     continue;
                 }
                 const dx = player.position.x - actor.position.x;
@@ -1298,7 +1372,7 @@ async function begin() {
                     actor.position.z = T.MathUtils.damp(actor.position.z, resident.z + Math.cos(pace) * .31, 1.9, dt);
                 }
                 resident.wave = T.MathUtils.damp(resident.wave, close ? 1 : 0, 7, dt);
-                resident.rabbit.animate(elapsed, dt, .28 * (1 - resident.wave), false, 0, null, resident.wave);
+                resident.actor.animate(elapsed, dt, .28 * (1 - resident.wave), false, 0, null, resident.wave);
             }
         }
         if (room) {
@@ -1405,6 +1479,10 @@ async function begin() {
             stamp("photo");
         }, "image/png");
     });
+    if (familyLoad.failures.length) {
+        const names = familyLoad.failures.map(({ id }) => ({ father: "爸爸", mother: "妈妈", sister: "妹妹" }[id] || id));
+        get("hint").textContent = "家庭角色未加载：" + names.join("、") + "。请刷新后重试。";
+    }
     startButton.textContent = "从石桥出发";
     startButton.disabled = false;
     resize();

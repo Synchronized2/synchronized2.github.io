@@ -1,4 +1,4 @@
-import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=1";
+import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=2";
 const T=window.THREE;
 const { cos,sin }=Math;
 const { clamp,lerp }=T.MathUtils;
@@ -9,7 +9,7 @@ const sandY=(x,z)=>.16*sin(.7*x+.4*z)+.13*cos(z*.9)+.1*sin(x*1.73-z*.63);
 
 // Shared ripples across the lake ceiling and the sand. The colour ramps here
 // are authored in display space, independent of the park's day/night cycle.
-function water(scene,clock) {
+function water(scene,clock,quality={}) {
     const uniforms={t:clock};
     const vertexShader=`
         varying vec3 p;
@@ -28,7 +28,8 @@ function water(scene,clock) {
         vec3 waterColor(vec3 dir){
             return mix(vec3(.025,.22,.45),vec3(.12,.75,.81),smoothstep(-.53,.4,dir.y));
         }`;
-    const floor=new T.PlaneGeometry(64,64,150,150).rotateX(-Math.PI/2);
+    const segments=quality.low ? 86 : quality.mobile ? 112 : 150;
+    const floor=new T.PlaneGeometry(64,64,segments,segments).rotateX(-Math.PI/2);
     const attr=floor.attributes.position;
     for(let i=0;i<attr.count;i++) attr.setY(i,sandY(attr.getX(i),attr.getZ(i)));
     mesh(scene,floor,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:waves+`
@@ -41,7 +42,7 @@ function water(scene,clock) {
             float fog=smoothstep(1.3,19.,length(ray));
             gl_FragColor=vec4(mix(col,waterColor(normalize(ray)),fog),1.);
         }`}));
-    mesh(scene,new T.SphereGeometry(53,36,20),new T.ShaderMaterial({
+    mesh(scene,new T.SphereGeometry(53,quality.low ? 24 : quality.mobile ? 30 : 36,quality.low ? 14 : quality.mobile ? 17 : 20),new T.ShaderMaterial({
         uniforms,side:T.BackSide,vertexShader,fragmentShader:waves+`
         void main(){
             vec3 d=normalize(p-cameraPosition);
@@ -66,7 +67,8 @@ function water(scene,clock) {
             }`
     });
     const plane=new T.PlaneGeometry(1,1);
-    for(const [x,z,w] of [[-4,-5,2.6],[-2,-5,.94],[-1,-6,.56],[4,-9,4],[7,-2,1.2],[-8,2,3.4],[0,9,2],[3,10,.7]]) {
+    const shafts=[[-4,-5,2.6],[-2,-5,.94],[-1,-6,.56],[4,-9,4],[7,-2,1.2],[-8,2,3.4],[0,9,2],[3,10,.7]];
+    for(const [x,z,w] of shafts.slice(0,quality.low ? 5 : quality.mobile ? 6 : shafts.length)) {
         mesh(scene,plane,rays,x,4.6,z,w,10,1).rotation.z=.44;
     }
 }
@@ -119,7 +121,8 @@ function garden(scene,random) {
         const a=i*tau/46, r=15.3+random()*1.4;
         stone(r*cos(a),0,r*sin(a),2.1+random(),2.3+random()*4.8,2.5,rockTint());
     }
-    for(let i=0;i<480;i++) {
+    const stoneCount=quality.low ? 280 : quality.mobile ? 360 : 480;
+    for(let i=0;i<stoneCount;i++) {
         const x=random()*26-13,z=random()*26-13,y=sandY(x,z);
         const w=.056+.25*random();
         stone(x,y,z,w,w*.68,w*.8,random()<.35?0xe6b992:rockTint());
@@ -149,7 +152,8 @@ function garden(scene,random) {
         for(let j=0;j<3;j++) ball(arm,0xffb547,.095+j*.09,.073,0,.024);
     }
     ball(star,0xff7633,0,.045,0,.16,.066,.16);
-    for(let i=0;i<98;i++) {
+    const plantCount=quality.low ? 62 : quality.mobile ? 82 : 98;
+    for(let i=0;i<plantCount;i++) {
         const a=random()*tau,r=3.6+random()*10.8;
         const x=r*cos(a),z=r*sin(a),y=sandY(x,z);
         if ((Math.abs(x)<2.2 && z>-5) || sites.some(([u,v])=>Math.hypot(x-u,z-v)<1.65)) continue;
@@ -240,12 +244,13 @@ function equipment(player) {
     return visible=>gear.forEach(o=>o.visible=visible);
 }
 
-function wildlife(scene,random) {
+function wildlife(scene,random,quality={}) {
     const fish=[];
+    const scale=quality.low ? .68 : quality.mobile ? .84 : 1;
     for (const [kind,x,y,z,n] of [[0,-1.88,2.34,2.02,5],[1,2.4,2.6,.9,6],[2,-3.4,3.2,-5.4,6],
         [3,5,1.76,-4.2,5],[0,0,4.3,-8,7],[1,4.6,2.7,7.2,5],[3,-6,1.82,6,5],[2,-8,3.1,-.55,4]]) {
-        for(let i=0;i<n;i++) {
-            const f=makeFish(scene,kind);
+        for(let i=0;i<Math.max(2,Math.round(n*scale));i++) {
+            const f=makeFish(scene,kind,quality);
             f.root.scale.setScalar(.64+random()*.71);
             fish.push({...f,x,y:y+.82*random(),z:z+1.6*random(),phase:i*tau/n,dir:kind%2?1:-1});
         }
@@ -324,7 +329,7 @@ function pearl(scene,x,z) {
 
 // A separate scene keeps the opaque lake surface, weather and town out of
 // the underwater view. The original player and skeleton move between roots.
-export function createDive(player,play) {
+export function createDive(player,play,quality={}) {
     let seed=841;
     const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const scene=new T.Scene();
@@ -334,8 +339,8 @@ export function createDive(player,play) {
     sun.position.set(-6,9,4);
     scene.add(sun);
     const clock=garden(scene,random);
-    water(scene,clock);
-    const swim=wildlife(scene,random);
+    water(scene,clock,quality);
+    const swim=wildlife(scene,random,quality);
     const pearls=sites.map(([x,z])=>pearl(scene,x,z));
     const diver=group(scene),suit=group(diver),pos=diver.position;
     const gear=equipment(player);

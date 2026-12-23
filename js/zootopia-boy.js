@@ -60,17 +60,35 @@ export function parseBoy(buffer) {
     return { root, clips };
 }
 
-export async function loadBoy() {
-    const url = new URL("../models/zootopia-boy.glb?v=2", import.meta.url);
+export async function loadCharacter(id = "boy") {
+    const file = id === "boy" ? "zootopia-boy.glb?v=2" : "zootopia-" + id + ".glb?v=1";
+    const url = new URL("../models/" + file, import.meta.url);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
         const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw Error("Boy GLB HTTP " + response.status);
+        if (!response.ok) throw Error(id + " GLB HTTP " + response.status);
         return parseBoy(await response.arrayBuffer());
     } finally {
         clearTimeout(timeout);
     }
+}
+
+export async function loadBoy() {
+    return loadCharacter("boy");
+}
+
+export async function loadFamilyNPCs() {
+    const models = {};
+    const failures = [];
+    await Promise.all(["father", "mother", "sister"].map(async id => {
+        try { models[id] = await loadCharacter(id); }
+        catch (error) {
+            failures.push({ id, error });
+            console.error("家庭 NPC 模型加载失败", id, error);
+        }
+    }));
+    return { models, failures };
 }
 
 export function boyAnimator({ root, clips }) {
@@ -108,6 +126,20 @@ export function boyAnimator({ root, clips }) {
             action.setEffectiveWeight(weight < .001 ? 0 : weight);
         }
         mixer.update(dt);
+        // Layer very small secondary motion over the authored clips. The
+        // mixer writes the base pose every frame, so these offsets never
+        // accumulate and remain safe when actions blend between states.
+        if (!waterPose && !seated && !airborne) {
+            const idle = actions.idle?.weight || 0;
+            const moving = Math.max(idle, actions.walk?.weight || 0);
+            const head = root.getObjectByName("Head");
+            const chest = root.getObjectByName("Chest");
+            if (head) {
+                head.rotation.y += Math.sin(time * .57) * .014 * idle;
+                head.rotation.z += Math.sin(time * 1.13 + .7) * .009 * moving;
+            }
+            if (chest) chest.rotation.x += Math.sin(time * 1.65) * .006 * moving;
+        }
         const land = (jump?.landing || 0) ** 2;
         // Align the boy to the existing bench heights without moving the game anchor.
         const sit = actions.sit.weight;
