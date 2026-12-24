@@ -164,17 +164,31 @@ export function parseBoy(buffer) {
 }
 
 export async function loadCharacter(id = "boy") {
-    const file = "characterkit-" + ({ boy: "boy", father: "father", mother: "mother", sister: "sister" }[id] || id) + ".glb?v=2";
-    const url = new URL("../models/" + file, import.meta.url);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    try {
-        const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw Error(id + " CharacterKit GLB HTTP " + response.status);
-        return parseCharacterGLB(await response.arrayBuffer());
-    } finally {
-        clearTimeout(timeout);
+    const name = ({ boy: "boy", father: "father", mother: "mother", sister: "sister" }[id] || id);
+    let lastError;
+    // A single failed cached response should not permanently remove a family
+    // member. Vary the retry URL so the service worker and browser cache both
+    // get a fresh chance to fetch the GLB.
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const url = new URL("../models/characterkit-" + name + ".glb", import.meta.url);
+        url.searchParams.set("v", "3");
+        url.searchParams.set("characterRetry", String(attempt));
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 30000);
+        try {
+            const response = await fetch(url, { signal: controller.signal, cache: "reload" });
+            if (!response.ok) throw Error(id + " CharacterKit GLB HTTP " + response.status);
+            const buffer = await response.arrayBuffer();
+            if (buffer.byteLength < 20) throw Error(id + " CharacterKit GLB is empty");
+            return parseCharacterGLB(buffer);
+        } catch (error) {
+            lastError = error;
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 180 * (attempt + 1)));
+        } finally {
+            clearTimeout(timeout);
+        }
     }
+    throw lastError || Error(id + " CharacterKit GLB unavailable");
 }
 
 export async function loadBoy() {
@@ -183,13 +197,15 @@ export async function loadBoy() {
 
 export async function loadFamilyNPCs() {
     const models = {}, failures = [];
-    await Promise.all(["father", "mother", "sister"].map(async id => {
+    // Parse one family model at a time. This avoids three large synchronous
+    // GLB decodes competing for the mobile main thread during cold start.
+    for (const id of ["father", "mother", "sister"]) {
         try { models[id] = await loadCharacter(id); }
         catch (error) {
             failures.push({ id, error });
             console.error("家庭 NPC 模型加载失败", id, error);
         }
-    }));
+    }
     return { models, failures };
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v50-zootopia-family-ride-system";
+const CACHE_NAME = "solar-system-v51-characterkit-family-models";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -25,15 +25,15 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=5",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=8",
-    "./js/zootopia-world.js?v=8",
-    "./js/zootopia-boy.js?v=3",
+    "./js/zootopia.js?v=10",
+    "./js/zootopia-world.js?v=10",
+    "./js/zootopia-boy.js?v=5",
     "./js/zootopia-lake.js?v=2",
     "./js/zootopia-dive.js?v=2",
-    "./models/zootopia-boy.glb?v=3",
-    "./models/zootopia-father.glb?v=2",
-    "./models/zootopia-mother.glb?v=2",
-    "./models/zootopia-sister.glb?v=2",
+    "./models/characterkit-boy.glb?v=3",
+    "./models/characterkit-father.glb?v=3",
+    "./models/characterkit-mother.glb?v=3",
+    "./models/characterkit-sister.glb?v=3",
     "./js/zootopia-art.js?v=3",
     "./js/zootopia-flight.js?v=5",
     "./js/zootopia-carousel.js?v=4",
@@ -91,6 +91,13 @@ self.addEventListener("fetch", (event) => {
             }
             return response;
         }));
+        return;
+    }
+    // CharacterKit retries deliberately bypass every old browser/SW response.
+    // A transient or truncated GLB must get a real network attempt instead of
+    // being served again from the previous runtime cache.
+    if (requestUrl.origin === self.location.origin && requestUrl.searchParams.has("characterRetry")) {
+        event.respondWith(fetch(event.request, { cache: "reload" }));
         return;
     }
     const isTexture = requestUrl.origin === self.location.origin && requestUrl.pathname.includes("/images/textures/");
