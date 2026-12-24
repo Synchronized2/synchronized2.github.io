@@ -249,7 +249,11 @@ export function canWalk(x, z) {
         const entryDirection = Math.sign(park.entry) || 1;
         const alongEntry = ((x - park.cx) * (park.x - park.cx) + (z - park.cz) * (park.z - park.cz)) / entryLength;
         const acrossEntry = Math.abs((x - park.cx) * (park.z - park.cz) - (z - park.cz) * (park.x - park.cx)) / entryLength;
-        const entryGate = acrossEntry < 1.72 && entryDirection * alongEntry >= Math.abs(park.entry) - .75 &&
+        // The flower field is reached from the diagonal west trail. Give its
+        // entrance a wider meadow gate so the trail does not terminate at an
+        // invisible wall before the hot-air balloon platform.
+        const gateWidth = park === parks.balloon ? 8.2 : 1.72;
+        const entryGate = acrossEntry < gateWidth && entryDirection * alongEntry >= Math.abs(park.entry) - .75 &&
             entryDirection * alongEntry <= park.radius * 1.08;
         if (rideDistance < park.radius * .78 && entryDistance > 2.45 && !entryGate) return false;
     }

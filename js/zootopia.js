@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=5";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=9";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=10";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
