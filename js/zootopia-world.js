@@ -1679,6 +1679,16 @@ function buildBoy(scene, kit, model, targetHeight = null) {
     const root = kit.group(scene);
     const contact = contactShadow(root, kit.mesh);
     const pose = boyAnimator(model);
+    // The CharacterKit Sit clip keeps the feet on the ground, while its
+    // pelvis is authored for a low chair. Six-One Castle's sofa has a
+    // higher cushion, so raise only the upper body when the room player is
+    // seated and counter the offset on both thigh bones. The lower legs
+    // stay at their authored ground contact instead of floating with the
+    // whole character.
+    const pelvis = model.root.getObjectByName("Pelvis");
+    const thighLeft = model.root.getObjectByName("Thigh.L");
+    const thighRight = model.root.getObjectByName("Thigh.R");
+    const roomSofaPelvisLift = .42;
     const baseScale = targetHeight && model?.height ? targetHeight / model.height : 1;
     root.userData.baseScale = baseScale;
     root.scale.setScalar(baseScale);
@@ -1690,6 +1700,11 @@ function buildBoy(scene, kit, model, targetHeight = null) {
         contact.scale.set(1.18 + lift * .42, .84 + lift * .28, 1);
         contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
         pose(time, dt, pace, seated, turning, jump, mode);
+        if (mode === "walk" && seated) {
+            if (pelvis) pelvis.position.y += roomSofaPelvisLift;
+            if (thighLeft) thighLeft.position.y -= roomSofaPelvisLift;
+            if (thighRight) thighRight.position.y -= roomSofaPelvisLift;
+        }
     }
     return { root, animate, baseScale };
 }

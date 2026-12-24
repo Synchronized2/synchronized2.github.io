@@ -169,6 +169,7 @@ async function begin() {
     let towerArrived = false;
     let towerReturn = null;
     let roomSeated = false;
+    let roomSeatReturn = null;
     let elapsed = 0;
     let clock = performance.now();
     let messageUntil = 0;
@@ -497,6 +498,7 @@ async function begin() {
         const waiting = followedResidents().length;
         room = id;
         roomSeated = false;
+        roomSeatReturn = null;
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
@@ -528,6 +530,7 @@ async function begin() {
         const destination = room;
         room = null;
         roomSeated = false;
+        roomSeatReturn = null;
         player.position.set(place.x, 0, place.z + .42);
         walkYaw = 0;
         player.rotation.y = walkYaw;
@@ -846,7 +849,23 @@ async function begin() {
                 notice(interactive.tvOn ? "电视打开了，正在播放《云上小镇》！" : "电视关掉了，房间安静下来。", 3.5);
             }
         } else if (room && hint === "sofa") {
-            roomSeated = !roomSeated;
+            const roomOrigin = world.rooms[room].room.position.x;
+            if (!roomSeated) {
+                roomSeatReturn = { x: player.position.x, z: player.position.z, yaw: walkYaw };
+                // The sofa's cushion is rotated with the sofa. Put the character
+                // on its centre line, with the back toward the cushion backrest.
+                player.position.set(roomOrigin + 4.42, .045, .10);
+                walkYaw = -Math.PI / 2;
+                player.rotation.y = walkYaw;
+                roomSeated = true;
+            } else {
+                const returnPosition = roomSeatReturn || { x: roomOrigin + 3.62, z: .10, yaw: -Math.PI / 2 };
+                player.position.set(returnPosition.x, .045, returnPosition.z);
+                walkYaw = returnPosition.yaw;
+                player.rotation.y = walkYaw;
+                roomSeatReturn = null;
+                roomSeated = false;
+            }
             world.rooms[room].interactive.sofaPulse = roomSeated ? 1 : 0;
             notice(roomSeated ? "坐到沙发上歇一会儿。移动或再按 E 就会站起来。" : "站起来啦。", 3.5);
         } else if (hint === "resident") {
@@ -1212,7 +1231,16 @@ async function begin() {
             turning = T.MathUtils.damp(turning, 0, 11, dt);
             return;
         }
-        if (room) roomSeated = false;
+        if (room && roomSeated) {
+            // Move to the clear space in front of the sofa before applying
+            // movement, since the sofa collision volume blocks its cushion.
+            player.position.x = world.rooms[room].room.position.x + 3.62;
+            player.position.z = .10;
+            roomSeated = false;
+            roomSeatReturn = null;
+            player.position.y = .045;
+            world.rooms[room].interactive.sofaPulse = 0;
+        }
         const dx = (Math.cos(cameraYaw) * horizontal - Math.sin(cameraYaw) * forward) / Math.max(1, length);
         const dz = (-Math.sin(cameraYaw) * horizontal - Math.cos(cameraYaw) * forward) / Math.max(1, length);
         const p = player.position;
