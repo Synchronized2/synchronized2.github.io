@@ -11,6 +11,7 @@ const APP_SHELL = [
     "./images/beijing-preview.webp",
     "./js/beijing.js",
     "./js/beijing-world.js",
+    "./js/beijing-tower.js",
     "./js/beijing-kit.js",
     "./js/beijing-park.js",
     "./js/beijing-guide.js",

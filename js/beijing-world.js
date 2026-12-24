@@ -7,6 +7,7 @@ import { buildLand } from "./beijing-lands.js";
 import { buildStudio } from "./beijing-studios.js";
 import { buildSpinner } from "./beijing-spinners.js";
 import { buildExperience } from "./beijing-experiences.js";
+import { buildTower } from "./beijing-tower.js";
 
 const T = window.THREE;
 const {box, cyl, ball, beam, group, sign, glow, batch} = kit;
@@ -35,7 +36,7 @@ function paving(scene, random) {
     for (let i=0; i<12000; i++) disc(random()*208-104,random()*208-104,random()*1.7,i%2?"#254d3310":"#dddf8111");
     for (const s of sites) {
         if (s.type === "gate") continue;
-        ctx.fillStyle = ["#ddd2ba","#c6bac1","#a0a9ad","#d8b495","#ad9980","#a6a1a0","#b09e7e","#e8c093"][s.area];
+        ctx.fillStyle = ["#ddd2ba","#c6bac1","#a0a9ad","#d8b495","#ad9980","#a6a1a0","#b09e7e","#e8c093","#b0d7d8"][s.area];
         ctx.fillRect(s.x-8,s.z-9,16,10);
         disc(s.x,s.z,5.2,"#e4caa8");
     }
@@ -337,6 +338,8 @@ export function buildWorld(scene) {
             ride.duration = {water:14,castle:20,kungfu:21}[id];
         } else if (type==="studio") {
             ride = buildStudio(area,id,kit);
+        } else if (type==="tower") {
+            ride = buildTower(area,kit);
         } else if (type==="spin") {
             area.position.z -= 7.6;
             oval(x,z-7.6,6.1);

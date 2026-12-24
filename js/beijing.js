@@ -57,7 +57,7 @@ function startPark() {
     });
     let mode="intro", current=null, nearest=sites[0], nearby=null, area=0, hour=0;
     let yaw=0, pitch=.31, distance=6.7, jump=0, velocity=0, elapsed=0;
-    let first=false, rideTime=0, progress=0, lift=.35, liftGoal=.35, step=0;
+    let first=false, rideTime=0, progress=0, lift=.35, liftGoal=.35, step=0, towerArrived=false;
     let prev=performance.now(), messageUntil=0, snapshot=false, lost=false;
 
     function resize() {
@@ -100,7 +100,7 @@ function startPark() {
         visit(site);
         if(complete) {
             const all=guide.stamp(site);
-            message(all ? "七大景区全部打卡完成！" : "已盖章 · "+site.name);
+            message(all ? "全部游玩项目打卡完成！" : "已盖章 · "+site.name);
         }
     }
     function locate() {
@@ -132,6 +132,7 @@ function startPark() {
         current=nearby;
         switchMode("ride");
         step=rideTime=progress=0;
+        towerArrived=false;
         const {id,name,type}=current;
         const ride=world.rides.get(id);
         first=!(["water","film","raptor","castle"].includes(id)||type==="spin");
@@ -178,7 +179,7 @@ function startPark() {
     get("action").onclick=interact;
     get("view").onclick=()=>{first=!first;viewText();};
     get("lift").onclick=()=>changeLift(liftGoal>.5 ? .05 : .98);
-    get("exit").onclick=()=>finish(false);
+    get("exit").onclick=()=>finish(current?.id==="tower" && progress>=1);
     get("jump").onclick=leap;
     get("map").onclick=()=>openGuide(true);
     get("book").onclick=()=>openGuide(false);
@@ -229,10 +230,11 @@ function startPark() {
         return Math.hypot(a.x-b.x,a.y-b.y);
     };
     canvas.onpointerdown=e=>{
-        if(mode!=="walk")return;
+        if(mode!=="walk" && !(mode==="ride" && current?.id==="tower"))return;
         canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     };
     canvas.onpointermove=e=>{
+        if(mode!=="walk" && !(mode==="ride" && current?.id==="tower"))return;
         const p=pointers.get(e.pointerId);
         if(!p) return;
         if(pointers.size===1){
@@ -285,7 +287,7 @@ function startPark() {
             if(r<1.8) aim.addScaledVector(new T.Vector3(-dx,-Math.sin(pitch),-dz),2);
         }else{
             const ride=world.rides.get(current.id);
-            ride.camera(progress,first,eye,aim,up);
+            ride.camera(progress,first,eye,aim,up,yaw,pitch,distance);
             fov=first?71:55;
             if(ride.sequence) fov=Math.max(51,2*Math.atan(.72/camera.aspect)*180/Math.PI);
         }
@@ -323,7 +325,11 @@ function startPark() {
             progress=ride.sequence ? step/ride.sequence.length : Math.min(1,rideTime/ride.duration);
             get("time").value=progress;
             lift=lerp(lift,liftGoal,1-Math.exp(-2*dt));
-            if(progress>=1)finish(true);
+            if(progress>=1 && current.id==="tower" && !towerArrived) {
+                towerArrived=true;
+                message("已到达第 99 层，拖动视角环看游乐园，按结束体验返回",5);
+            }
+            if(progress>=1 && !ride.holdAtEnd)finish(true);
         }
         world.update(elapsed,current?.id,progress,lift);
         positionCamera();

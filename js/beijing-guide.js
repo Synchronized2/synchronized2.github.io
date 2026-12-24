@@ -15,7 +15,7 @@ function drawPlan(canvas, player, yaw) {
         ctx.arc(...point(x,z),r,0,2*Math.PI);
         ctx.fill();
     }
-    const colors=["#f1ddad","#efd19e","#abbee0","#ffbf9d","#9ed0da","#c5bbd6","#97c59d","#ffe594"];
+    const colors=["#f1ddad","#efd19e","#abbee0","#ffbf9d","#9ed0da","#c5bbd6","#97c59d","#ffe594","#8ed4d9"];
     for (let i=0;i<450;i++) disc(Math.sin(i*2.37)*90,Math.cos(i*6.9)*93+10,5+i%6,"#79a97455");
     for (const {x,z,area} of sites) disc(x,z-7,area===0 ? 68 : 86,colors[area]);
     ctx.lineJoin = ctx.lineCap = "round";
