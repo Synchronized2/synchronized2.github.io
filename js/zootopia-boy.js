@@ -197,11 +197,20 @@ export function boyAnimator({ root, clips }) {
     const mixer = new T.AnimationMixer(root);
     const actions = {};
     for (const clip of clips) {
-        actions[clip.name] = mixer.clipAction(clip).setEffectiveWeight(clip.name === "idle" ? 1 : 0).play();
+        const action = mixer.clipAction(clip).setEffectiveWeight(clip.name === "idle" ? 1 : 0).play();
+        // CharacterKit's Sit clip is authored as a short transition into the
+        // chair pose. The default AnimationMixer loop would replay that
+        // transition forever, making riders stand up and sit down repeatedly.
+        // Hold the final seated pose until the ride changes state.
+        if (clip.name === "sit" || clip.name === "jump") {
+            action.setLoop(T.LoopOnce, 1);
+            action.clampWhenFinished = true;
+        }
+        actions[clip.name] = action;
     }
     if (actions.jump) actions.jump.paused = true;
     const has = name => !!actions[name];
-    let waveDelay = 1.4, waveLeft = 0;
+    let waveDelay = 1.4, waveLeft = 0, activeAction = "idle";
     // The parent Object3D owns world movement, collision, jumping and seat
     // attachments. CharacterKit clips only pose the local rig.
     return function animate(time, dt, pace, seated, turning, jump, mode) {
@@ -223,6 +232,10 @@ export function boyAnimator({ root, clips }) {
         const next = waterPose && has(waterPose) ? waterPose : seated && has("sit") ? "sit" :
             airborne && has("jump") ? "jump" : pace > .08 && has("walk") ? "walk" :
             waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0];
+        if (next !== activeAction && (next === "sit" || next === "jump")) {
+            actions[next].reset().play();
+        }
+        activeAction = next;
         if (has("walk")) actions.walk.timeScale = T.MathUtils.clamp(pace, .36, 1.48);
         if (airborne && has("jump")) actions.jump.time = jump.progress * actions.jump.getClip().duration;
         for (const name in actions) {

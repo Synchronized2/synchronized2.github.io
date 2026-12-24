@@ -246,7 +246,7 @@ async function begin() {
         companionButton.hidden = true;
     }
     function updateFamilyButtons() {
-        familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive";
+        familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive" || !!room;
         const residentById = new Map(world.residents.map(resident => [resident.id, resident]));
         familyButtons.forEach(button => {
             const resident = residentById.get(button.dataset.resident);
@@ -488,6 +488,7 @@ async function begin() {
     });
 
     function enterRoom(id) {
+        const waiting = followedResidents().length;
         room = id;
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
@@ -502,6 +503,7 @@ async function begin() {
         updateFieldOfView();
         updateCamera(1, true);
         stamp(id);
+        if (waiting) notice("家人在门口等候，你先进去看看吧。", 3.8);
     }
     function leaveRoom() {
         const place = places[room];
@@ -702,6 +704,7 @@ async function begin() {
             get("keys").textContent = "WASD 游动　·　空格上浮　·　C 下潜　·　拖动观察　·　E 回岸";
             playNotes([523,392,330],.12,.045);
         }
+        if (followedResidents().length) notice("家人在岸边等候，回来后会继续跟着你。", 3.8);
         orientCamera();
         updateCamera(1, true);
         canvas.focus({preventScroll:true});
