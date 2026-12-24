@@ -250,7 +250,8 @@ async function begin() {
         companionButton.hidden = true;
     }
     function updateFamilyButtons() {
-        familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive" || !!room;
+        familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive" ||
+            mode === "tower" || mode === "towerDeck" || !!room;
         const residentById = new Map(world.residents.map(resident => [resident.id, resident]));
         familyButtons.forEach(button => {
             const resident = residentById.get(button.dataset.resident);
@@ -526,6 +527,7 @@ async function begin() {
     }
     function enterTower() {
         if (mode !== "walk" || jump.progress < 1 || !world.tower) return;
+        const waiting = followedResidents().length;
         towerReturn = { position: player.position.clone(), walkYaw, cameraYaw, tilt, zoom };
         towerProgress = 0;
         towerStart = elapsed;
@@ -538,7 +540,8 @@ async function begin() {
         world.tower.update(elapsed, towerProgress);
         updateFieldOfView();
         updateCamera(1, true);
-        notice("外置玻璃电梯开始上升，沿途可以看见整座游乐园。", 4);
+        notice(waiting ? "外置玻璃电梯开始上升，家人在塔下等候，观景结束后会继续跟随。" :
+            "外置玻璃电梯开始上升，沿途可以看见整座游乐园。", 4);
         canvas.focus({ preventScroll: true });
     }
     function enterTowerDeck() {
@@ -1079,6 +1082,7 @@ async function begin() {
         if (event.key === "Escape") {
             if (mapPanel.hidden && guide.hidden) {
                 if (mode === "towerDeck") leaveTower();
+                else if (mode === "tower") notice("电梯正在上行，到达 99 层后按 E 返回广场。", 3);
                 else leaveLake();
             }
             else openPanel(null);
