@@ -18,7 +18,8 @@ export const diveEntry = { x: 10.4, z: 18.18 };
 // The central walk begins at the stone bridge and continues north toward this
 // skyline landmark. The entry stays on the south apron so the tower never
 // closes the main path.
-export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 9.6, depth: 9.6, deckY: 30.7 };
+// Keep the walk blocker aligned with the visible 18 m façade.
+export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 18.4, depth: 9.2, deckY: 30.7 };
 
 export const places = {
     ...parks,
@@ -1328,6 +1329,42 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
     mesh(room, "box", wall, 0, 2.12, -6, 11.14, 4.25, .18, true);
     mesh(room, "box", wall, 0, 2.12, 6, 11.14, 4.25, .18);
     mesh(room, "box", 0xc4a98c, 0, 4.24, 0, 11.15, .14, 12.2);
+    let windowViewTexture = null;
+    if (isTree) {
+        // Treehouse walls use warm timber boarding and a simple local view
+        // panel. It stays procedural so no external panorama is required.
+        const timber = new T.MeshStandardMaterial({ color: 0x8d5a3e, roughness: .93 });
+        mesh(room, "box", timber, 0, 1.17, -5.88, 10.96, 1.64, .035);
+        for (let i = -5; i <= 5; i++) mesh(room, "rod", 0x5e392d, i * 1.02, 1.17, -5.91, .026, 1.60, .026);
+        const viewCanvas = document.createElement("canvas");
+        viewCanvas.width = 512; viewCanvas.height = 256;
+        const viewContext = viewCanvas.getContext("2d");
+        const skyGradient = viewContext.createLinearGradient(0, 0, 0, 256);
+        skyGradient.addColorStop(0, "#8dc9e4"); skyGradient.addColorStop(.58, "#d7e7cf");
+        skyGradient.addColorStop(1, "#6d9a61");
+        viewContext.fillStyle = skyGradient; viewContext.fillRect(0, 0, 512, 256);
+        viewContext.fillStyle = "#6b925e";
+        for (let i = 0; i < 18; i++) {
+            const x = (i * 71) % 560 - 24, h = 48 + (i * 29) % 82;
+            viewContext.beginPath(); viewContext.moveTo(x, 236); viewContext.lineTo(x + 32, 236 - h);
+            viewContext.lineTo(x + 66, 236); viewContext.closePath(); viewContext.fill();
+        }
+        viewContext.fillStyle = "#fff2c5"; viewContext.font = "bold 23px sans-serif";
+        viewContext.textAlign = "center"; viewContext.fillText("风铃树梢 · 小镇观景窗", 256, 38);
+        windowViewTexture = new T.CanvasTexture(viewCanvas);
+        windowViewTexture.encoding = T.sRGBEncoding;
+        const viewMaterial = new T.MeshBasicMaterial({ map: windowViewTexture, side: T.DoubleSide });
+        mesh(room, "box", viewMaterial, 1.72, 2.58, -5.925, 3.78, 2.16, .024);
+        mesh(room, "box", colors.wood, 1.72, 3.71, -5.965, 4.06, .12, .18);
+        mesh(room, "box", colors.wood, 1.72, 1.44, -5.965, 4.06, .12, .18);
+        mesh(room, "box", colors.wood, -.26, 2.58, -5.965, .12, 2.38, .18);
+        mesh(room, "box", colors.wood, 3.70, 2.58, -5.965, .12, 2.38, .18);
+        const windowSeat = group(room, 1.72, 0, -4.92);
+        mesh(windowSeat, "rounded", colors.wood, 0, .52, 0, 4.06, .20, 1.02);
+        mesh(windowSeat, "rounded", 0xc88f67, 0, .67, .05, 3.72, .14, .78);
+        for (const x of [-1.62, 1.62]) mesh(windowSeat, "cylinder", colors.bark, x, .30, 0, .11, .58, .11);
+        mesh(windowSeat, "box", colors.gold, 0, .81, .02, 3.2, .045, .06);
+    }
     for (const z of [-4.52, -1.5, 1.54, 4.55]) {
         mesh(room, "rounded", 0x977557, 0, 4.09, z, 10.98, .23, .31);
     }
@@ -1409,10 +1446,44 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
     // interaction turn the screen glow on and off independently.
     const tv = group(room, -5.18, 1.62, 1.72);
     const tvFrame = new T.MeshStandardMaterial({ color: 0x263c48, roughness: .62 });
-    const tvScreen = new T.MeshStandardMaterial({ color: 0x16344e, emissive: 0x0a5d86,
-        emissiveIntensity: 0, roughness: .36, metalness: .08 });
-    mesh(tv, "rounded", tvFrame, 0, 0, 0, .18, 1.16, 1.88, true);
-    const screen = mesh(tv, "rounded", tvScreen, .104, .04, 0, .035, .88, 1.57, true);
+    let tvVideo = null, tvVideoTexture = null, tvFallbackTexture = null, screen;
+    if (isTree) {
+        const fallbackCanvas = document.createElement("canvas");
+        fallbackCanvas.width = 640; fallbackCanvas.height = 360;
+        const fallbackContext = fallbackCanvas.getContext("2d");
+        const fallbackGradient = fallbackContext.createLinearGradient(0, 0, 0, 360);
+        fallbackGradient.addColorStop(0, "#183c51"); fallbackGradient.addColorStop(1, "#0e2338");
+        fallbackContext.fillStyle = fallbackGradient; fallbackContext.fillRect(0, 0, 640, 360);
+        fallbackContext.fillStyle = "#9de4e4"; fallbackContext.textAlign = "center";
+        fallbackContext.font = "bold 28px sans-serif";
+        fallbackContext.fillText("请放入已授权的视频文件", 320, 166);
+        fallbackContext.font = "20px sans-serif"; fallbackContext.fillStyle = "#f4d99c";
+        fallbackContext.fillText("media/tom-and-jerry.mp4", 320, 208);
+        tvFallbackTexture = new T.CanvasTexture(fallbackCanvas);
+        tvFallbackTexture.encoding = T.sRGBEncoding;
+        tvVideo = document.createElement("video");
+        tvVideo.src = "media/tom-and-jerry.mp4";
+        tvVideo.muted = true; tvVideo.loop = true; tvVideo.playsInline = true; tvVideo.preload = "auto";
+        tvVideo.setAttribute("aria-hidden", "true");
+        tvVideo.style.cssText = "position:fixed;left:-8px;top:-8px;width:2px;height:2px;opacity:0;pointer-events:none";
+        document.body.appendChild(tvVideo);
+        tvVideo.load();
+        tvVideoTexture = new T.VideoTexture(tvVideo);
+        tvVideoTexture.encoding = T.sRGBEncoding;
+        tvVideoTexture.minFilter = T.LinearFilter; tvVideoTexture.magFilter = T.LinearFilter;
+    }
+    const tvScreen = new T.MeshStandardMaterial({ color: isTree ? 0xffffff : 0x16344e,
+        map: tvFallbackTexture, emissive: 0x0a5d86, emissiveIntensity: 0, roughness: .36, metalness: .08 });
+    mesh(tv, "rounded", tvFrame, 0, 0, 0, .18, 1.74, 2.82, true);
+    screen = mesh(tv, "rounded", tvScreen, .104, .04, 0, .035, 1.32, 2.355, true);
+    if (tvVideo) {
+        tvVideo.addEventListener("loadeddata", () => {
+            tvScreen.map = tvVideoTexture; tvScreen.color.set(0xffffff); tvScreen.needsUpdate = true;
+        });
+        tvVideo.addEventListener("error", () => {
+            tvScreen.map = tvFallbackTexture; tvScreen.color.set(0xffffff); tvScreen.needsUpdate = true;
+        });
+    }
     mesh(tv, "box", colors.gold, .12, -.62, 0, .08, .08, .50);
     mesh(tv, "rounded", colors.wood, .22, -.82, 0, .42, .16, 1.12, true);
     mesh(tv, "cylinder", colors.gold, .25, -.69, -.41, .035, .17, .035);
@@ -1449,6 +1520,12 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
     room.visible = false;
     return { room, flames, interactive: {
         tv, screen, tvScreen, tvGlow, remote, tvOn: false,
+        videoPath: isTree ? "media/tom-and-jerry.mp4" : "", video: tvVideo,
+        startVideo() {
+            if (!tvVideo) return;
+            tvVideo.play().catch(() => {});
+        },
+        stopVideo() { if (tvVideo) { tvVideo.pause(); tvVideo.currentTime = 0; } },
         sofa, sofaPulse: 0, bookGlow, bookPulse: 0, bookIndex: 0,
         bookTitles: ["风铃树屋日记", "云上植物图鉴", "小镇星星地图"]
     } };
@@ -1853,13 +1930,27 @@ function buildSkyTower(outside, kit, glowing) {
 
     const lounge = group(root, 0, deckY, 0);
     lounge.visible = false;
-    mesh(lounge, "box", deep, 0, .05, 0, 8.92, .12, 8.36);
-    mesh(lounge, "box", navy, 0, 3.18, 0, 8.92, .10, 8.36);
-    for (const x of [-4.45, 4.45]) mesh(lounge, "box", glass, x, 1.56, 0, .05, 3.0, 8.30);
-    for (const z of [-4.15, 4.15]) mesh(lounge, "box", glass, 0, 1.56, z, 8.30, 3.0, .05);
-    for (const x of [-3.3, 0, 3.3]) for (const z of [-4.18, 4.18])
+    const loungeWidth = 16.6, loungeDepth = 8.36;
+    // A single open floor, like the treehouse room, with four floor-to-
+    // ceiling windows and a warm centre carpet.
+    mesh(lounge, "box", deep, 0, .05, 0, loungeWidth, .12, loungeDepth);
+    mesh(lounge, "box", navy, 0, 3.18, 0, loungeWidth, .10, loungeDepth);
+    mesh(lounge, "box", 0x295d70, 0, .14, 0, 14.8, .055, 6.65);
+    mesh(lounge, "box", 0xf0d39b, 0, .18, .15, 7.2, .025, 2.72);
+    for (const x of [-loungeWidth / 2, loungeWidth / 2]) {
+        mesh(lounge, "box", glass, x, 1.56, 0, .05, 3.0, loungeDepth - .12);
+        mesh(lounge, "box", gold, x * .997, .35, 0, .10, .16, loungeDepth - .08);
+    }
+    for (const z of [-loungeDepth / 2, loungeDepth / 2]) {
+        mesh(lounge, "box", glass, 0, 1.56, z, loungeWidth - .12, 3.0, .05);
+        mesh(lounge, "box", gold, 0, .35, z * .997, loungeWidth - .08, .16, .10);
+    }
+    for (const x of [-5.7, -2.85, 0, 2.85, 5.7]) for (const z of [-loungeDepth / 2 - .03, loungeDepth / 2 + .03])
         mesh(lounge, "rod", silver, x, 1.56, z, .035, 3.05, .04);
-    for (const z of [-3.9, 3.9]) mesh(lounge, "box", glow, 0, .22, z, 7.60, .045, .06);
+    for (const x of [-loungeWidth / 2 - .03, loungeWidth / 2 + .03])
+        for (const z of [-2.1, 0, 2.1]) mesh(lounge, "rod", silver, x, 1.56, z, .04, 3.05, .04);
+    for (const z of [-loungeDepth / 2 + .22, loungeDepth / 2 - .22])
+        mesh(lounge, "box", glow, 0, .22, z, 14.8, .045, .06);
     mesh(lounge, "cylinder", 0x285a73, 0, .19, 0, 3.45, .18, 3.45);
     mesh(lounge, "cylinder", glow, 0, .30, 0, 3.02, .034, 3.02);
     for (const x of [-2.7, 2.7]) {
@@ -1870,6 +1961,9 @@ function buildSkyTower(outside, kit, glowing) {
     mesh(lounge, "box", 0xf6d89a, 0, 1.12, -3.18, 5.15, .07, .34);
     mesh(lounge, "box", glow, 0, 2.54, -4.08, 6.95, .06, .06);
 
+    // Keep a body-width margin inside each glass wall. Both player movement
+    // and the deck camera use this same rectangle.
+    const deckBounds = { minX: -7.55, maxX: 7.55, minZ: -3.62, maxZ: 3.62 };
     const deckCenter = new T.Vector3(0, deckY + 1.50, 0);
     const forward = new T.Vector3();
     let lastProgress = 0;
@@ -1905,7 +1999,7 @@ function buildSkyTower(outside, kit, glowing) {
     }
     update(0, null);
     return {
-        root, deckY, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
+        root, deckY, deckBounds, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
         update, camera, holdAtEnd: true,
         blocks: [[skyTower.x, skyTower.z, skyTower.width, skyTower.depth]]
     };

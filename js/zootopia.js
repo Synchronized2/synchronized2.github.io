@@ -503,6 +503,12 @@ async function begin() {
         player.rotation.y = walkYaw;
         roomLight.position.set(origin - 1.18, 1.3, -4.8);
         roomLight.visible = true;
+        if (id === "treehouse" && world.rooms[id].interactive.video) {
+            world.rooms[id].interactive.tvOn = true;
+            world.rooms[id].interactive.startVideo();
+            world.rooms[id].interactive.tvScreen.emissiveIntensity = .72;
+            world.rooms[id].interactive.tvGlow.material.emissiveIntensity = 1.2;
+        }
         clearInput();
         orientCamera();
         updateFieldOfView();
@@ -512,6 +518,8 @@ async function begin() {
     }
     function leaveRoom() {
         const place = places[room];
+        world.rooms[room].interactive.stopVideo?.();
+        world.rooms[room].interactive.tvOn = false;
         world.rooms[room].room.visible = false;
         world.outside.visible = true;
         roomLight.visible = false;
@@ -822,10 +830,18 @@ async function begin() {
             notice("炉火把房间照暖了。");
         } else if (room && hint === "tv") {
             const interactive = world.rooms[room].interactive;
-            interactive.tvOn = !interactive.tvOn;
-            interactive.tvScreen.emissiveIntensity = interactive.tvOn ? .72 : 0;
-            interactive.tvGlow.material.emissiveIntensity = interactive.tvOn ? 1.2 : 0;
-            notice(interactive.tvOn ? "电视打开了，正在播放《云上小镇》！" : "电视关掉了，房间安静下来。", 3.5);
+            if (interactive.video) {
+                interactive.startVideo();
+                interactive.tvOn = true;
+                interactive.tvScreen.emissiveIntensity = .72;
+                interactive.tvGlow.material.emissiveIntensity = 1.2;
+                notice("电视正在静音循环播放。", 3.5);
+            } else {
+                interactive.tvOn = !interactive.tvOn;
+                interactive.tvScreen.emissiveIntensity = interactive.tvOn ? .72 : 0;
+                interactive.tvGlow.material.emissiveIntensity = interactive.tvOn ? 1.2 : 0;
+                notice(interactive.tvOn ? "电视打开了，正在播放《云上小镇》！" : "电视关掉了，房间安静下来。", 3.5);
+            }
         } else if (room && hint === "sofa") {
             world.rooms[room].interactive.sofaPulse = 1;
             notice("坐到沙发上歇一会儿，听听树叶和风铃的声音。", 3.5);
@@ -1005,7 +1021,8 @@ async function begin() {
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "tv" ?
-                (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视") : hint === "sofa" ? "坐到沙发上" :
+                (world.rooms[room]?.interactive?.video ? "电视静音播放中" :
+                    (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视")) : hint === "sofa" ? "坐到沙发上" :
                 hint === "books" ? "读一本书" : hint === "chime" ? "听风铃" :
                 hint === "resident" ? (followers.has(nearbyResident) ?
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
@@ -1248,10 +1265,11 @@ async function begin() {
         const dz = (-Math.sin(cameraYaw) * horizontal - Math.cos(cameraYaw) * forward) / Math.max(1, length);
         const oldX = player.position.x, oldZ = player.position.z;
         const speed = 3.35;
+        const bounds = world.tower.deckBounds;
         player.position.x = T.MathUtils.clamp(player.position.x + dx * speed * dt,
-            skyTower.x - 3.86, skyTower.x + 3.86);
+            skyTower.x + bounds.minX, skyTower.x + bounds.maxX);
         player.position.z = T.MathUtils.clamp(player.position.z + dz * speed * dt,
-            skyTower.z - 3.58, skyTower.z + 3.58);
+            skyTower.z + bounds.minZ, skyTower.z + bounds.maxZ);
         player.position.y = world.tower.deckY + .22;
         const traveled = Math.hypot(player.position.x - oldX, player.position.z - oldZ);
         sway = T.MathUtils.damp(sway, dt > 0 ? traveled / (dt * speed) : 0, 14, dt);
@@ -1440,6 +1458,15 @@ async function begin() {
             } else if (mode === "walk") {
                 keepBuildingsOutsideCamera(look, wanted);
             }
+        }
+        if (mode === "towerDeck") {
+            const bounds = world.tower.deckBounds;
+            // The camera stays inside the same glass-room envelope as the
+            // character, so neither the avatar nor the view can pass through
+            // a window wall when the player walks into a corner.
+            wanted.x = T.MathUtils.clamp(wanted.x, skyTower.x + bounds.minX + .18, skyTower.x + bounds.maxX - .18);
+            wanted.z = T.MathUtils.clamp(wanted.z, skyTower.z + bounds.minZ + .18, skyTower.z + bounds.maxZ - .18);
+            wanted.y = T.MathUtils.clamp(wanted.y, world.tower.deckY + .72, world.tower.deckY + 3.55);
         }
         const blend = snap || mode === "tower" || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
         camera.position.lerp(wanted, blend);
