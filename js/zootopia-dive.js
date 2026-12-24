@@ -73,7 +73,7 @@ function water(scene,clock,quality={}) {
     }
 }
 
-function garden(scene,random) {
+function garden(scene,random,quality={}) {
     const rock=new T.DodecahedronGeometry(1,0);
     const stones=[],fronds=[],plants=[],fans=[],stars=[],shade=[];
     const transform=new T.Object3D();
@@ -338,7 +338,11 @@ export function createDive(player,play,quality={}) {
     const sun=new T.DirectionalLight(0xfffbd8,2.1);
     sun.position.set(-6,9,4);
     scene.add(sun);
-    const clock=garden(scene,random);
+    // Pass the renderer quality through.  The previous call omitted this
+    // argument even though garden() uses it for the instanced detail counts.
+    // That raised a ReferenceError on the first dive click after partially
+    // constructing the underwater scene, which looked like a frozen page.
+    const clock=garden(scene,random,quality);
     water(scene,clock,quality);
     const swim=wildlife(scene,random,quality);
     const pearls=sites.map(([x,z])=>pearl(scene,x,z));

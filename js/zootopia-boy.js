@@ -1,76 +1,177 @@
 const T = window.THREE;
 
-// Only the GLB layout emitted by tools/build-zootopia-boy.cjs is needed here.
-// All accessors are packed, with a single skin and vertex-coloured primitive.
-export function parseBoy(buffer) {
-    const data = new DataView(buffer);
-    if (data.getUint32(0, true) !== 0x46546c67 || data.getUint32(4, true) !== 2 ||
-        data.getUint32(8, true) !== buffer.byteLength) throw Error("Invalid boy GLB");
-    const length = data.getUint32(12, true);
-    const gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, length)));
-    const types = { 5121: Uint8Array, 5123: Uint16Array, 5126: Float32Array };
-    function read(i) {
-        const a = gltf.accessors[i], view = gltf.bufferViews[a.bufferView];
-        const size = { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type];
-        const start = 28 + length + (view.byteOffset || 0) + (a.byteOffset || 0);
-        return new types[a.componentType](buffer, start, a.count * size);
+// CharacterKit uses ordinary glTF 2.0 files with several skinned primitives.
+// This small loader keeps the project self-contained and works with the
+// existing global Three.js build, without bundling the CharacterKit preview.
+const componentTypes = {
+    5120: { Array: Int8Array, read: (view, offset) => view.getInt8(offset), size: 1 },
+    5121: { Array: Uint8Array, read: (view, offset) => view.getUint8(offset), size: 1 },
+    5122: { Array: Int16Array, read: (view, offset) => view.getInt16(offset, true), size: 2 },
+    5123: { Array: Uint16Array, read: (view, offset) => view.getUint16(offset, true), size: 2 },
+    5125: { Array: Uint32Array, read: (view, offset) => view.getUint32(offset, true), size: 4 },
+    5126: { Array: Float32Array, read: (view, offset) => view.getFloat32(offset, true), size: 4 }
+};
+const accessorSizes = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+const clipNames = { Idle: "idle", Walk: "walk", Jump: "jump", Sit: "sit" };
+
+function decodeGLB(buffer) {
+    const header = new DataView(buffer);
+    if (header.getUint32(0, true) !== 0x46546c67 || header.getUint32(4, true) !== 2) {
+        throw Error("Invalid glTF 2.0 GLB");
     }
+    const jsonLength = header.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, jsonLength)));
+    const binHeader = 20 + jsonLength;
+    const binLength = header.getUint32(binHeader, true);
+    const binStart = binHeader + 8;
+    return { json, view: new DataView(buffer, binStart, binLength) };
+}
+
+function parseCharacterGLB(buffer) {
+    const { json: gltf, view: binary } = decodeGLB(buffer);
+    const cache = new Map();
+    function readAccessor(index) {
+        if (cache.has(index)) return cache.get(index);
+        const accessor = gltf.accessors[index];
+        const view = gltf.bufferViews[accessor.bufferView];
+        const component = componentTypes[accessor.componentType];
+        const itemSize = accessorSizes[accessor.type];
+        if (!component || !itemSize) throw Error("Unsupported glTF accessor " + index);
+        const count = accessor.count, stride = view.byteStride || component.size * itemSize;
+        const base = (view.byteOffset || 0) + (accessor.byteOffset || 0);
+        // CharacterKit stores tightly packed, little-endian accessors. Reuse
+        // that buffer directly instead of calling DataView once per scalar.
+        // The old loop made four 2–3 MB characters block the main thread on
+        // mobile and made a scene appear frozen while it was loading.
+        if (stride === component.size * itemSize && base % component.size === 0) {
+            const result = new component.Array(binary.buffer, binary.byteOffset + base, count * itemSize);
+            const output = { array: result, count, itemSize, normalized: !!accessor.normalized,
+                componentType: accessor.componentType, type: accessor.type, min: accessor.min, max: accessor.max };
+            cache.set(index, output);
+            return output;
+        }
+        const result = new component.Array(count * itemSize);
+        for (let i = 0; i < count; i++) for (let j = 0; j < itemSize; j++) {
+            result[i * itemSize + j] = component.read(binary, base + i * stride + j * component.size);
+        }
+        const output = { array: result, count, itemSize, normalized: !!accessor.normalized,
+            componentType: accessor.componentType, type: accessor.type, min: accessor.min, max: accessor.max };
+        cache.set(index, output);
+        return output;
+    }
+    function transform(node, object) {
+        if (node.matrix) {
+            object.matrix.fromArray(node.matrix);
+            object.matrix.decompose(object.position, object.quaternion, object.scale);
+        } else {
+            if (node.translation) object.position.fromArray(node.translation);
+            if (node.rotation) object.quaternion.fromArray(node.rotation);
+            if (node.scale) object.scale.fromArray(node.scale);
+        }
+    }
+    const skinDefs = gltf.skins || [];
+    const jointIds = new Set(skinDefs.flatMap(skin => skin.joints || []));
+    const objects = gltf.nodes.map((node, index) => {
+        const object = jointIds.has(index) ? new T.Bone() : new T.Group();
+        object.name = node.name || "node_" + index;
+        transform(node, object);
+        return object;
+    });
+    gltf.nodes.forEach((node, index) => {
+        for (const child of node.children || []) objects[index].add(objects[child]);
+    });
     const root = new T.Group();
-    const skin = gltf.skins[0];
-    const bones = skin.joints.map(id => {
-        const node = gltf.nodes[id], bone = new T.Bone();
-        bone.name = node.name;
-        bone.position.fromArray(node.translation);
-        bone.quaternion.fromArray(node.rotation);
-        return bone;
-    });
-    const joint = id => bones[skin.joints.indexOf(id)];
-    for (const id of skin.joints) {
-        for (const child of gltf.nodes[id].children || []) joint(id).add(joint(child));
-    }
-    root.add(joint(skin.skeleton));
-    const primitive = gltf.meshes[0].primitives[0];
-    const positionAccessor = gltf.accessors[primitive.attributes.POSITION];
-    const geometry = new T.BufferGeometry();
-    for (const [key, name] of Object.entries({ POSITION: "position", NORMAL: "normal",
-        COLOR_0: "color", JOINTS_0: "skinIndex", WEIGHTS_0: "skinWeight" })) {
-        const index = primitive.attributes[key], a = gltf.accessors[index];
-        const values = read(index);
-        geometry.setAttribute(name, new T.BufferAttribute(values, values.length / a.count, !!a.normalized));
-    }
-    geometry.setIndex(new T.BufferAttribute(read(primitive.indices), 1));
-    const material = gltf.materials[primitive.material].pbrMetallicRoughness;
-    const mesh = new T.SkinnedMesh(geometry, new T.MeshStandardMaterial({
-        vertexColors: true, roughness: material.roughnessFactor, metalness: material.metallicFactor
-    }));
-    const bind = read(skin.inverseBindMatrices);
-    mesh.bind(new T.Skeleton(bones, bones.map((_, i) => new T.Matrix4().fromArray(bind, 16 * i))), new T.Matrix4());
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    root.add(mesh);
-    const clips = gltf.animations.map(({ name, channels, samplers }) => {
-        const tracks = channels.map(({ target, sampler }) => {
-            const { input, output } = samplers[sampler];
-            const rotation = target.path === "rotation";
-            const Track = rotation ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
-            const property = rotation ? "quaternion" : target.path === "translation" ? "position" : "scale";
-            return new Track(joint(target.node).name + "." + property, read(input), read(output));
+    root.name = gltf.scenes?.[gltf.scene || 0]?.name || "CharacterKit";
+    for (const node of gltf.scenes?.[gltf.scene || 0]?.nodes || []) root.add(objects[node]);
+
+    const materials = (gltf.materials || []).map(material => {
+        const pbr = material.pbrMetallicRoughness || {};
+        const rgba = pbr.baseColorFactor || [1, 1, 1, 1];
+        const output = new T.MeshStandardMaterial({
+            color: new T.Color(rgba[0], rgba[1], rgba[2]),
+            roughness: pbr.roughnessFactor ?? .82,
+            metalness: pbr.metallicFactor ?? 0,
+            side: material.doubleSided ? T.DoubleSide : T.FrontSide,
+            transparent: material.alphaMode === "BLEND" || rgba[3] < .999,
+            opacity: rgba[3]
         });
-        return new T.AnimationClip(name, -1, tracks);
+        if (material.alphaMode === "MASK") output.alphaTest = material.alphaCutoff ?? .5;
+        return output;
     });
-    return { root, clips,
-        height: Math.max(.001, (positionAccessor.max?.[1] ?? 1) - (positionAccessor.min?.[1] ?? 0)) };
+    const skinInstances = skinDefs.map(skin => {
+        const bones = (skin.joints || []).map(id => objects[id]);
+        const matrices = readAccessor(skin.inverseBindMatrices).array;
+        const inverses = bones.map((_, index) => new T.Matrix4().fromArray(matrices, index * 16));
+        return { bones, skeleton: new T.Skeleton(bones, inverses) };
+    });
+    let minY = Infinity, maxY = -Infinity;
+    function addPrimitive(parent, primitive, skinIndex) {
+        const geometry = new T.BufferGeometry();
+        for (const [source, target] of Object.entries({
+            POSITION: "position", NORMAL: "normal", TANGENT: "tangent", TEXCOORD_0: "uv",
+            COLOR_0: "color", JOINTS_0: "skinIndex", WEIGHTS_0: "skinWeight"
+        })) {
+            const index = primitive.attributes?.[source];
+            if (index === undefined) continue;
+            const attribute = readAccessor(index);
+            geometry.setAttribute(target, new T.BufferAttribute(attribute.array, attribute.itemSize, attribute.normalized));
+            if (source === "POSITION" && attribute.min && attribute.max) {
+                minY = Math.min(minY, attribute.min[1]);
+                maxY = Math.max(maxY, attribute.max[1]);
+            }
+        }
+        if (primitive.indices !== undefined) {
+            const indices = readAccessor(primitive.indices);
+            geometry.setIndex(new T.BufferAttribute(indices.array, 1));
+        }
+        if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+        const material = materials[primitive.material] || new T.MeshStandardMaterial({ color: 0xffffff, roughness: .82 });
+        if (geometry.getAttribute("color")) material.vertexColors = true;
+        const mesh = skinIndex !== undefined || geometry.getAttribute("skinIndex") ?
+            new T.SkinnedMesh(geometry, material) : new T.Mesh(geometry, material);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        parent.add(mesh);
+        if (mesh.isSkinnedMesh) mesh.bind(skinInstances[skinIndex ?? 0].skeleton, new T.Matrix4());
+    }
+    gltf.nodes.forEach((node, index) => {
+        if (node.mesh === undefined) return;
+        for (const primitive of gltf.meshes[node.mesh].primitives || []) addPrimitive(objects[index], primitive, node.skin);
+    });
+    root.updateMatrixWorld(true);
+
+    const clips = (gltf.animations || []).map(animation => {
+        const tracks = [];
+        for (const channel of animation.channels || []) {
+            if (channel.target.path === "weights") continue;
+            const sampler = animation.samplers[channel.sampler];
+            const input = readAccessor(sampler.input), output = readAccessor(sampler.output);
+            const target = objects[channel.target.node];
+            if (!target) continue;
+            const path = channel.target.path === "rotation" ? "quaternion" : channel.target.path === "translation" ? "position" : "scale";
+            const Track = path === "quaternion" ? T.QuaternionKeyframeTrack : T.VectorKeyframeTrack;
+            const track = new Track(target.name + "." + path, input.array, output.array);
+            if (sampler.interpolation === "STEP") track.setInterpolation(T.InterpolateDiscrete);
+            tracks.push(track);
+        }
+        return new T.AnimationClip(clipNames[animation.name] || animation.name.toLowerCase(), -1, tracks);
+    });
+    return { root, clips, height: Math.max(.001, maxY - minY) };
+}
+
+export function parseBoy(buffer) {
+    return parseCharacterGLB(buffer);
 }
 
 export async function loadCharacter(id = "boy") {
-    const file = id === "boy" ? "zootopia-boy.glb?v=5" : "zootopia-" + id + ".glb?v=4";
+    const file = "characterkit-" + ({ boy: "boy", father: "father", mother: "mother", sister: "sister" }[id] || id) + ".glb?v=2";
     const url = new URL("../models/" + file, import.meta.url);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
         const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw Error(id + " GLB HTTP " + response.status);
-        return parseBoy(await response.arrayBuffer());
+        if (!response.ok) throw Error(id + " CharacterKit GLB HTTP " + response.status);
+        return parseCharacterGLB(await response.arrayBuffer());
     } finally {
         clearTimeout(timeout);
     }
@@ -81,8 +182,7 @@ export async function loadBoy() {
 }
 
 export async function loadFamilyNPCs() {
-    const models = {};
-    const failures = [];
+    const models = {}, failures = [];
     await Promise.all(["father", "mother", "sister"].map(async id => {
         try { models[id] = await loadCharacter(id); }
         catch (error) {
@@ -99,52 +199,40 @@ export function boyAnimator({ root, clips }) {
     for (const clip of clips) {
         actions[clip.name] = mixer.clipAction(clip).setEffectiveWeight(clip.name === "idle" ? 1 : 0).play();
     }
-    actions.jump.paused = true;
+    if (actions.jump) actions.jump.paused = true;
+    const has = name => !!actions[name];
     let waveDelay = 1.4, waveLeft = 0;
-    // The parent Object3D owns world movement, collision, jumping and seat attachments.
-    // Only the local pose is animated, so a jump never gains a second vertical offset.
+    // The parent Object3D owns world movement, collision, jumping and seat
+    // attachments. CharacterKit clips only pose the local rig.
     return function animate(time, dt, pace, seated, turning, jump, mode) {
         const airborne = jump && jump.progress < 1;
-        const waterPose = mode === "fishing" ? "fish" : mode === "dive" ? "swim" : null;
+        const waterPose = mode === "fishing" && has("fish") ? "fish" : mode === "dive" && has("swim") ? "swim" : null;
         if (waterPose || seated || airborne || pace > .08) {
             waveLeft = 0;
             waveDelay = 8;
-        } else if (jump) {
+        } else if (jump && has("wave")) {
             waveDelay -= dt;
             if (waveDelay <= 0) {
-                actions.wave.time = 0;
+                actions.wave.reset().play();
                 waveLeft = actions.wave.getClip().duration;
                 waveDelay = 12;
             }
         }
         waveLeft = Math.max(0, waveLeft - dt);
-        actions.swim.timeScale = .55 + Math.min(pace, 1);
-        const next = waterPose ? waterPose : seated ? "sit" : airborne ? "jump" : pace > .08 ? "walk" : waveLeft > 0 ? "wave" : "idle";
-        actions.walk.timeScale = T.MathUtils.clamp(pace, .36, 1.48);
-        if (airborne) actions.jump.time = jump.progress * actions.jump.getClip().duration;
+        if (has("swim")) actions.swim.timeScale = .55 + Math.min(pace, 1);
+        const next = waterPose && has(waterPose) ? waterPose : seated && has("sit") ? "sit" :
+            airborne && has("jump") ? "jump" : pace > .08 && has("walk") ? "walk" :
+            waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0];
+        if (has("walk")) actions.walk.timeScale = T.MathUtils.clamp(pace, .36, 1.48);
+        if (airborne && has("jump")) actions.jump.time = jump.progress * actions.jump.getClip().duration;
         for (const name in actions) {
             const action = actions[name];
             const weight = T.MathUtils.damp(action.weight, Number(next === name), 22, dt);
             action.setEffectiveWeight(weight < .001 ? 0 : weight);
         }
         mixer.update(dt);
-        // Layer very small secondary motion over the authored clips. The
-        // mixer writes the base pose every frame, so these offsets never
-        // accumulate and remain safe when actions blend between states.
-        if (!waterPose && !seated && !airborne) {
-            const idle = actions.idle?.weight || 0;
-            const moving = Math.max(idle, actions.walk?.weight || 0);
-            const head = root.getObjectByName("Head");
-            const chest = root.getObjectByName("Chest");
-            if (head) {
-                head.rotation.y += Math.sin(time * .57) * .014 * idle;
-                head.rotation.z += Math.sin(time * 1.13 + .7) * .009 * moving;
-            }
-            if (chest) chest.rotation.x += Math.sin(time * 1.65) * .006 * moving;
-        }
         const land = (jump?.landing || 0) ** 2;
-        // Align the boy to the existing bench heights without moving the game anchor.
-        const sit = actions.sit.weight;
+        const sit = actions.sit?.weight || 0;
         const offset = mode === "boat" ? -.055 : mode === "wheel" ? .105 : 0;
         root.position.y = offset * sit;
         const size = 1 - (mode === "wheel" ? .065 * sit : 0);

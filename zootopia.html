@@ -8,13 +8,13 @@
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/zootopia.css?v=5">
-    <link rel="preload" as="fetch" href="models/zootopia-boy.glb?v=5" crossorigin>
-    <link rel="preload" as="fetch" href="models/zootopia-father.glb?v=4" crossorigin>
-    <link rel="preload" as="fetch" href="models/zootopia-mother.glb?v=4" crossorigin>
-    <link rel="preload" as="fetch" href="models/zootopia-sister.glb?v=4" crossorigin>
+    <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=1" crossorigin>
+    <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=1" crossorigin>
+    <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=1" crossorigin>
+    <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=1" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=9"></script>
+    <script type="module" src="js/zootopia.js?v=10"></script>
 </head>
 <body>
     <main class="zoo">
@@ -65,6 +65,20 @@
             <button id="zoo-center" type="button" aria-label="相机回正">回正</button>
             <button id="zoo-jump" class="zoo-jump" type="button" aria-label="跳跃" hidden>跳</button>
         </div>
+        <aside id="zoo-family" class="zoo-family" aria-label="家庭伙伴" hidden>
+            <button type="button" data-resident="father" aria-pressed="false">
+                <img src="images/family-father.png" alt="爸爸头像">
+                <span class="zoo-family-copy"><strong>爸爸</strong><small>休息</small></span>
+            </button>
+            <button type="button" data-resident="mother" aria-pressed="false">
+                <img src="images/family-mother.png" alt="妈妈头像">
+                <span class="zoo-family-copy"><strong>妈妈</strong><small>休息</small></span>
+            </button>
+            <button type="button" data-resident="sister" aria-pressed="false">
+                <img src="images/family-sister.png" alt="妹妹头像">
+                <span class="zoo-family-copy"><strong>妹妹</strong><small>休息</small></span>
+            </button>
+        </aside>
         <div id="zoo-depth" class="zoo-depth" hidden>
             <button type="button" data-move="rise">↑ 上浮</button>
             <button type="button" data-move="sink">↓ 下潜</button>

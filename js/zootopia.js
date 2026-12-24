@@ -1,4 +1,4 @@
-import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=4";
+import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=5";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
@@ -18,6 +18,8 @@ const companionButton = get("companion");
 const mapPanel = get("map-panel");
 const guide = get("guide");
 const joystick = get("joystick");
+const familyPanel = get("family");
+const familyButtons = [...document.querySelectorAll("#zoo-family [data-resident]")];
 const labels = [...get("landmarks").children];
 const stampNames = {
     castle: "到兔兔城堡做客", treehouse: "探访风铃树屋", wheel: "坐一次星愿摩天轮",
@@ -241,20 +243,43 @@ async function begin() {
         return closest;
     }
     function updateCompanionButton() {
-        // The nearby interaction button owns the current NPC. The companion
-        // button is only for a followed family member after the player has
-        // walked away, so two different names never compete on screen.
-        if (!companion || (hint === "resident" && nearbyResident)) {
-            companionButton.hidden = true;
+        companionButton.hidden = true;
+    }
+    function updateFamilyButtons() {
+        familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive";
+        const residentById = new Map(world.residents.map(resident => [resident.id, resident]));
+        familyButtons.forEach(button => {
+            const resident = residentById.get(button.dataset.resident);
+            const small = button.querySelector("small");
+            if (!resident) {
+                button.disabled = true;
+                button.classList.remove("is-following", "is-riding");
+                button.setAttribute("aria-pressed", "false");
+                if (small) small.textContent = "模型未加载";
+                return;
+            }
+            button.disabled = false;
+            const following = followers.has(resident) && !resident.pendingRest;
+            button.classList.toggle("is-following", following);
+            button.classList.toggle("is-riding", resident.attached);
+            button.setAttribute("aria-pressed", String(following));
+            if (small) small.textContent = resident.attached ?
+                (resident.pendingRest ? "结束后休息" : "游玩中") : following ? "跟随中" : "休息";
+        });
+    }
+    function toggleFamilyResident(id) {
+        const resident = world.residents.find(item => item.id === id);
+        if (!resident) {
+            notice("这位家人的模型还没有加载好。", 3.5);
             return;
         }
-        companionButton.hidden = false;
-        if (companion.attached) {
-            companionButton.textContent = companion.pendingRest ?
-                "结束后让" + companion.name + "休息" : companion.name + "休息一下";
-        } else {
-            companionButton.textContent = followers.has(companion) ? companion.name + "休息一下" : companion.name + "跟着我";
+        if (resident.attached) {
+            notice(resident.name + "正在游玩，结束后再安排休息。", 3.5);
+            return;
         }
+        companion = resident;
+        requestResidentRest(resident);
+        updateFamilyButtons();
     }
     function restoreResidentScale(resident) {
         const scale = resident.baseScale ?? (resident.id === "sister" ? .82 : .98);
@@ -346,6 +371,7 @@ async function begin() {
             resident.pendingRest = !resident.pendingRest;
             resident.followState = resident.pendingRest ? "pendingRest" : "riding";
             updateCompanionButton();
+            updateFamilyButtons();
             notice(resident.pendingRest ? "结束后让" + resident.name + "在出口休息。" : resident.name + "会继续跟着你。", 3.5);
             return;
         }
@@ -364,6 +390,7 @@ async function begin() {
             notice(resident.name + "会跟着你走啦！", 3.5);
         }
         updateCompanionButton();
+        updateFamilyButtons();
     }
     function setCompanion(resident) {
         requestResidentRest(resident);
@@ -443,6 +470,7 @@ async function begin() {
         if (!companion) return;
         requestResidentRest(companion);
     });
+    familyButtons.forEach(button => button.addEventListener("click", () => toggleFamilyResident(button.dataset.resident)));
     get("center").addEventListener("click", () => {
         orientCamera();
         if (mode !== "walk") updateCamera(1, true);
@@ -646,8 +674,31 @@ async function begin() {
             fishing.cast(spot.yaw, spot.reach);
             get("keys").textContent = "浮漂动了就按 E 收线　·　再按 E 放生　·　Esc 收竿";
         } else {
-            dive ??= createDive(player, playNotes, quality);
-            dive.enter();
+            try {
+                // Build the underwater scene only once.  Use the existing
+                // mobile/low quality flag so entering the lake stays
+                // responsive on phones and lower-power laptops.
+                dive ??= createDive(player, playNotes, quality);
+                dive.enter();
+            } catch (error) {
+                console.error("水下探险场景加载失败", error);
+                delete park.dataset.lake;
+                mode = "walk";
+                setAmbientMode("walk");
+                scene.add(player);
+                player.position.copy(shoreReturn.position);
+                walkYaw = shoreReturn.walkYaw;
+                player.rotation.set(0, walkYaw, 0);
+                cameraYaw = shoreReturn.cameraYaw;
+                tilt = shoreReturn.tilt;
+                zoom = shoreReturn.zoom;
+                shoreReturn = null;
+                clearInput();
+                updateCamera(1, true);
+                updateInterface();
+                notice("水下世界暂时没有准备好，请稍后再试。", 4);
+                return;
+            }
             get("keys").textContent = "WASD 游动　·　空格上浮　·　C 下潜　·　拖动观察　·　E 回岸";
             playNotes([523,392,330],.12,.045);
         }
@@ -715,7 +766,7 @@ async function begin() {
             interactive.bookPulse = 1;
             notice("你翻开了《" + title + "》。里面藏着一条小线索。", 3.5);
         } else if (hint === "resident") {
-            setCompanion(nearbyResident);
+            notice("请使用右侧的家庭按钮安排跟随或休息。", 3.2);
         } else if (hint === "chime") {
             if (elapsed - chimeAt > 1.4) ringChime();
         } else if (hint === "castle" || hint === "treehouse") {
@@ -870,6 +921,7 @@ async function begin() {
             companion = nearbyResident || activeFollower || null;
         }
         updateCompanionButton();
+        updateFamilyButtons();
         const nearLake = canPlayAtLake();
         shore.hidden = !nearLake;
         if (nearLake && !hint) hint = "fishing";
@@ -886,7 +938,7 @@ async function begin() {
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
         if (action !== lastAction) {
             actionButton.textContent = action;
-            actionButton.hidden = !action || hint === "fishing" || hint === "dive";
+            actionButton.hidden = !action || hint === "fishing" || hint === "dive" || hint === "resident";
             actionButton.disabled = (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;

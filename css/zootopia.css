@@ -85,6 +85,53 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo-keys { bottom: max(10px, env(safe-area-inset-bottom)); width: 100%; margin: 0; font-size: 12px; color: #fff8e1; text-shadow: 0 2px 8px #172f24, 0 0 4px #172f24; pointer-events: none; }
 .zoo-pad, .zoo-joystick { display: none; -webkit-touch-callout: none; }
 .zoo #zoo-companion { background: #d9f0ca; }
+.zoo-family {
+    position: absolute;
+    z-index: 5;
+    top: 50%;
+    right: max(12px, env(safe-area-inset-right));
+    display: grid;
+    gap: 8px;
+    transform: translateY(-50%);
+    pointer-events: auto;
+}
+.zoo-family button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 126px;
+    padding: 6px 9px 6px 6px;
+    border: 2px solid #48a568;
+    border-radius: 22px;
+    background: #f4fff1eF;
+    color: #244b36;
+    box-shadow: 0 3px 14px #163a2b55;
+    text-align: left;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.zoo-family button.is-following {
+    border-color: #d84b4b;
+    background: #fff0eeee;
+    color: #8f2731;
+}
+.zoo-family button.is-riding { border-color: #d69b36; background: #fff7ddee; }
+.zoo-family button:disabled { filter: grayscale(.9); opacity: .58; cursor: not-allowed; }
+.zoo-family img {
+    width: 37px;
+    height: 37px;
+    flex: 0 0 37px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    object-fit: cover;
+    object-position: 50% 18%;
+    background: #ffe3d4;
+}
+.zoo-family-copy { display: grid; gap: 2px; line-height: 1; }
+.zoo-family-copy strong { font-size: 13px; }
+.zoo-family-copy small { font-size: 11px; opacity: .78; }
 .zoo #zoo-season { background: #d7f3aa; transition: background-color .25s; }
 .zoo-panel {
     position: absolute;
@@ -121,6 +168,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     .zoo-landmarks span { font-size: 10px; padding: 4px 7px; }
     .zoo-panel { top: max(125px, calc(env(safe-area-inset-top) + 111px)); right: 12px; }
     .zoo-status { top: max(128px, calc(env(safe-area-inset-top) + 114px)); }
+    .zoo-family { top: 48%; right: max(7px, env(safe-area-inset-right)); gap: 5px; }
+    .zoo-family button { min-width: 82px; padding: 4px 6px 4px 4px; gap: 5px; border-width: 1.5px; }
+    .zoo-family img { width: 30px; height: 30px; flex-basis: 30px; }
+    .zoo-family-copy strong { font-size: 11px; }
+    .zoo-family-copy small { font-size: 9px; }
 }
 @media (pointer: coarse) {
     .zoo-pad { display: none !important; }
@@ -213,6 +265,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 
 /* Keep the playfield clear around the line, diver and touch controls. */
 .zoo[data-lake] h1, .zoo[data-lake] #zoo-hunt, .zoo[data-lake] #zoo-companion,
+.zoo[data-lake] .zoo-family,
 .zoo[data-lake="dive"] :is(#zoo-weather, #zoo-season) { display: none; }
 .zoo[data-lake] #zoo-place { margin-top: 6px; color: #fff9d9; font-weight: 700; }
 .zoo[data-lake] .zoo-actions button, .zoo-depth button {
