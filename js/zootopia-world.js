@@ -15,6 +15,10 @@ const colors = {
     leaf: 0x638754, path: 0xbba788, milk: 0xfff5df, eye: 0x30241e
 };
 export const diveEntry = { x: 10.4, z: 18.18 };
+// The central walk begins at the stone bridge and continues north toward this
+// skyline landmark. The entry stays on the south apron so the tower never
+// closes the main path.
+export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 9.6, depth: 9.6, deckY: 30.7 };
 
 export const places = {
     ...parks,
@@ -26,7 +30,9 @@ export const places = {
     dock: { name: "云湾码头", x: 8.15, z: 15.4, label: [9.4, 1.8, 15.4], action: "开小船" },
     airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" },
     fishing: { name: "湖边钓鱼", x: 10.8, z: 13, label: [10.8, 2.5, 13], action: "抛下鱼线" },
-    dive: { name: "水下探索", x: diveEntry.x, z: diveEntry.z, label: [diveEntry.x, 2.6, diveEntry.z], action: "戴上氧气罩" }
+    dive: { name: "水下探索", x: diveEntry.x, z: diveEntry.z, label: [diveEntry.x, 2.6, diveEntry.z], action: "戴上氧气罩" },
+    tower: { name: "中央天际塔 · 99 层观景", x: skyTower.x, z: skyTower.entryZ,
+        label: [skyTower.x, 32.6, skyTower.z - 4], action: "进入外置玻璃电梯" }
 };
 
 export const spawn = { x: 0, z: 16.7 };
@@ -133,6 +139,7 @@ export function treeJumpLanding(x, z, minimum, maximum) {
 export function keepBuildingsOutsideCamera(aim, eye) {
     if (aim.y < 9.3) avoidCylinder(aim, eye, treehouse, 2.03);
     if (aim.y < 5.1) avoidCylinder(aim, eye, carouselGround, carouselGround.platform);
+    if (aim.y < 8) avoidCylinder(aim, eye, skyTower, skyTower.width * .54);
     keepHangarOutsideCamera(aim, eye);
 }
 
@@ -231,6 +238,9 @@ export function canWalk(x, z) {
     if (Math.hypot(x + 16, z - 2.25) < 2.35) return false;
     if (Math.hypot(x - carouselGround.x, z - carouselGround.z) < carouselGround.platform + .10) return false;
     if (Math.abs(x - wheelCenter.x) < 7.2 && z > -2.75 && z < wheelCenter.z + wheelDeck.back) return false;
+    const towerX = x - skyTower.x, towerZ = z - skyTower.z;
+    if (Math.abs(towerX) < skyTower.width / 2 && Math.abs(towerZ) < skyTower.depth / 2 &&
+        !(Math.abs(towerX) < 1.55 && towerZ < -skyTower.depth / 2 + 1.15)) return false;
     for (const park of Object.values(parks)) {
         const rideDistance = Math.hypot(x - park.cx, z - park.cz);
         const entryDistance = Math.hypot(x - park.x, z - park.z);
@@ -1754,6 +1764,153 @@ function buildRabbit(scene, kit, sculpture, coat = 0xc88464, scarfColor = 0x5f96
     return { root, animate };
 }
 
+function buildSkyTower(outside, kit, glowing) {
+    const { mesh, group, batch, bar } = kit;
+    const root = group(outside, skyTower.x, 0, skyTower.z);
+    const floorHeight = .30;
+    const floorBase = .90;
+    const deckY = skyTower.deckY;
+    const towerHeight = floorBase + floorHeight * 100;
+    const navy = 0x173b5d, deep = 0x102942, blue = 0x236f96;
+    const cyan = 0x4bd5e1, silver = 0xb9e6e2, gold = 0xffd176;
+    const glass = new T.MeshStandardMaterial({
+        color: 0x6bd4df, transparent: true, opacity: .24,
+        roughness: .23, metalness: .15, side: T.DoubleSide, depthWrite: false
+    });
+    const elevatorGlass = new T.MeshStandardMaterial({
+        color: 0xa2f6ff, transparent: true, opacity: .32,
+        roughness: .16, metalness: .06, side: T.DoubleSide, depthWrite: false
+    });
+    const windowLight = new T.MeshStandardMaterial({
+        color: 0x86f4f4, emissive: 0x44dbe0, emissiveIntensity: .52,
+        roughness: .27, metalness: .05
+    });
+    const glow = new T.MeshBasicMaterial({ color: 0x8cfbff, transparent: true, opacity: .78,
+        side: T.DoubleSide, depthWrite: false });
+
+    const body = group(root);
+    mesh(body, "cylinder", deep, 0, .34, 0, 6.75, 7.45, .68, true);
+    mesh(body, "cylinder", blue, 0, .77, 0, 5.98, 6.45, .22, true);
+    mesh(body, "box", deep, 0, towerHeight / 2, 0, 9.10, towerHeight, 8.66, true);
+    mesh(body, "box", glass, 0, towerHeight / 2, 0, 9.34, towerHeight + .04, 8.92);
+    // Hundred compact floor bands establish the vertical scale while the
+    // window rhythm keeps the façade legible from the park paths.
+    for (let floor = 0; floor < 100; floor++) {
+        const y = floorBase + floor * floorHeight;
+        const edge = floor % 10 === 0 ? cyan : floor % 2 ? blue : 0x2d88aa;
+        batch(body, "box", edge, 0, y, -4.58, 9.42, .034, .075);
+        batch(body, "box", edge, 0, y, 4.58, 9.42, .034, .075);
+        batch(body, "box", edge, -4.72, y, 0, .075, .034, 8.80);
+        batch(body, "box", edge, 4.72, y, 0, .075, .034, 8.80);
+        for (const x of [-3.72, -1.24, 1.24, 3.72]) {
+            batch(body, "box", floor % 5 === 0 ? windowLight : 0x275e86,
+                x, y + .14, -4.63, 1.84, .17, .035);
+            batch(body, "box", floor % 5 === 0 ? windowLight : 0x275e86,
+                x, y + .14, 4.63, 1.84, .17, .035);
+        }
+    }
+    for (const x of [-4.55, 4.55]) {
+        bar(body, [x, .82, -4.72], [x * .72, towerHeight - 1.05, -3.62], .18, silver, true);
+        bar(body, [x, .82, 4.72], [x * .72, towerHeight - 1.05, 3.62], .18, silver, true);
+    }
+    // A faceted crown, halo and antenna give the central island a readable
+    // night silhouette without relying on an image texture.
+    const crown = group(body, 0, towerHeight + .1, 0);
+    mesh(crown, "cylinder", navy, 0, .42, 0, 4.84, 5.36, .84, true);
+    mesh(crown, "cylinder", cyan, 0, .88, 0, 4.32, 4.32, .10);
+    for (let i = 0; i < 8; i++) {
+        const a = i * TAU / 8;
+        bar(crown, [Math.sin(a) * 1.55, .94, Math.cos(a) * 1.55],
+            [Math.sin(a) * 4.48, .94, Math.cos(a) * 4.48], .065, silver);
+        mesh(crown, "sphere", i % 2 ? glow : glowing, Math.sin(a) * 4.5, 1.0,
+            Math.cos(a) * 4.5, .12, .12, .12);
+    }
+    mesh(crown, "cone", blue, 0, 2.25, 0, 1.18, 2.2, 1.18, true);
+    mesh(crown, "cylinder", gold, 0, 3.65, 0, .11, 2.8, .11);
+    mesh(crown, "sphere", glow, 0, 5.05, 0, .26, .26, .26);
+
+    // External elevator rails and a lit boarding apron face the main path.
+    for (const x of [-1.72, 1.72]) {
+        bar(root, [x, .68, -5.34], [x, deckY + 1.03, -5.34], .095, silver, true);
+        bar(root, [x, .68, -5.46], [x, deckY + 1.03, -5.46], .035, cyan);
+    }
+    mesh(root, "box", deep, 0, .10, -6.05, 5.20, .20, 2.25, true);
+    mesh(root, "box", blue, 0, .22, -6.05, 4.70, .08, 1.82);
+    mesh(root, "box", glow, 0, .28, -6.04, 3.55, .032, .18);
+    mesh(root, "box", gold, 0, .36, -5.04, 2.14, .07, .07);
+
+    const elevator = group(root, 0, .82, -5.36);
+    elevator.userData.dynamic = true;
+    mesh(elevator, "box", deep, 0, .04, 0, 3.48, .12, 2.44, true);
+    mesh(elevator, "box", deep, 0, 3.02, 0, 3.48, .12, 2.44, true);
+    for (const x of [-1.70, 1.70]) mesh(elevator, "box", glass, x, 1.52, 0, .045, 2.90, 2.20);
+    for (const z of [-1.19, 1.19]) mesh(elevator, "box", elevatorGlass, 0, 1.52, z, 3.34, 2.90, .045);
+    for (const x of [-1.55, 1.55]) for (const z of [-1.07, 1.07]) {
+        mesh(elevator, "rod", silver, x, 1.52, z, .035, 2.92, .035);
+    }
+    mesh(elevator, "box", blue, 0, .37, -1.30, 2.72, .48, .10);
+    mesh(elevator, "box", glow, 0, 1.57, -1.34, 1.10, .12, .025);
+
+    const lounge = group(root, 0, deckY, 0);
+    lounge.visible = false;
+    mesh(lounge, "box", deep, 0, .05, 0, 8.92, .12, 8.36);
+    mesh(lounge, "box", navy, 0, 3.18, 0, 8.92, .10, 8.36);
+    for (const x of [-4.45, 4.45]) mesh(lounge, "box", glass, x, 1.56, 0, .05, 3.0, 8.30);
+    for (const z of [-4.15, 4.15]) mesh(lounge, "box", glass, 0, 1.56, z, 8.30, 3.0, .05);
+    for (const x of [-3.3, 0, 3.3]) for (const z of [-4.18, 4.18])
+        mesh(lounge, "rod", silver, x, 1.56, z, .035, 3.05, .04);
+    for (const z of [-3.9, 3.9]) mesh(lounge, "box", glow, 0, .22, z, 7.60, .045, .06);
+    mesh(lounge, "cylinder", 0x285a73, 0, .19, 0, 3.45, .18, 3.45);
+    mesh(lounge, "cylinder", glow, 0, .30, 0, 3.02, .034, 3.02);
+    for (const x of [-2.7, 2.7]) {
+        mesh(lounge, "box", 0x674a3c, x, .60, -1.22, 2.36, .68, 1.10);
+        mesh(lounge, "box", 0xf6d89a, x, .98, -1.22, 1.92, .06, .90);
+    }
+    mesh(lounge, "box", 0x5d3f42, 0, .58, -3.18, 5.70, 1.02, .44);
+    mesh(lounge, "box", 0xf6d89a, 0, 1.12, -3.18, 5.15, .07, .34);
+    mesh(lounge, "box", glow, 0, 2.54, -4.08, 6.95, .06, .06);
+
+    const deckCenter = new T.Vector3(0, deckY + 1.50, 0);
+    const forward = new T.Vector3();
+    let lastProgress = 0;
+    function elevatorHeight(progress) { return .82 + deckY * T.MathUtils.smoothstep(progress, 0, 1); }
+    function update(seconds, progress) {
+        const active = progress != null;
+        const p = T.MathUtils.clamp(progress ?? 0, 0, 1);
+        lastProgress = p;
+        elevator.visible = active;
+        elevator.position.y = elevatorHeight(p);
+        lounge.visible = active && p > .975;
+        glow.opacity = .62 + Math.sin(seconds * 5.4) * .14;
+    }
+    function camera(progress, first, eye, target, up, yaw, tilt, zoom) {
+        const p = T.MathUtils.clamp(progress ?? lastProgress, 0, 1);
+        up.set(0, 1, 0);
+        if (p < .975) {
+            const y = elevatorHeight(p);
+            eye.set(0, y + 1.46, -5.02);
+            target.set(Math.sin(yaw) * 6.4, y + 1.40 + Math.sin(tilt) * 2.5, -11.5);
+        } else {
+            const distance = T.MathUtils.clamp((zoom ?? 1) * 6.1, 3.6, 10.5);
+            const cp = Math.cos(tilt ?? .23);
+            const sp = Math.sin(tilt ?? .23);
+            forward.set(Math.sin(yaw) * cp, sp, Math.cos(yaw) * cp);
+            eye.copy(deckCenter).addScaledVector(forward, -distance);
+            target.copy(deckCenter).addScaledVector(forward, 12);
+        }
+        root.updateMatrixWorld(true);
+        root.localToWorld(eye);
+        root.localToWorld(target);
+        up.transformDirection(root.matrixWorld);
+    }
+    update(0, null);
+    return {
+        root, deckY, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
+        update, camera, holdAtEnd: true,
+        blocks: [[skyTower.x, skyTower.z, skyTower.width, skyTower.depth]]
+    };
+}
+
 export function createWorld(scene, boy, family = {}) {
     const seasons = createSeasons(scene);
     const kit = modeling(seasons);
@@ -1768,6 +1925,7 @@ export function createWorld(scene, boy, family = {}) {
     const treasureTrail = buildTreasureTrail(outside, kit);
     const aircraft = buildAirfield(outside, kit, glowing, planks);
     const park = buildParks(outside, kit, glowing);
+    const tower = buildSkyTower(outside, kit, glowing);
     const roomSurfaces = roomMaterials(kit.random, planks);
     const rooms = {
         castle: buildRoom(scene, kit, glowing, building, roomSurfaces, false),
@@ -1796,6 +1954,6 @@ export function createWorld(scene, boy, family = {}) {
     instanceParts(harbor.boat);
     kit.flush();
     seasons.setSeason(0);
-    return { outside, seasons, ...landscape, ...harbor, aircraft, park, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
+    return { outside, seasons, ...landscape, ...harbor, aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

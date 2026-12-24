@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=5";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures } from "./zootopia-world.js?v=9";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=9";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -25,7 +25,7 @@ const stampNames = {
     castle: "到兔兔城堡做客", treehouse: "探访风铃树屋", wheel: "坐一次星愿摩天轮",
     carousel: "骑一次云朵木马",
     dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
-    treasure: "集齐小镇的三颗星星"
+    treasure: "集齐小镇的三颗星星", tower: "登上中央天际塔 99 层"
 };
 const flightActions = { takeoff: "正在起飞", cruise: "返回飞行站", landing: "自动返航中" };
 const flightLabels = { takeoff: "起飞", cruise: "巡航", landing: "返航" };
@@ -164,6 +164,10 @@ async function begin() {
     let chimeAudio;
     let ambience = null;
     let ambienceMode = "";
+    let towerProgress = 0;
+    let towerStart = 0;
+    let towerArrived = false;
+    let towerReturn = null;
     let elapsed = 0;
     let clock = performance.now();
     let messageUntil = 0;
@@ -420,12 +424,12 @@ async function begin() {
     get("hunt").addEventListener("click", () => togglePanel(guide, get("hunt")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
-    const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094 };
+    const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094, tower: Math.PI };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
-            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : room ? -.19 : arrivalYaw[destination] ?? .045;
+            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? -.19 : arrivalYaw[destination] ?? .045;
         if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : room ? .26 : destination === "airfield" ? .275 : .094;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : room ? .26 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = true;
@@ -520,6 +524,59 @@ async function begin() {
         updateFieldOfView();
         updateCamera(1, true);
     }
+    function enterTower() {
+        if (mode !== "walk" || jump.progress < 1 || !world.tower) return;
+        towerReturn = { position: player.position.clone(), walkYaw, cameraYaw, tilt, zoom };
+        towerProgress = 0;
+        towerStart = elapsed;
+        towerArrived = false;
+        mode = "tower";
+        player.visible = false;
+        setAmbientMode("tower");
+        clearInput();
+        orientCamera("tower");
+        world.tower.update(elapsed, towerProgress);
+        updateFieldOfView();
+        updateCamera(1, true);
+        notice("外置玻璃电梯开始上升，沿途可以看见整座游乐园。", 4);
+        canvas.focus({ preventScroll: true });
+    }
+    function enterTowerDeck() {
+        if (mode !== "tower" || towerProgress < 1) return;
+        mode = "towerDeck";
+        player.visible = true;
+        player.position.set(skyTower.x, world.tower.deckY + .22, skyTower.z + 2.18);
+        walkYaw = Math.PI;
+        player.rotation.set(0, walkYaw, 0);
+        clearInput();
+        world.tower.update(elapsed, 1);
+        orientCamera("tower");
+        updateFieldOfView();
+        updateCamera(1, true);
+        stamp("tower");
+        notice("抵达第 99 层。WASD 走近四面落地窗，拖动可以环看游乐园。", 5);
+        canvas.focus({ preventScroll: true });
+    }
+    function leaveTower() {
+        if ((mode !== "tower" && mode !== "towerDeck") || towerProgress < 1) return;
+        world.tower.update(elapsed, null);
+        player.visible = true;
+        mode = "walk";
+        setAmbientMode("walk");
+        const restore = towerReturn || { position: new T.Vector3(places.tower.x, 0, places.tower.z), walkYaw: 0 };
+        player.position.copy(restore.position);
+        walkYaw = restore.walkYaw;
+        player.rotation.set(0, walkYaw, 0);
+        towerReturn = null;
+        towerProgress = 0;
+        towerArrived = false;
+        clearInput();
+        orientCamera("tower");
+        updateFieldOfView();
+        updateCamera(1, true);
+        notice("回到中央广场啦。", 3);
+        canvas.focus({ preventScroll: true });
+    }
     function stepOff(id) {
         scene.add(player);
         const place = places[id];
@@ -558,7 +615,7 @@ async function begin() {
         ambienceMode = nextMode;
         const settings = {
             walk: [0.018, 920], boat: [0.028, 620], fishing: [0.036, 1280],
-            dive: [0.062, 520], flight: [0.010, 760], park: [0.014, 840]
+            dive: [0.062, 520], flight: [0.010, 760], park: [0.014, 840], tower: [0.022, 590]
         }[nextMode] || [0, 800];
         const now = chimeAudio.currentTime;
         ambience.gain.gain.cancelScheduledValues(now);
@@ -714,6 +771,12 @@ async function begin() {
         if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
         if (mode === "fishing") { fishing.action(); return; }
         if (mode === "dive") { leaveLake(); return; }
+        if (mode === "tower") {
+            if (towerProgress < 1) notice("电梯仍在上行，再等一会儿就到 99 层了。", 2.2);
+            else enterTowerDeck();
+            return;
+        }
+        if (mode === "towerDeck") { leaveTower(); return; }
         if (mode === "walk" && jump.progress < 1) return;
         if (mode === "wheel") {
             if (wheelReturn) return;
@@ -829,6 +892,8 @@ async function begin() {
             notice("前进和后退控制速度，左右转向。");
         } else if (hint === "fishing" || hint === "dive") {
             enterLake(hint);
+        } else if (hint === "tower") {
+            enterTower();
         } else if (places[hint]?.ride) {
             activeParkId = hint;
             mode = "park";
@@ -930,7 +995,9 @@ async function begin() {
         if (nearLake && !hint) hint = "fishing";
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
-        const action = mode === "flight" ? flightActions[flight.phase] :
+        const action = mode === "tower" ? (towerProgress < 1 ?
+            "电梯上行 · 第 " + Math.max(1, Math.round(towerProgress * 99) + 1) + " 层" : "离开 99 层观景台") :
+            mode === "towerDeck" ? "离开 99 层观景台" : mode === "flight" ? flightActions[flight.phase] :
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
@@ -942,17 +1009,17 @@ async function begin() {
         if (action !== lastAction) {
             actionButton.textContent = action;
             actionButton.hidden = !action || hint === "fishing" || hint === "dive" || hint === "resident";
-            actionButton.disabled = (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
+            actionButton.disabled = (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing";
+        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck";
         get("pack").hidden = mode !== "fishing";
         const viewText = mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
-        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive"].includes(mode);
+        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive", "towerDeck"].includes(mode);
         depthButtons.hidden = pearl.hidden = panelOpen || mode !== "dive";
         if (!pearl.hidden) {
             const clue = dive.clue(cameraYaw);
@@ -963,13 +1030,20 @@ async function begin() {
         if (mode === "walk") {
             const text = nearLake ? "F 钓鱼　·　V 水下探险　·　E 互动　·　拖动观察" : walkKeys;
             if (get("keys").textContent !== text) get("keys").textContent = text;
+        } else if (mode === "tower") {
+            get("keys").textContent = "电梯上行中　·　拖动观察园区　·　到达后可自由行走";
+        } else if (mode === "towerDeck") {
+            get("keys").textContent = "WASD / 方向键移动　·　拖动观察　·　E 返回中央广场";
         }
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
+            mode === "tower" || mode === "towerDeck" ? places.tower.name :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
         const location = mode === "dive" ? "水深 " + dive.depth + " 米" : mode === "fishing" ? fishing.status :
             mode === "intro" && wideOverview ? "游乐岛全景" :
             mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
+            mode === "tower" ? "电梯高度 " + Math.round(towerProgress * 99) + " 层" :
+            mode === "towerDeck" ? "第 99 层 · 自由观景" :
             mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
         const locationLabel = get("place");
         if (locationLabel.textContent !== location) locationLabel.textContent = location;
@@ -1003,7 +1077,10 @@ async function begin() {
 
     window.addEventListener("keydown", event => {
         if (event.key === "Escape") {
-            if (mapPanel.hidden && guide.hidden) leaveLake();
+            if (mapPanel.hidden && guide.hidden) {
+                if (mode === "towerDeck") leaveTower();
+                else leaveLake();
+            }
             else openPanel(null);
             return;
         }
@@ -1156,6 +1233,30 @@ async function begin() {
         walkYaw += turnAngle * (1 - Math.exp(-dt * 10));
         player.rotation.y = walkYaw;
     }
+    function updateTowerDeck(dt, horizontal, forward) {
+        const length = Math.hypot(horizontal, forward);
+        if (!length) {
+            sway = T.MathUtils.damp(sway, 0, 13, dt);
+            turning = T.MathUtils.damp(turning, 0, 11, dt);
+            return;
+        }
+        const dx = (Math.cos(cameraYaw) * horizontal - Math.sin(cameraYaw) * forward) / Math.max(1, length);
+        const dz = (-Math.sin(cameraYaw) * horizontal - Math.cos(cameraYaw) * forward) / Math.max(1, length);
+        const oldX = player.position.x, oldZ = player.position.z;
+        const speed = 3.35;
+        player.position.x = T.MathUtils.clamp(player.position.x + dx * speed * dt,
+            skyTower.x - 3.86, skyTower.x + 3.86);
+        player.position.z = T.MathUtils.clamp(player.position.z + dz * speed * dt,
+            skyTower.z - 3.58, skyTower.z + 3.58);
+        player.position.y = world.tower.deckY + .22;
+        const traveled = Math.hypot(player.position.x - oldX, player.position.z - oldZ);
+        sway = T.MathUtils.damp(sway, dt > 0 ? traveled / (dt * speed) : 0, 14, dt);
+        const turn = Math.atan2(dx, dz) - walkYaw;
+        const turnAngle = Math.atan2(Math.sin(turn), Math.cos(turn));
+        turning = T.MathUtils.damp(turning, T.MathUtils.clamp(turnAngle, -.82, .82), 12, dt);
+        walkYaw += turnAngle * (1 - Math.exp(-dt * 10));
+        player.rotation.y = walkYaw;
+    }
     function cruise(dt, horizontal, forward) {
         boatSpeed = T.MathUtils.damp(boatSpeed, forward > 0 ? 4.7 : forward < 0 ? -2 : 0, 2.8, dt);
         const turn = horizontal * dt * (Math.abs(boatSpeed) > .12 ? 1.16 : .66);
@@ -1261,6 +1362,8 @@ async function begin() {
             const islandCenter = 7 + 14 * T.MathUtils.smoothstep(camera.aspect, .72, 1.4);
             look.set(wideOverview ? 0 : -1, wideOverview ? 2 : 4, wideOverview ? islandCenter : 5);
             wanted.set(Math.sin(angle) * span, Math.sin(elevation) * distance, Math.cos(angle) * span).add(look);
+        } else if (mode === "tower") {
+            world.tower.camera(towerProgress, true, wanted, look, camera.up, cameraYaw, tilt, zoom);
         } else if (mode === "flight") {
             const { plane, view } = world.aircraft;
             if (passenger) {
@@ -1334,7 +1437,7 @@ async function begin() {
                 keepBuildingsOutsideCamera(look, wanted);
             }
         }
-        const blend = snap || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
+        const blend = snap || mode === "tower" || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
@@ -1445,6 +1548,18 @@ async function begin() {
             const moveZ = forward || stick.forward;
             if (treeJump) updateTreeJump(dt, moveX, moveZ);
             else updateWalking(dt, moveX, moveZ);
+        } else if (mode === "tower") {
+            towerProgress = Math.min(1, (elapsed - towerStart) / world.tower.duration);
+            world.tower.update(elapsed, towerProgress);
+            if (towerProgress >= 1) {
+                if (!towerArrived) {
+                    towerArrived = true;
+                    enterTowerDeck();
+                }
+            }
+        } else if (mode === "towerDeck") {
+            updateTowerDeck(dt, horizontal || stick.horizontal, forward || stick.forward);
+            world.tower.update(elapsed, 1);
         } else if (mode === "boat") {
             cruise(dt, horizontal, forward);
         }
@@ -1513,8 +1628,10 @@ async function begin() {
         world.boat.position.y = -.06 + speed * .032 + Math.sin(elapsed * 1.73) * .043;
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
-        world.player.animate(elapsed, dt, sway, mode !== "walk" && mode !== "intro" && mode !== "fishing",
-            mode === "walk" ? turning : 0, mode === "walk" ? jump : null, 0, mode);
+        world.player.animate(elapsed, dt, sway,
+            mode !== "walk" && mode !== "towerDeck" && mode !== "intro" && mode !== "fishing",
+            mode === "walk" || mode === "towerDeck" ? turning : 0,
+            mode === "walk" ? jump : null, 0, mode);
         if (!room) {
             const sinceChime = elapsed - chimeAt;
             const ring = Math.max(0, 1 - sinceChime / 2.2);
