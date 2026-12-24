@@ -23,8 +23,8 @@ export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 18.4, depth: 9.2,
 
 export const places = {
     ...parks,
-    castle: { name: "兔兔城堡", x: -5, z: -2.6, label: [-5, 14.7, -8], action: "进兔兔城堡" },
-    treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "进风铃树屋" },
+    castle: { name: "六一城堡", x: -5, z: -2.6, label: [-5, 14.7, -8], action: "进入六一城堡" },
+    treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "登上风铃树屋旋梯" },
     wheel: { name: "星愿摩天轮", x: 12, z: 2.75, label: [12, 15.4, -1], action: "登上摩天轮" },
     carousel: { name: "云朵木马", x: carouselGround.boardingX, z: carouselGround.z,
         label: [carouselGround.x, 5.7, carouselGround.z], action: "骑木马" },
@@ -1313,7 +1313,7 @@ function roomMaterials(random, planks) {
     return { planks, plaster, linen, rugs, flame, warm };
 }
 
-function buildRoom(scene, kit, glowing, building, materials, isTree) {
+function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnabled = isTree) {
     const { mesh, group, batch, bar } = kit;
     const room = group(scene, isTree ? 140 : 100, 0, 0);
     const theme = Number(isTree);
@@ -1447,7 +1447,7 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
     const tv = group(room, -5.18, 1.62, 1.72);
     const tvFrame = new T.MeshStandardMaterial({ color: 0x263c48, roughness: .62 });
     let tvVideo = null, tvVideoTexture = null, tvFallbackTexture = null, screen;
-    if (isTree) {
+    if (videoEnabled) {
         const fallbackCanvas = document.createElement("canvas");
         fallbackCanvas.width = 640; fallbackCanvas.height = 360;
         const fallbackContext = fallbackCanvas.getContext("2d");
@@ -1472,7 +1472,7 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
         tvVideoTexture.encoding = T.sRGBEncoding;
         tvVideoTexture.minFilter = T.LinearFilter; tvVideoTexture.magFilter = T.LinearFilter;
     }
-    const tvScreen = new T.MeshStandardMaterial({ color: isTree ? 0xffffff : 0x16344e,
+    const tvScreen = new T.MeshStandardMaterial({ color: videoEnabled ? 0xffffff : 0x16344e,
         map: tvFallbackTexture, emissive: 0x0a5d86, emissiveIntensity: 0, roughness: .36, metalness: .08 });
     mesh(tv, "rounded", tvFrame, 0, 0, 0, .18, 1.74, 2.82, true);
     screen = mesh(tv, "rounded", tvScreen, .104, .04, 0, .035, 1.32, 2.355, true);
@@ -1520,7 +1520,7 @@ function buildRoom(scene, kit, glowing, building, materials, isTree) {
     room.visible = false;
     return { room, flames, interactive: {
         tv, screen, tvScreen, tvGlow, remote, tvOn: false,
-        videoPath: isTree ? "media/tom-and-jerry.mp4" : "", video: tvVideo,
+        videoPath: videoEnabled ? "media/tom-and-jerry.mp4" : "", video: tvVideo,
         startVideo() {
             if (!tvVideo) return;
             tvVideo.play().catch(() => {});
@@ -2022,8 +2022,11 @@ export function createWorld(scene, boy, family = {}) {
     const tower = buildSkyTower(outside, kit, glowing);
     const roomSurfaces = roomMaterials(kit.random, planks);
     const rooms = {
-        castle: buildRoom(scene, kit, glowing, building, roomSurfaces, false),
-        treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, true)
+        // Both interiors share the quiet timber-and-window layout. The
+        // wind-chime treehouse remains an outdoor stair/chime destination,
+        // so its hidden room has no video source or playback object.
+        castle: buildRoom(scene, kit, glowing, building, roomSurfaces, true, true),
+        treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, false, false)
     };
     const sculpture = rabbitMeshes(kit.random);
     const player = boy ? buildBoy(scene, kit, boy, 1.2) : buildRabbit(scene, kit, sculpture);

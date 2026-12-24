@@ -22,7 +22,7 @@ const familyPanel = get("family");
 const familyButtons = [...document.querySelectorAll("#zoo-family [data-resident]")];
 const labels = [...get("landmarks").children];
 const stampNames = {
-    castle: "到兔兔城堡做客", treehouse: "探访风铃树屋", wheel: "坐一次星愿摩天轮",
+    castle: "到六一城堡做客", treehouse: "登上风铃树屋旋梯并听风铃", wheel: "坐一次星愿摩天轮",
     carousel: "骑一次云朵木马",
     dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
     treasure: "集齐小镇的三颗星星", tower: "登上中央天际塔 99 层"
@@ -168,6 +168,7 @@ async function begin() {
     let towerStart = 0;
     let towerArrived = false;
     let towerReturn = null;
+    let roomSeated = false;
     let elapsed = 0;
     let clock = performance.now();
     let messageUntil = 0;
@@ -495,6 +496,7 @@ async function begin() {
     function enterRoom(id) {
         const waiting = followedResidents().length;
         room = id;
+        roomSeated = false;
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
@@ -503,7 +505,7 @@ async function begin() {
         player.rotation.y = walkYaw;
         roomLight.position.set(origin - 1.18, 1.3, -4.8);
         roomLight.visible = true;
-        if (id === "treehouse" && world.rooms[id].interactive.video) {
+        if (id === "castle" && world.rooms[id].interactive.video) {
             world.rooms[id].interactive.tvOn = true;
             world.rooms[id].interactive.startVideo();
             world.rooms[id].interactive.tvScreen.emissiveIntensity = .72;
@@ -525,6 +527,7 @@ async function begin() {
         roomLight.visible = false;
         const destination = room;
         room = null;
+        roomSeated = false;
         player.position.set(place.x, 0, place.z + .42);
         walkYaw = 0;
         player.rotation.y = walkYaw;
@@ -843,19 +846,17 @@ async function begin() {
                 notice(interactive.tvOn ? "电视打开了，正在播放《云上小镇》！" : "电视关掉了，房间安静下来。", 3.5);
             }
         } else if (room && hint === "sofa") {
-            world.rooms[room].interactive.sofaPulse = 1;
-            notice("坐到沙发上歇一会儿，听听树叶和风铃的声音。", 3.5);
-        } else if (room && hint === "books") {
-            const interactive = world.rooms[room].interactive;
-            const title = interactive.bookTitles[interactive.bookIndex++ % interactive.bookTitles.length];
-            interactive.bookPulse = 1;
-            notice("你翻开了《" + title + "》。里面藏着一条小线索。", 3.5);
+            roomSeated = !roomSeated;
+            world.rooms[room].interactive.sofaPulse = roomSeated ? 1 : 0;
+            notice(roomSeated ? "坐到沙发上歇一会儿。移动或再按 E 就会站起来。" : "站起来啦。", 3.5);
         } else if (hint === "resident") {
             notice("请使用右侧的家庭按钮安排跟随或休息。", 3.2);
         } else if (hint === "chime") {
             if (elapsed - chimeAt > 1.4) ringChime();
-        } else if (hint === "castle" || hint === "treehouse") {
+        } else if (hint === "castle") {
             enterRoom(hint);
+        } else if (hint === "treehouse") {
+            notice("沿旋梯登上风铃树屋，到高处听一会儿风铃。", 3.8);
         } else if (hint === "wheel") {
             mode = "wheel";
             setAmbientMode("park");
@@ -971,7 +972,6 @@ async function begin() {
             if (Math.hypot(x + 1.15, z + 4.62) < 1.35) return "hearth";
             if (Math.hypot(x + 4.52, z - 1.72) < 1.42) return "tv";
             if (Math.hypot(x - 3.78, z - .10) < 1.48) return "sofa";
-            if (Math.hypot(x - 3.18, z + 4.45) < 1.35) return "books";
             return null;
         }
         if (player.position.y > 1.0) {
@@ -1022,8 +1022,8 @@ async function begin() {
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "tv" ?
                 (world.rooms[room]?.interactive?.video ? "电视静音播放中" :
-                    (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视")) : hint === "sofa" ? "坐到沙发上" :
-                hint === "books" ? "读一本书" : hint === "chime" ? "听风铃" :
+                    (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视")) : hint === "sofa" ?
+                (roomSeated ? "站起来" : "坐到沙发上") : hint === "chime" ? "听风铃" :
                 hint === "resident" ? (followers.has(nearbyResident) ?
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
         if (action !== lastAction) {
@@ -1212,6 +1212,7 @@ async function begin() {
             turning = T.MathUtils.damp(turning, 0, 11, dt);
             return;
         }
+        if (room) roomSeated = false;
         const dx = (Math.cos(cameraYaw) * horizontal - Math.sin(cameraYaw) * forward) / Math.max(1, length);
         const dz = (-Math.sin(cameraYaw) * horizontal - Math.cos(cameraYaw) * forward) / Math.max(1, length);
         const p = player.position;
@@ -1660,7 +1661,7 @@ async function begin() {
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
         world.player.animate(elapsed, dt, sway,
-            mode !== "walk" && mode !== "towerDeck" && mode !== "intro" && mode !== "fishing",
+            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "intro" && mode !== "fishing",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, mode);
         if (!room) {
