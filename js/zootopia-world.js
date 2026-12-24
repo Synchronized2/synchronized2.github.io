@@ -1,4 +1,4 @@
-import { boyAnimator } from "./zootopia-boy.js?v=5";
+import { boyAnimator } from "./zootopia-boy.js?v=6";
 import { parks, buildParks } from "./zootopia-parks.js?v=5";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
 import { createSeasons } from "./zootopia-seasons.js?v=4";

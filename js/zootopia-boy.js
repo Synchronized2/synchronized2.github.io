@@ -12,7 +12,15 @@ const componentTypes = {
     5126: { Array: Float32Array, read: (view, offset) => view.getFloat32(offset, true), size: 4 }
 };
 const accessorSizes = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
-const clipNames = { Idle: "idle", Walk: "walk", Jump: "jump", Sit: "sit" };
+const clipNames = {
+    Idle: "idle",
+    Walk: "walk",
+    // Newer CharacterKit boy files include a closer-to-body arm-swing walk.
+    // Keep the old Walk name as a fallback for the family files and old caches.
+    WalkArmSwing: "walkArmSwing",
+    Jump: "jump",
+    Sit: "sit"
+};
 
 function decodeGLB(buffer) {
     const header = new DataView(buffer);
@@ -226,6 +234,7 @@ export function boyAnimator({ root, clips }) {
     }
     if (actions.jump) actions.jump.paused = true;
     const has = name => !!actions[name];
+    const walkingAction = has("walkArmSwing") ? "walkArmSwing" : "walk";
     let waveDelay = 1.4, waveLeft = 0, activeAction = "idle";
     // The parent Object3D owns world movement, collision, jumping and seat
     // attachments. CharacterKit clips only pose the local rig.
@@ -246,13 +255,13 @@ export function boyAnimator({ root, clips }) {
         waveLeft = Math.max(0, waveLeft - dt);
         if (has("swim")) actions.swim.timeScale = .55 + Math.min(pace, 1);
         const next = waterPose && has(waterPose) ? waterPose : seated && has("sit") ? "sit" :
-            airborne && has("jump") ? "jump" : pace > .08 && has("walk") ? "walk" :
+            airborne && has("jump") ? "jump" : pace > .08 && has(walkingAction) ? walkingAction :
             waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0];
         if (next !== activeAction && (next === "sit" || next === "jump")) {
             actions[next].reset().play();
         }
         activeAction = next;
-        if (has("walk")) actions.walk.timeScale = T.MathUtils.clamp(pace, .36, 1.48);
+        if (has(walkingAction)) actions[walkingAction].timeScale = T.MathUtils.clamp(pace, .36, 1.48);
         if (airborne && has("jump")) actions.jump.time = jump.progress * actions.jump.getClip().duration;
         for (const name in actions) {
             const action = actions[name];

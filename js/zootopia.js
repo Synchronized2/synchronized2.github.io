@@ -1,4 +1,4 @@
-import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=5";
+import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
