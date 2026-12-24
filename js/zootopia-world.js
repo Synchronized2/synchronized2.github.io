@@ -1451,6 +1451,8 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
     const tv = group(room, -5.18, 1.62, 1.72);
     const tvFrame = new T.MeshStandardMaterial({ color: 0x263c48, roughness: .62 });
     let tvVideo = null, tvVideoTexture = null, tvFallbackTexture = null, screen;
+    let tvAutoPlay = false;
+    let tvLastPlayAttempt = 0;
     if (videoEnabled) {
         const fallbackCanvas = document.createElement("canvas");
         fallbackCanvas.width = 640; fallbackCanvas.height = 360;
@@ -1481,9 +1483,18 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
     mesh(tv, "rounded", tvFrame, 0, 0, 0, .18, 1.74, 2.82, true);
     screen = mesh(tv, "rounded", tvScreen, .104, .04, 0, .035, 1.32, 2.355, true);
     if (tvVideo) {
+        const attemptAutoPlay = () => {
+            if (!tvVideo || !tvAutoPlay || !tvVideo.paused) return;
+            const now = performance.now();
+            if (now - tvLastPlayAttempt < 700) return;
+            tvLastPlayAttempt = now;
+            tvVideo.play().catch(() => {});
+        };
         tvVideo.addEventListener("loadeddata", () => {
             tvScreen.map = tvVideoTexture; tvScreen.color.set(0xffffff); tvScreen.needsUpdate = true;
+            attemptAutoPlay();
         });
+        tvVideo.addEventListener("canplay", attemptAutoPlay);
         tvVideo.addEventListener("error", () => {
             tvScreen.map = tvFallbackTexture; tvScreen.color.set(0xffffff); tvScreen.needsUpdate = true;
         });
@@ -1527,9 +1538,24 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
         videoPath: videoEnabled ? "media/tom-and-jerry.mp4" : "", video: tvVideo,
         startVideo() {
             if (!tvVideo) return;
+            tvAutoPlay = true;
+            if (!tvVideo.paused) return;
+            const now = performance.now();
+            if (now - tvLastPlayAttempt < 250) return;
+            tvLastPlayAttempt = now;
             tvVideo.play().catch(() => {});
         },
-        stopVideo() { if (tvVideo) { tvVideo.pause(); tvVideo.currentTime = 0; } },
+        ensureVideoPlaying() {
+            if (!tvVideo || !tvAutoPlay || !tvVideo.paused) return;
+            const now = performance.now();
+            if (now - tvLastPlayAttempt < 700) return;
+            tvLastPlayAttempt = now;
+            tvVideo.play().catch(() => {});
+        },
+        stopVideo() {
+            tvAutoPlay = false;
+            if (tvVideo) { tvVideo.pause(); tvVideo.currentTime = 0; }
+        },
         sofa, sofaPulse: 0, bookGlow, bookPulse: 0, bookIndex: 0,
         bookTitles: ["风铃树屋日记", "云上植物图鉴", "小镇星星地图"]
     } };

@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=5";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=10";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=11";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -1774,6 +1774,7 @@ async function begin() {
             roomLight.intensity = 2.65 + Math.sin(elapsed * 7) * .29;
             const interactive = world.rooms[room].interactive;
             if (interactive) {
+                if (interactive.video && interactive.tvOn) interactive.ensureVideoPlaying?.();
                 interactive.tvScreen.emissiveIntensity = interactive.tvOn ?
                     .70 + Math.sin(elapsed * 3.8) * .12 : 0;
                 interactive.tvGlow.material.emissiveIntensity = interactive.tvOn ?
