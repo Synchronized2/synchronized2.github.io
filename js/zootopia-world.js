@@ -1868,7 +1868,10 @@ function buildSkyTower(outside, kit, glowing) {
     const body = group(root);
     mesh(body, "cylinder", deep, 0, .34, 0, 6.75, 7.45, .68, true);
     mesh(body, "cylinder", blue, 0, .77, 0, 5.98, 6.45, .22, true);
-    mesh(body, "box", deep, 0, towerHeight / 2, 0, 9.10, towerHeight, 8.66, true);
+    // Stop the opaque core below the 99F lounge. Keeping the shaft open here
+    // prevents a solid centre wall from cutting through the four-window room.
+    const coreHeight = towerHeight - 3.7;
+    mesh(body, "box", deep, 0, coreHeight / 2, 0, 9.10, coreHeight, 8.66, true);
     mesh(body, "box", glass, 0, towerHeight / 2, 0, 9.34, towerHeight + .04, 8.92);
     // Hundred compact floor bands establish the vertical scale while the
     // window rhythm keeps the façade legible from the park paths.
