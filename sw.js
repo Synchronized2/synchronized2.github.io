@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v53-characterkit-walk-arm-swing";
+const CACHE_NAME = "solar-system-v54-characterkit-boy-model";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -30,7 +30,7 @@ const APP_SHELL = [
     "./js/zootopia-boy.js?v=6",
     "./js/zootopia-lake.js?v=2",
     "./js/zootopia-dive.js?v=2",
-    "./models/characterkit-boy.glb?v=3",
+    "./models/characterkit-boy.glb?v=4",
     "./models/characterkit-father.glb?v=3",
     "./models/characterkit-mother.glb?v=3",
     "./models/characterkit-sister.glb?v=3",

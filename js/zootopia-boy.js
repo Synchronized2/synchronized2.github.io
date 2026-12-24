@@ -179,7 +179,7 @@ export async function loadCharacter(id = "boy") {
     // get a fresh chance to fetch the GLB.
     for (let attempt = 0; attempt < 3; attempt++) {
         const url = new URL("../models/characterkit-" + name + ".glb", import.meta.url);
-        url.searchParams.set("v", "3");
+        url.searchParams.set("v", id === "boy" ? "4" : "3");
         url.searchParams.set("characterRetry", String(attempt));
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 30000);
