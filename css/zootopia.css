@@ -48,9 +48,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo button:hover { background: #fffdf3; }
 .zoo button:disabled { cursor: wait; opacity: .8; }
 .zoo-tools button { white-space: nowrap; box-shadow: 0 2px 10px #142f2940; }
-.zoo #zoo-hunt { margin-top: 7px; padding: 5px 9px; pointer-events: auto; font-size: 12px; background: #ffe6ad; }
-.zoo #zoo-hunt:hover { background: #fff0cc; }
-#zoo-hunt > span:first-child { color: #925321; }
 #zoo-count { margin-inline-start: 3px; }
 .zoo-landmarks { pointer-events: none; }
 .zoo-landmarks span {
@@ -157,9 +154,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo-stamps li { padding: 10px 0; border-bottom: 1px solid #ded5bc; }
 .zoo-stamps li::before { content: "○"; margin-inline-end: 8px; color: #856c52; }
 .zoo-stamps li.is-earned::before { content: "✓"; color: #2f6b4f; }
-.zoo-treasure { padding: 10px 12px; border-radius: 9px; background: #f5e8c9; color: #4f3b28; font-size: 14px; }
-.zoo-treasure strong { display: flex; justify-content: space-between; gap: 10px; }
-.zoo-treasure p { margin: 6px 0 0; line-height: 1.5; }
 
 @media (max-width: 650px) {
     .zoo-header { padding-inline: 12px; padding-top: max(12px, env(safe-area-inset-top)); }
@@ -264,7 +258,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 }
 
 /* Keep the playfield clear around the line, diver and touch controls. */
-.zoo[data-lake] h1, .zoo[data-lake] #zoo-hunt, .zoo[data-lake] #zoo-companion,
+.zoo[data-lake] h1, .zoo[data-lake] #zoo-companion,
 .zoo[data-lake] .zoo-family,
 .zoo[data-lake="dive"] :is(#zoo-weather, #zoo-season) { display: none; }
 .zoo[data-lake] #zoo-place { margin-top: 6px; color: #fff9d9; font-weight: 700; }

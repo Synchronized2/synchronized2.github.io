@@ -77,17 +77,6 @@ export const stumpCourse = [
     { x: 4.25, z: 12.76, height: .46, radius: .57 },
     { x: 5.83, z: 12.54, height: .57, radius: .61 }
 ];
-export const treasureStart = { x: 1.57, z: 12.75 };
-const lastStump = stumpCourse.at(-1);
-export const treasures = [
-    { id: "bridge", name: "石桥星", x: lastStump.x, y: 1.68, z: lastStump.z, floor: .49, reach: .58,
-        clue: "石桥南岸有三根木桩。从矮的开始跳，星星在最后一根上。" },
-    { id: "tree", name: "风铃星", x: treehouse.x + Math.sin(treehouse.turn + .32) * 3.57,
-        y: treehouse.rise + 1.08, z: treehouse.z + Math.cos(treehouse.turn + .32) * 3.57,
-        floor: treehouse.rise - .16, reach: .68, clue: "到风铃树屋，沿外面的旋梯上到观景露台。" },
-    { id: "dock", name: "云湾星", x: 8.6, y: 1.19, z: 16.08, floor: -.1, reach: .64,
-        clue: "沿小路去云湾码头，看看小船旁的栈板。" }
-];
 
 export function stumpAt(x, z) {
     return stumpCourse.find(stump => (x - stump.x) ** 2 + (z - stump.z) ** 2 < stump.radius ** 2);
@@ -1398,6 +1387,55 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
         const angle = i * TAU / 96;
         batch(room, "box", 0xe0bd9b, -1.0 + Math.cos(angle) * 3.24, .033, 1.05 + Math.sin(angle) * 2.56, .12, .015, .022, -angle);
     }
+    if (isTree) {
+        // The treehouse now uses the same apartment grammar as the 98F deck,
+        // scaled to its timber room. Low dividers keep the centre open while
+        // making the living room, bedrooms, kitchen, bath and balcony easy to
+        // recognise during exploration.
+        const roomTile = (x, z, w, d, color) => mesh(room, "box", color, x, .055, z, w, .026, d);
+        const divider = (x, z, w, d, color = 0x8b6a52) => {
+            const wall = mesh(room, "rounded", color, x, .72, z, w, 1.02, d);
+            wall.material.transparent = true;
+            wall.material.opacity = .78;
+            return wall;
+        };
+        const smallBed = (x, z, w, d, blanket) => {
+            mesh(room, "rounded", 0x684d43, x, .36, z, w, .30, d);
+            mesh(room, "rounded", blanket, x, .57, z + .03, w * .90, .10, d * .78);
+            mesh(room, "rounded", 0xf5e4c5, x, .64, z - d * .25, w * .84, .07, d * .22);
+        };
+        roomTile(-3.55, -3.78, 3.15, 2.30, 0x6b7e7c); // 老人房
+        roomTile(2.15, -3.78, 2.55, 2.30, 0x637f86);  // 次卧
+        roomTile(3.72, -1.02, 1.95, 1.35, 0x6e8d80);   // 厨房
+        roomTile(3.72, 1.02, 1.95, 1.35, 0x5d7c7d);    // 卫生间
+        roomTile(2.55, 3.65, 3.15, 2.05, 0x5f7782);    // 主卧
+        roomTile(-3.65, 4.32, 2.78, 1.12, 0x7d9b87);   // 阳台
+        roomTile(-.55, .18, 5.20, 6.18, 0x476b6f);     // 客厅
+        divider(-2.02, -3.78, .12, 2.25);
+        divider(-3.55, -2.58, 3.00, .12);
+        divider(.84, -3.78, .12, 1.58);
+        divider(2.14, -2.58, 2.45, .12);
+        divider(2.75, -.98, .12, .82);
+        divider(2.75, 1.02, .12, .82);
+        divider(3.72, 0, 1.88, .12);
+        divider(1.55, 2.58, .12, 1.20);
+        divider(2.55, 2.58, 3.00, .12);
+        divider(-2.28, 4.30, .12, 1.08);
+        smallBed(-3.55, -3.78, 1.36, .88, 0xb7d7d0);
+        smallBed(2.14, -3.78, 1.10, .78, 0xe4b2bd);
+        smallBed(2.55, 3.62, 1.38, .82, 0xd8c1dd);
+        mesh(room, "rounded", 0xf4d9a7, 3.72, -.98, 0, .54, .10, .48);
+        mesh(room, "rounded", 0x8ed6cb, 3.72, -.72, -.14, .14, .28, .30);
+        mesh(room, "rounded", 0xf0e0d4, 3.72, 1.02, 0, .34, .04, .46);
+        mesh(room, "rounded", 0x65483f, -.62, .48, -1.72, 2.72, .52, .52);
+        mesh(room, "rounded", 0xe6c58d, -.62, .88, -1.94, 2.38, .42, .16);
+        mesh(room, "rounded", 0x3f5660, -.62, .76, 1.76, 2.16, 1.02, .14);
+        mesh(room, "box", 0xa7e6e1, -.62, .82, 1.68, 1.78, .72, .022);
+        mesh(room, "cylinder", 0x71503a, -2.75, .50, 1.72, .10, .94, .10);
+        mesh(room, "sphere", 0x86c88b, -2.75, 1.06, 1.72, .38, .44, .38);
+        mesh(room, "rounded", 0x765141, -3.68, .92, 4.30, 1.24, .10, .18);
+        for (const x of [-4.08, -3.68, -3.28]) mesh(room, "sphere", 0x9bce8f, x, 1.10, 4.30, .14, .14, .14);
+    }
     const hearth = group(room, -1.15, .02, -5.63);
     mesh(hearth, arch(2.16, 2.48), colors.cream, 0, 0, .04, 1, 1, 1);
     mesh(hearth, arch(1.72, 1.94), 0x432d28, 0, .10, .071, 1, 1, 1);
@@ -1559,11 +1597,11 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
             if (tvVideo) { tvVideo.pause(); tvVideo.currentTime = 0; }
         },
         sofa, sofaPulse: 0, bookGlow, bookPulse: 0, bookIndex: 0,
-        bookTitles: ["风铃树屋日记", "云上植物图鉴", "小镇星星地图"]
+        bookTitles: ["风铃树屋日记", "云上植物图鉴", "小镇风景地图"]
     } };
 }
 
-function buildTreasureTrail(outside, kit) {
+function buildStumpTrail(outside, kit) {
     const { mesh, group, batch } = kit;
     const bark = [0x82553c, 0x977052, 0xa77754];
     for (const [i, stump] of stumpCourse.entries()) {
@@ -1581,76 +1619,8 @@ function buildTreasureTrail(outside, kit) {
                 Math.cos(angle) * radius * .994, .035, height * .79, .023, angle);
         }
     }
-    const outline = new T.Shape();
-    for (let i = 0; i < 10; i++) {
-        const angle = Math.PI / 2 + i * Math.PI / 5;
-        const radius = i % 2 ? .205 : .39;
-        const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
-        if (i === 0) outline.moveTo(x, y);
-        else outline.lineTo(x, y);
-    }
-    outline.closePath();
-    const shape = new T.ExtrudeGeometry(outline, { depth: .085, bevelEnabled: true, bevelSize: .031, bevelThickness: .034, bevelSegments: 2 });
-    shape.translate(0, 0, -.042);
-    const gold = new T.MeshStandardMaterial({ color: 0xffce68, emissive: 0xffa53c, emissiveIntensity: .77, roughness: .43 });
-    const stars = treasures.map(site => {
-        const root = group(outside, site.x, site.y, site.z);
-        mesh(root, shape, gold, 0, 0, 0, 1, 1, 1);
-        for (const side of [-1, 1]) {
-            for (const x of [-.061, .061]) mesh(root, "sphere", colors.wood, x, .023, .12 * side, .018, .029, .011);
-            mesh(root, "sphere", colors.rose, 0, -.044, .105 * side, .031, .018, .012);
-        }
-        root.visible = false;
-        return root;
-    });
-    const sparkPositions = new T.Float32BufferAttribute(new Float32Array(16 * 3), 3);
-    const sparks = new T.Points(new T.BufferGeometry().setAttribute("position", sparkPositions), new T.ShaderMaterial({
-        uniforms: { opacity: { value: 0 } },
-        transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-        vertexShader: `
-            void main() {
-                vec4 eye = modelViewMatrix * vec4(position, 1.0);
-                gl_Position = projectionMatrix * eye;
-                gl_PointSize = clamp(34.0 / -eye.z, 2.0, 11.0);
-            }`,
-        fragmentShader: `
-            uniform float opacity;
-            void main() {
-                vec2 p = abs(gl_PointCoord - 0.5);
-                float sparkle = 1.0 - smoothstep(.16, .48, p.x + p.y);
-                gl_FragColor = vec4(1.0, .78, .38, opacity * sparkle);
-            }`
-    }));
-    sparks.frustumCulled = false;
-    sparks.visible = false;
-    outside.add(sparks);
-    let burstTime = 0;
-    return {
-        burst(site) {
-            sparks.position.set(site.x, site.y, site.z);
-            burstTime = .75;
-        },
-        update(dt, elapsed, next) {
-            for (const [i, star] of stars.entries()) {
-                star.visible = i === next;
-                if (star.visible) {
-                    star.position.y = treasures[i].y + Math.sin(elapsed * 2.75) * .10;
-                    star.rotation.set(0, elapsed * 1.55, Math.sin(elapsed * 2.1) * .16);
-                }
-            }
-            burstTime = Math.max(0, burstTime - dt);
-            sparks.visible = burstTime > 0;
-            if (!sparks.visible) return;
-            const progress = 1 - burstTime / .75;
-            for (let i = 0; i < sparkPositions.count; i++) {
-                const angle = i * 2.399;
-                const radius = progress * (.85 + (i % 5) * .12);
-                sparkPositions.setXYZ(i, Math.cos(angle) * radius, progress * (1 + (i % 4) * .37) - progress ** 2 * .99, Math.sin(angle) * radius);
-            }
-            sparkPositions.needsUpdate = true;
-            sparks.material.uniforms.opacity.value = Math.sqrt(1 - progress);
-        }
-    };
+    // The stumps remain as a small jumping lesson. The former star hunt has
+    // been retired, so this trail no longer creates collectible markers.
 }
 
 function rabbitMeshes(random) {
@@ -2147,7 +2117,7 @@ export function createWorld(scene, boy, family = {}) {
     const wheel = buildWheel(outside, kit, glowing, planks);
     const carousel = buildCarousel(outside, kit, glowing, planks);
     const harbor = buildHarbor(outside, kit, glowing, planks);
-    const treasureTrail = buildTreasureTrail(outside, kit);
+    buildStumpTrail(outside, kit);
     const aircraft = buildAirfield(outside, kit, glowing, planks);
     const park = buildParks(outside, kit, glowing);
     const tower = buildSkyTower(outside, kit, glowing);
@@ -2182,6 +2152,6 @@ export function createWorld(scene, boy, family = {}) {
     instanceParts(harbor.boat);
     kit.flush();
     seasons.setSeason(0);
-    return { outside, seasons, ...landscape, ...harbor, aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents, treasureTrail,
+    return { outside, seasons, ...landscape, ...harbor, aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

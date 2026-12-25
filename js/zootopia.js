@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=13";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=14";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -27,7 +27,7 @@ const stampNames = {
     castle: "到六一城堡做客", treehouse: "登上风铃树屋旋梯并听风铃", wheel: "坐一次星愿摩天轮",
     carousel: "骑一次云朵木马",
     dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
-    treasure: "集齐小镇的三颗星星", tower: "登上中央天际塔 98 层"
+    tower: "登上中央天际塔 98 层"
 };
 const flightActions = { takeoff: "正在起飞", cruise: "返回飞行站", landing: "自动返航中" };
 const flightLabels = { takeoff: "起飞", cruise: "巡航", landing: "返航" };
@@ -114,27 +114,34 @@ async function begin() {
     const world = createWorld(scene, boy, familyLoad.models);
     const seasonEffects = world.seasons;
     const player = world.player.root;
-    // A lightweight canopy gives the trip down from the 98F deck a clear
-    // physical cue without adding another model download.
-    const parachute = new T.Group();
-    parachute.visible = false;
-    const canopyMaterial = new T.MeshStandardMaterial({ color: 0xff8e8a, roughness: .58, metalness: .02,
+    // A pair of low-poly wings gives the trip down from the 98F deck a
+    // readable glide cue. They fold away as soon as the player lands.
+    const wings = new T.Group();
+    wings.visible = false;
+    const wingMaterial = new T.MeshStandardMaterial({ color: 0xff9b82, roughness: .55,
         side: T.DoubleSide, emissive: 0x3d1014, emissiveIntensity: .08 });
-    const canopy = new T.Mesh(new T.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), canopyMaterial);
-    canopy.scale.set(2.35, .68, 1.55);
-    canopy.rotation.y = Math.PI * .12;
-    parachute.add(canopy);
-    const canopyBand = new T.Mesh(new T.TorusGeometry(1, .045, 6, 24, Math.PI * 2),
-        new T.MeshStandardMaterial({ color: 0xffd7a0, roughness: .48 }));
-    canopyBand.scale.set(2.35, .68, 1.55);
-    canopyBand.position.y = -.02;
-    parachute.add(canopyBand);
-    const canopyPack = new T.Mesh(new T.SphereGeometry(.22, 10, 7),
+    const wingShape = new T.Shape();
+    wingShape.moveTo(0, 0); wingShape.lineTo(1.12, .32); wingShape.lineTo(2.24, .20);
+    wingShape.lineTo(2.72, -.06); wingShape.lineTo(1.78, -.22); wingShape.lineTo(.72, -.08);
+    wingShape.closePath();
+    const wingGeometry = new T.ExtrudeGeometry(wingShape, { depth: .075, bevelEnabled: true,
+        bevelSize: .035, bevelThickness: .025, bevelSegments: 2 });
+    wingGeometry.translate(0, 0, -.0375);
+    const leftWing = new T.Mesh(wingGeometry, wingMaterial);
+    const rightWing = new T.Mesh(wingGeometry, wingMaterial);
+    leftWing.scale.x = -1;
+    leftWing.position.x = -.12;
+    rightWing.position.x = .12;
+    leftWing.rotation.x = rightWing.rotation.x = -.18;
+    leftWing.rotation.z = -.08;
+    rightWing.rotation.z = .08;
+    wings.add(leftWing, rightWing);
+    const wingPack = new T.Mesh(new T.SphereGeometry(.24, 10, 7),
         new T.MeshStandardMaterial({ color: 0x5e6f9c, roughness: .74 }));
-    canopyPack.position.set(0, .48, .08);
-    canopyPack.scale.set(.9, 1.12, .58);
-    parachute.add(canopyPack);
-    scene.add(parachute);
+    wingPack.position.set(0, -.08, .18);
+    wingPack.scale.set(.86, 1.16, .56);
+    wings.add(wingPack);
+    scene.add(wings);
     let fishing, dive, shoreReturn;
     const shore = get("shore");
     const park = canvas.closest(".zoo");
@@ -155,16 +162,11 @@ async function begin() {
     let activeRide = null;
     const stamps = new Set();
     const storageKey = "zootopia-guide-v1";
-    let foundStars = 0;
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
         for (const id of saved) {
             if (Object.hasOwn(stampNames, id)) stamps.add(id);
         }
-        foundStars = stamps.has("treasure") ? treasures.length :
-            treasures.findIndex(site => !saved.includes("star-" + site.id));
-        if (foundStars === -1) foundStars = treasures.length;
-        if (foundStars === treasures.length) stamps.add("treasure");
     } catch {
         // The game still runs in a browsing session without persistent storage.
     }
@@ -203,9 +205,9 @@ async function begin() {
     let towerStart = 0;
     let towerArrived = false;
     let towerReturn = null;
-    let parachuteProgress = 0;
-    let parachuteStart = 0;
-    let parachuteLanding = null;
+    let glideProgress = 0;
+    let glideStart = 0;
+    let glideLanding = null;
     let roomSeated = false;
     let roomSeatReturn = null;
     let elapsed = 0;
@@ -228,10 +230,6 @@ async function begin() {
     }
     function renderGuide() {
         get("count").textContent = stamps.size;
-        const starCount = foundStars + " / " + treasures.length;
-        get("star-count").textContent = starCount;
-        get("hunt-progress").textContent = "小镇寻宝 · " + starCount;
-        get("hunt-clue").textContent = treasures[foundStars]?.clue ?? "三颗星星都找到啦！";
         get("stamps").replaceChildren(...Object.entries(stampNames).map(([id, title]) => {
             const item = document.createElement("li");
             item.textContent = title;
@@ -241,8 +239,7 @@ async function begin() {
         }));
     }
     function saveGuide() {
-        const stars = treasures.slice(0, foundStars).map(site => "star-" + site.id);
-        try { localStorage.setItem(storageKey, JSON.stringify([...stamps, ...stars])); } catch {}
+        try { localStorage.setItem(storageKey, JSON.stringify([...stamps])); } catch {}
     }
     function stamp(id) {
         if (stamps.has(id)) return;
@@ -446,7 +443,6 @@ async function begin() {
         guide.hidden = panel !== guide;
         get("map").setAttribute("aria-expanded", String(panel === mapPanel));
         get("book").setAttribute("aria-expanded", String(panel === guide));
-        get("hunt").setAttribute("aria-expanded", String(panel === guide));
         if (panel) {
             focusAfterPanel = trigger;
             panel.querySelector(".zoo-dismiss").focus();
@@ -462,7 +458,6 @@ async function begin() {
     }
     get("map").addEventListener("click", () => togglePanel(mapPanel, get("map")));
     get("book").addEventListener("click", () => togglePanel(guide, get("book")));
-    get("hunt").addEventListener("click", () => togglePanel(guide, get("hunt")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
     const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094, tower: Math.PI };
@@ -500,7 +495,7 @@ async function begin() {
         updateCompanionButton();
         canvas.focus({ preventScroll: true });
         orientCamera();
-        notice(treasures[foundStars] ? "去湖边和家人打个招呼，或者打开寻宝手册查看线索。" : "欢迎回到石桥小镇。", 4);
+        notice("欢迎回到石桥小镇。", 4);
         updateInterface();
     }
     startButton.addEventListener("click", start);
@@ -615,21 +610,21 @@ async function begin() {
         notice("抵达第 98 层。WASD 走近四面落地窗，拖动可以环看游乐园。", 5);
         canvas.focus({ preventScroll: true });
     }
-    function startTowerParachute() {
+    function startTowerGlide() {
         if (mode !== "towerDeck" || towerProgress < 1) return;
         world.tower.update(elapsed, null);
         scene.add(player);
         // Step just beyond the tower's east face before descending so the
-        // canopy is visible against the island instead of inside the shaft.
+        // wings are visible against the island instead of inside the shaft.
         const landingX = skyTower.x + 10.9;
         const landingZ = skyTower.z + 2.8;
-        parachuteLanding = new T.Vector3(landingX, walkHeight(landingX, landingZ), landingZ);
+        glideLanding = new T.Vector3(landingX, walkHeight(landingX, landingZ), landingZ);
         player.position.set(landingX, world.tower.deckY + .22, landingZ);
         player.rotation.set(0, Math.PI * .5, 0);
-        parachuteProgress = 0;
-        parachuteStart = elapsed;
-        parachute.visible = true;
-        mode = "parachute";
+        glideProgress = 0;
+        glideStart = elapsed;
+        wings.visible = true;
+        mode = "glide";
         cameraYaw = Math.PI * .5;
         tilt = .18;
         zoom = 1;
@@ -637,35 +632,35 @@ async function begin() {
         clearInput();
         setAmbientMode("tower");
         updateCamera(1, true);
-        notice("打开降落伞，从第 98 层慢慢降落。方向键可以轻轻调整落点。", 4.5);
+        notice("展开滑翔翼，从第 98 层慢慢降落。方向键可以轻轻调整落点。", 4.5);
         canvas.focus({ preventScroll: true });
     }
-    function updateParachute(dt, horizontal, forward) {
-        if (!parachuteLanding) return;
-        parachuteProgress = Math.min(1, (elapsed - parachuteStart) / 16);
-        const eased = T.MathUtils.smoothstep(parachuteProgress, 0, 1);
+    function updateGlide(dt, horizontal, forward) {
+        if (!glideLanding) return;
+        glideProgress = Math.min(1, (elapsed - glideStart) / 16);
+        const eased = T.MathUtils.smoothstep(glideProgress, 0, 1);
         const startY = world.tower.deckY + .22;
-        const targetY = parachuteLanding.y + .22;
+        const targetY = glideLanding.y + .22;
         const drift = 2.15 * dt;
-        parachuteLanding.x = T.MathUtils.clamp(parachuteLanding.x + horizontal * drift, skyTower.x + 9.8, skyTower.x + 16.5);
-        parachuteLanding.z = T.MathUtils.clamp(parachuteLanding.z - forward * drift, skyTower.z - 5.2, skyTower.z + 10.5);
-        player.position.set(parachuteLanding.x, T.MathUtils.lerp(startY, targetY, eased), parachuteLanding.z);
+        glideLanding.x = T.MathUtils.clamp(glideLanding.x + horizontal * drift, skyTower.x + 9.8, skyTower.x + 16.5);
+        glideLanding.z = T.MathUtils.clamp(glideLanding.z - forward * drift, skyTower.z - 5.2, skyTower.z + 10.5);
+        player.position.set(glideLanding.x, T.MathUtils.lerp(startY, targetY, eased), glideLanding.z);
         if (Math.abs(horizontal) + Math.abs(forward) > .05) player.rotation.y = Math.atan2(horizontal, forward || 1);
         sway = T.MathUtils.damp(sway, Math.hypot(horizontal, forward), 4.5, dt);
-        parachute.position.copy(player.position);
-        parachute.position.y += 2.42 + Math.sin(elapsed * 2.1) * .08;
-        parachute.rotation.z = Math.sin(elapsed * 1.35) * .055 + horizontal * .045;
-        parachute.rotation.x = Math.cos(elapsed * 1.12) * .035 - forward * .04;
-        if (parachuteProgress >= 1) {
-            parachute.visible = false;
-            player.position.y = parachuteLanding.y;
+        wings.position.copy(player.position);
+        wings.position.y += 1.72 + Math.sin(elapsed * 2.1) * .05;
+        wings.rotation.z = Math.sin(elapsed * 1.35) * .055 + horizontal * .045;
+        wings.rotation.x = Math.cos(elapsed * 1.12) * .035 - forward * .04;
+        if (glideProgress >= 1) {
+            wings.visible = false;
+            player.position.y = glideLanding.y;
             player.scale.setScalar(player.userData.baseScale ?? 1);
             player.rotation.set(0, Math.PI * .5, 0);
             mode = "walk";
             towerReturn = null;
             towerProgress = 0;
             towerArrived = false;
-            parachuteLanding = null;
+            glideLanding = null;
             setAmbientMode("walk");
             clearInput();
             orientCamera("tower");
@@ -676,7 +671,7 @@ async function begin() {
     }
     function leaveTower() {
         if (mode === "towerDeck") {
-            startTowerParachute();
+            startTowerGlide();
             return;
         }
         if (mode !== "tower" || towerProgress < 1) return;
@@ -901,7 +896,7 @@ async function begin() {
             return;
         }
         if (mode === "towerDeck") { leaveTower(); return; }
-        if (mode === "parachute") return;
+        if (mode === "glide") return;
         if (mode === "walk" && jump.progress < 1) return;
         if (mode === "wheel") {
             if (wheelReturn) return;
@@ -1141,7 +1136,7 @@ async function begin() {
         if (nearLake && !hint) hint = "fishing";
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
-        const action = mode === "parachute" ? "降落伞下降中" : mode === "tower" ? (towerProgress < 1 ?
+        const action = mode === "glide" ? "滑翔翼下降中" : mode === "tower" ? (towerProgress < 1 ?
             "电梯上行 · 第 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" : "离开 98 层观景台") :
             mode === "towerDeck" ? "离开 98 层观景台" : mode === "flight" ? flightActions[flight.phase] :
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
@@ -1156,17 +1151,17 @@ async function begin() {
         if (action !== lastAction) {
             actionButton.textContent = action;
             actionButton.hidden = !action || hint === "fishing" || hint === "dive" || hint === "resident";
-            actionButton.disabled = mode === "parachute" || (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
+            actionButton.disabled = mode === "glide" || (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "parachute";
+        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "glide";
         get("pack").hidden = mode !== "fishing";
         const viewText = mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
-        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive", "towerDeck", "parachute"].includes(mode);
+        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive", "towerDeck", "glide"].includes(mode);
         depthButtons.hidden = pearl.hidden = panelOpen || mode !== "dive";
         if (!pearl.hidden) {
             const clue = dive.clue(cameraYaw);
@@ -1181,18 +1176,18 @@ async function begin() {
             get("keys").textContent = "电梯上行中　·　拖动观察园区　·　到达后可自由行走";
         } else if (mode === "towerDeck") {
             get("keys").textContent = "WASD / 方向键移动　·　拖动观察　·　E 返回中央广场";
-        } else if (mode === "parachute") {
-            get("keys").textContent = "左右键调整落点　·　方向键轻推　·　降落伞自动展开";
+        } else if (mode === "glide") {
+            get("keys").textContent = "左右键调整落点　·　方向键轻推　·　滑翔翼自动展开";
         }
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
-            mode === "tower" || mode === "towerDeck" ? places.tower.name : mode === "parachute" ? "中央天际塔 · 跳伞下降" :
+            mode === "tower" || mode === "towerDeck" ? places.tower.name : mode === "glide" ? "中央天际塔 · 滑翔下降" :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
         const location = mode === "dive" ? "水深 " + dive.depth + " 米" : mode === "fishing" ? fishing.status :
             mode === "intro" && wideOverview ? "游乐岛全景" :
             mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
             mode === "tower" ? "电梯高度 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" :
-            mode === "towerDeck" ? "第 98 层 · 自由观景" : mode === "parachute" ? "降落高度 " + Math.max(0, Math.round(player.position.y)) + " m" :
+            mode === "towerDeck" ? "第 98 层 · 自由观景" : mode === "glide" ? "滑翔高度 " + Math.max(0, Math.round(player.position.y)) + " m" :
             mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
         const locationLabel = get("place");
         if (locationLabel.textContent !== location) locationLabel.textContent = location;
@@ -1228,7 +1223,7 @@ async function begin() {
         if (event.key === "Escape") {
             if (mapPanel.hidden && guide.hidden) {
                 if (mode === "towerDeck") leaveTower();
-                else if (mode === "parachute") notice("降落伞正在下降，请先安全落地。", 2.4);
+                else if (mode === "glide") notice("滑翔翼正在下降，请先安全落地。", 2.4);
                 else if (mode === "tower") notice("电梯正在上行，到达 98 层后按 E 返回广场。", 3);
                 else leaveLake();
             }
@@ -1454,32 +1449,12 @@ async function begin() {
             if (jump.progress === 1) {
                 jump.height = 0;
                 jump.landing = 1;
-                if (!stump && jump.from > 0 && foundStars === 0 && p.x > 3.22 && p.x < 6.45 && Math.abs(p.z - treasureStart.z) < .72) {
-                    p.set(treasureStart.x, 0, treasureStart.z);
-                    clearInput();
-                    notice("回到木桩起点，再试一次吧。");
-                }
             }
         } else {
             perch = stump?.height ?? 0;
             jump.landing = Math.max(0, jump.landing - dt / .21);
         }
         p.y += jump.height + perch;
-        if (room || !guide.hidden || !mapPanel.hidden) return;
-        const site = treasures[foundStars];
-        if (!site || p.y < site.floor || Math.abs(p.y + .93 - site.y) > .72 ||
-            Math.hypot(p.x - site.x, p.z - site.z) > site.reach) return;
-        if (site.id === "bridge" && perch < site.floor) return;
-        foundStars++;
-        world.treasureTrail.burst(site);
-        playNotes([987.77, 1318.51, 1567.98], .086);
-        if (foundStars === treasures.length) {
-            stamp("treasure");
-        } else {
-            saveGuide();
-            renderGuide();
-            notice("找到" + site.name + "！" + treasures[foundStars].clue, 5);
-        }
     }
 
     function updateTreeJump(dt, horizontal, forward) {
@@ -1526,7 +1501,7 @@ async function begin() {
             wanted.set(Math.sin(angle) * span, Math.sin(elevation) * distance, Math.cos(angle) * span).add(look);
         } else if (mode === "tower") {
             world.tower.camera(towerProgress, true, wanted, look, camera.up, cameraYaw, tilt, zoom);
-        } else if (mode === "parachute") {
+        } else if (mode === "glide") {
             const distance = 6.6 * zoom;
             look.copy(anchor);
             look.y += .72;
@@ -1665,13 +1640,6 @@ async function begin() {
             context.fillStyle = "#244638";
             context.fillText(place.name, x + 9, y - 9);
         }
-        const site = treasures[foundStars];
-        if (site) {
-            const [x, y] = project(site.x, site.z);
-            context.font = "bold 21px sans-serif";
-            context.fillStyle = "#b66b22";
-            context.fillText("★", x - 8, y + 3);
-        }
         const actor = shoreReturn?.position ?? (room ? places[room] : player.getWorldPosition(anchor));
         const [x, y] = project(actor.x, actor.z);
         context.fillStyle = "#af5948";
@@ -1696,7 +1664,7 @@ async function begin() {
         renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt(2300000 / (width * height))));
         renderer.setSize(width, height, false);
         if (mode === "intro") {
-            introControls = [get("hunt").parentElement, get("weather").parentElement, startButton, get("overview"), get("hint")]
+            introControls = [get("weather").parentElement, startButton, get("overview"), get("hint")]
                 .map(element => element.getBoundingClientRect());
         }
     }
@@ -1738,8 +1706,8 @@ async function begin() {
         } else if (mode === "towerDeck") {
             updateTowerDeck(dt, horizontal || stick.horizontal, forward || stick.forward);
             world.tower.update(elapsed, 1);
-        } else if (mode === "parachute") {
-            updateParachute(dt, horizontal || stick.horizontal, forward || stick.forward);
+        } else if (mode === "glide") {
+            updateGlide(dt, horizontal || stick.horizontal, forward || stick.forward);
         } else if (mode === "boat") {
             cruise(dt, horizontal, forward);
         }
@@ -1809,7 +1777,7 @@ async function begin() {
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
         world.player.animate(elapsed, dt, sway,
-            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "parachute" && mode !== "intro" && mode !== "fishing",
+            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, mode);
         if (!room) {
@@ -1823,7 +1791,6 @@ async function begin() {
             }
         }
         if (!room) {
-            world.treasureTrail.update(dt, elapsed, foundStars);
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.actor.root;
                 if (mode !== "walk") {
