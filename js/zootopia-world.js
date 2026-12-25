@@ -2269,6 +2269,7 @@ export function createWorld(scene, boy, family = {}) {
     instanceParts(harbor.boat);
     kit.flush();
     seasons.setSeason(0);
-    return { outside, seasons, ...landscape, ...harbor, aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents,
+    return { outside, seasons, ...landscape, ...harbor, boatSeats: harbor.seats, boatSeat: harbor.seat,
+        aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

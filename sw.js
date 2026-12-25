@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v66-treehouse-camera-collision";
+const CACHE_NAME = "solar-system-v68-treehouse-close-camera";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -25,8 +25,8 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=5",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=21",
-    "./js/zootopia-world.js?v=21",
+    "./js/zootopia.js?v=23",
+    "./js/zootopia-world.js?v=23",
     "./js/zootopia-boy.js?v=6",
     "./js/zootopia-music.js?v=3",
     "./js/zootopia-lake.js?v=2",

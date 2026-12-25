@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=21";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=23";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -538,7 +538,10 @@ async function begin() {
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
-        if (id === "treehouse") player.position.set(origin - 2.15, .02, .92);
+        // Start in the open living-room lane. The sofa collision volume sits
+        // near the old spawn point and could trap the avatar before the first
+        // input, making the whole interior appear immobile.
+        if (id === "treehouse") player.position.set(origin - 3.10, .02, .92);
         else player.position.set(origin, .02, 3.32);
         walkYaw = Math.PI;
         player.rotation.y = walkYaw;
@@ -1028,8 +1031,13 @@ async function begin() {
         } else if (hint === "dock" && atBerth(player.position.x, player.position.z)) {
             mode = "boat";
             world.mooring.visible = false;
-            const boatSeats = world.boat.seats || [world.boat.seat];
-            boatSeats[0].add(player);
+            const boatSeats = world.boatSeats || world.seats || [world.boatSeat || world.seat];
+            const driverSeat = boatSeats[0];
+            if (driverSeat) {
+                driverSeat.add(player);
+                player.position.set(0, 0, 0);
+                player.rotation.set(0, 0, 0);
+            }
             boardFollowersToRide({ rideId: "boat", rideName: "云湾小船" }, boatSeats.slice(1));
             player.position.set(0, 0, 0);
             player.rotation.set(0, 0, 0);
@@ -1430,6 +1438,14 @@ async function begin() {
         player.rotation.y = walkYaw;
     }
     function cruise(dt, horizontal, forward) {
+        // Keep the player attached to the boat's real driver seat. This
+        // self-heal also covers a stale parent after a previous interaction.
+        const driverSeat = world.boatSeats?.[0] || world.seats?.[0] || world.boatSeat || world.seat;
+        if (driverSeat && player.parent !== driverSeat) {
+            driverSeat.add(player);
+            player.position.set(0, 0, 0);
+            player.rotation.set(0, 0, 0);
+        }
         boatSpeed = T.MathUtils.damp(boatSpeed, forward > 0 ? 4.7 : forward < 0 ? -2 : 0, 2.8, dt);
         const turn = horizontal * dt * (Math.abs(boatSpeed) > .12 ? 1.16 : .66);
         boatYaw -= turn;
@@ -1597,7 +1613,7 @@ async function begin() {
             wanted.y = Math.min(world.rooms[room].ceilingY - .42, wanted.y);
             player.visible = false;
         } else {
-            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? (room === "treehouse" ? 4.0 : 3.4) : 5.15) * zoom;
+            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? (room === "treehouse" ? 3.15 : 3.4) : 5.15) * zoom;
             look.copy(anchor);
             look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
@@ -1610,41 +1626,58 @@ async function begin() {
                 look.x -= Math.sin(cameraYaw) * .65;
                 look.z -= Math.cos(cameraYaw) * .65;
                 if (room === "treehouse" && !treehouseFirstPerson && world.rooms[room].walkable) {
-                    // Orbit only through the current room's walkable cells. We
-                    // sample the target-to-camera segment so a turn cannot put
-                    // the third-person camera inside a partition or doorway.
+                    // Keep the third-person orbit in the same room as the
+                    // player. When a requested angle faces a wall, try nearby
+                    // angles instead of accepting a wall-filling view.
                     const roomData = world.rooms[room];
                     const roomOrigin = roomData.room.position.x;
                     const startX = anchor.x - roomOrigin;
                     const startZ = anchor.z;
-                    const targetX = wanted.x - roomOrigin;
-                    const targetZ = wanted.z;
+                    const desiredX = wanted.x - roomOrigin;
+                    const desiredZ = wanted.z;
+                    const orbitDistance = Math.min(2.95, Math.hypot(desiredX - startX, desiredZ - startZ));
+                    const requestedAngle = Math.atan2(desiredZ - startZ, desiredX - startX);
                     const clear = (x, z) =>
                         roomData.walkable(x, z) &&
-                        roomData.walkable(x + .16, z) &&
-                        roomData.walkable(x - .16, z) &&
-                        roomData.walkable(x, z + .16) &&
-                        roomData.walkable(x, z - .16);
-                    let safeX = startX;
-                    let safeZ = startZ;
-                    const dx = targetX - startX;
-                    const dz = targetZ - startZ;
-                    for (let i = 1; i <= 28; i++) {
-                        const t = i / 28;
-                        const sampleX = startX + dx * t;
-                        const sampleZ = startZ + dz * t;
-                        if (!clear(sampleX, sampleZ)) break;
-                        safeX = sampleX;
-                        safeZ = sampleZ;
+                        roomData.walkable(x + .38, z) &&
+                        roomData.walkable(x - .38, z) &&
+                        roomData.walkable(x, z + .38) &&
+                        roomData.walkable(x, z - .38);
+                    const offsets = [0, .35, -.35, .70, -.70, 1.05, -1.05, 1.40, -1.40, Math.PI];
+                    let chosen = null;
+                    for (const offset of offsets) {
+                        const angle = requestedAngle + offset;
+                        const targetX = startX + Math.cos(angle) * orbitDistance;
+                        const targetZ = startZ + Math.sin(angle) * orbitDistance;
+                        let safeX = startX;
+                        let safeZ = startZ;
+                        for (let i = 1; i <= 32; i++) {
+                            const t = i / 32;
+                            const sampleX = startX + (targetX - startX) * t;
+                            const sampleZ = startZ + (targetZ - startZ) * t;
+                            if (!clear(sampleX, sampleZ)) break;
+                            safeX = sampleX;
+                            safeZ = sampleZ;
+                        }
+                        const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
+                        if (safeLength > .55) {
+                            chosen = { x: safeX, z: safeZ };
+                            break;
+                        }
                     }
-                    const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
-                    if (safeLength > .001) {
-                        const inset = Math.min(.22, safeLength * .12);
-                        safeX -= (safeX - startX) / safeLength * inset;
-                        safeZ -= (safeZ - startZ) / safeLength * inset;
+                    if (!chosen) chosen = { x: startX, z: startZ };
+                    wanted.x = roomOrigin + chosen.x;
+                    wanted.z = chosen.z;
+                    const viewDx = chosen.x - startX;
+                    const viewDz = chosen.z - startZ;
+                    const viewLength = Math.hypot(viewDx, viewDz);
+                    if (viewLength > .01) {
+                        look.x = anchor.x - viewDx / viewLength * .65;
+                        look.z = anchor.z - viewDz / viewLength * .65;
+                    } else {
+                        look.x = anchor.x;
+                        look.z = anchor.z;
                     }
-                    wanted.x = roomOrigin + safeX;
-                    wanted.z = safeZ;
                 }
             } else if (mode === "walk") {
                 keepBuildingsOutsideCamera(look, wanted);
