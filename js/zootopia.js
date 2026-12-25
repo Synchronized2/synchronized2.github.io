@@ -1644,7 +1644,7 @@ async function begin() {
                         roomData.walkable(x, z + .38) &&
                         roomData.walkable(x, z - .38);
                     const offsets = [0, .35, -.35, .70, -.70, 1.05, -1.05, 1.40, -1.40, Math.PI];
-                    let chosen = null;
+                    let chosen = null, chosenLength = 0;
                     for (const offset of offsets) {
                         const angle = requestedAngle + offset;
                         const targetX = startX + Math.cos(angle) * orbitDistance;
@@ -1660,9 +1660,37 @@ async function begin() {
                             safeZ = sampleZ;
                         }
                         const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
-                        if (safeLength > .55) {
+                        // Several angles may be clear for different lengths.
+                        // Keep the longest one so the first frame never lands
+                        // beside a wall with the camera pressed into the head.
+                        if (safeLength > chosenLength) {
                             chosen = { x: safeX, z: safeZ };
-                            break;
+                            chosenLength = safeLength;
+                        }
+                    }
+                    if (!chosen || chosenLength < 1.25) {
+                        // A valid room still deserves a readable third-person
+                        // distance. Search a full ring before accepting a
+                        // close fallback, which avoids the giant-hair view on
+                        // narrow phone layouts.
+                        for (let i = 0; i < 16; i++) {
+                            const angle = i * Math.PI / 8;
+                            const targetX = startX + Math.cos(angle) * 2.20;
+                            const targetZ = startZ + Math.sin(angle) * 2.20;
+                            let safeX = startX, safeZ = startZ;
+                            for (let step = 1; step <= 32; step++) {
+                                const t = step / 32;
+                                const sampleX = startX + (targetX - startX) * t;
+                                const sampleZ = startZ + (targetZ - startZ) * t;
+                                if (!clear(sampleX, sampleZ)) break;
+                                safeX = sampleX;
+                                safeZ = sampleZ;
+                            }
+                            const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
+                            if (safeLength > chosenLength) {
+                                chosen = { x: safeX, z: safeZ };
+                                chosenLength = safeLength;
+                            }
                         }
                     }
                     if (!chosen) chosen = { x: startX, z: startZ };
