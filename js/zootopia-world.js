@@ -26,7 +26,7 @@ export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 18.4, depth: 9.2,
 export const places = {
     ...parks,
     castle: { name: "六一城堡", x: -5, z: -2.6, label: [-5, 14.7, -8], action: "进入六一城堡" },
-    treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "登上风铃树屋旋梯" },
+    treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "进入风铃树屋" },
     wheel: { name: "星愿摩天轮", x: 12, z: 2.75, label: [12, 15.4, -1], action: "登上摩天轮" },
     carousel: { name: "云朵木马", x: carouselGround.boardingX, z: carouselGround.z,
         label: [carouselGround.x, 5.7, carouselGround.z], action: "骑木马" },
@@ -1387,11 +1387,13 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
         const angle = i * TAU / 96;
         batch(room, "box", 0xe0bd9b, -1.0 + Math.cos(angle) * 3.24, .033, 1.05 + Math.sin(angle) * 2.56, .12, .015, .022, -angle);
     }
-    if (isTree) {
-        // The treehouse now uses the same apartment grammar as the 98F deck,
-        // scaled to its timber room. Low dividers keep the centre open while
-        // making the living room, bedrooms, kitchen, bath and balcony easy to
-        // recognise during exploration.
+    if (!isTree) {
+        // The wind-chime treehouse uses the apartment grammar from the
+        // supplied floor plan, scaled to its room. The Six-One castle keeps
+        // its original open interior and does not receive these partitions.
+        // Low dividers keep the centre open while making the living room,
+        // bedrooms, kitchen, bath and balcony easy to recognise during
+        // exploration.
         const roomTile = (x, z, w, d, color) => mesh(room, "box", color, x, .055, z, w, .026, d);
         const divider = (x, z, w, d, color = 0x8b6a52) => {
             const wall = mesh(room, "rounded", color, x, .72, z, w, 1.02, d);
@@ -2123,9 +2125,9 @@ export function createWorld(scene, boy, family = {}) {
     const tower = buildSkyTower(outside, kit, glowing);
     const roomSurfaces = roomMaterials(kit.random, planks);
     const rooms = {
-        // Both interiors share the quiet timber-and-window layout. The
-        // wind-chime treehouse remains an outdoor stair/chime destination,
-        // so its hidden room has no video source or playback object.
+        // The castle keeps its original room and video behaviour. The
+        // wind-chime treehouse now opens a separate 3D interior that carries
+        // the supplied apartment layout.
         castle: buildRoom(scene, kit, glowing, building, roomSurfaces, true, true),
         treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, false, false)
     };

@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=14";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=15";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -24,7 +24,7 @@ const familyPanel = get("family");
 const familyButtons = [...document.querySelectorAll("#zoo-family [data-resident]")];
 const labels = [...get("landmarks").children];
 const stampNames = {
-    castle: "到六一城堡做客", treehouse: "登上风铃树屋旋梯并听风铃", wheel: "坐一次星愿摩天轮",
+    castle: "到六一城堡做客", treehouse: "进入风铃树屋并听风铃", wheel: "坐一次星愿摩天轮",
     carousel: "骑一次云朵木马",
     dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
     tower: "登上中央天际塔 98 层"
@@ -553,7 +553,8 @@ async function begin() {
         updateFieldOfView();
         updateCamera(1, true);
         stamp(id);
-        if (waiting) notice("家人在门口等候，你先进去看看吧。", 3.8);
+        if (id === "treehouse") notice("进入风铃树屋，客厅和各个房间都可以自由探索。", 4.2);
+        else if (waiting) notice("家人在门口等候，你先进去看看吧。", 3.8);
     }
     function leaveRoom() {
         const place = places[room];
@@ -978,7 +979,7 @@ async function begin() {
         } else if (hint === "castle") {
             enterRoom(hint);
         } else if (hint === "treehouse") {
-            notice("沿旋梯登上风铃树屋，到高处听一会儿风铃。", 3.8);
+            enterRoom(hint);
         } else if (hint === "wheel") {
             mode = "wheel";
             setAmbientMode("park");
