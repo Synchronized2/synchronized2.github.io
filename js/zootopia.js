@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=20";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=21";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -1609,6 +1609,43 @@ async function begin() {
                 wanted.y = Math.min(room === "treehouse" ? 2.26 : 3.99, wanted.y);
                 look.x -= Math.sin(cameraYaw) * .65;
                 look.z -= Math.cos(cameraYaw) * .65;
+                if (room === "treehouse" && !treehouseFirstPerson && world.rooms[room].walkable) {
+                    // Orbit only through the current room's walkable cells. We
+                    // sample the target-to-camera segment so a turn cannot put
+                    // the third-person camera inside a partition or doorway.
+                    const roomData = world.rooms[room];
+                    const roomOrigin = roomData.room.position.x;
+                    const startX = anchor.x - roomOrigin;
+                    const startZ = anchor.z;
+                    const targetX = wanted.x - roomOrigin;
+                    const targetZ = wanted.z;
+                    const clear = (x, z) =>
+                        roomData.walkable(x, z) &&
+                        roomData.walkable(x + .16, z) &&
+                        roomData.walkable(x - .16, z) &&
+                        roomData.walkable(x, z + .16) &&
+                        roomData.walkable(x, z - .16);
+                    let safeX = startX;
+                    let safeZ = startZ;
+                    const dx = targetX - startX;
+                    const dz = targetZ - startZ;
+                    for (let i = 1; i <= 28; i++) {
+                        const t = i / 28;
+                        const sampleX = startX + dx * t;
+                        const sampleZ = startZ + dz * t;
+                        if (!clear(sampleX, sampleZ)) break;
+                        safeX = sampleX;
+                        safeZ = sampleZ;
+                    }
+                    const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
+                    if (safeLength > .001) {
+                        const inset = Math.min(.22, safeLength * .12);
+                        safeX -= (safeX - startX) / safeLength * inset;
+                        safeZ -= (safeZ - startZ) / safeLength * inset;
+                    }
+                    wanted.x = roomOrigin + safeX;
+                    wanted.z = safeZ;
+                }
             } else if (mode === "walk") {
                 keepBuildingsOutsideCamera(look, wanted);
             }
