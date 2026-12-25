@@ -19,7 +19,9 @@ export const diveEntry = { x: 10.4, z: 18.18 };
 // skyline landmark. The entry stays on the south apron so the tower never
 // closes the main path.
 // Keep the walk blocker aligned with the visible 18 m façade.
-export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 18.4, depth: 9.2, deckY: 30.7 };
+// The observation floor is the 98th floor. Keep the floor height in one
+// place so the exterior bands, elevator stop and playable deck agree.
+export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 18.4, depth: 9.2, deckY: 30.30 };
 
 export const places = {
     ...parks,
@@ -32,7 +34,7 @@ export const places = {
     airfield: { name: "风铃飞行站", x: airfield.parkX + 1.64, z: airfield.runwayZ - 2.18, label: [-13.6, 5.35, 15.45], action: "登机起飞" },
     fishing: { name: "湖边钓鱼", x: 10.8, z: 13, label: [10.8, 2.5, 13], action: "抛下鱼线" },
     dive: { name: "水下探索", x: diveEntry.x, z: diveEntry.z, label: [diveEntry.x, 2.6, diveEntry.z], action: "戴上氧气罩" },
-    tower: { name: "中央天际塔 · 99 层观景", x: skyTower.x, z: skyTower.entryZ,
+    tower: { name: "中央天际塔 · 98 层观景", x: skyTower.x, z: skyTower.entryZ,
         label: [skyTower.x, 32.6, skyTower.z - 4], action: "进入外置玻璃电梯" }
 };
 
@@ -1892,7 +1894,8 @@ function buildSkyTower(outside, kit, glowing) {
     const floorHeight = .30;
     const floorBase = .90;
     const deckY = skyTower.deckY;
-    const towerHeight = floorBase + floorHeight * 100;
+    const towerFloors = 98;
+    const towerHeight = floorBase + floorHeight * towerFloors;
     const navy = 0x173b5d, deep = 0x102942, blue = 0x236f96;
     const cyan = 0x4bd5e1, silver = 0xb9e6e2, gold = 0xffd176;
     const glass = new T.MeshStandardMaterial({
@@ -1913,14 +1916,14 @@ function buildSkyTower(outside, kit, glowing) {
     const body = group(root);
     mesh(body, "cylinder", deep, 0, .34, 0, 6.75, 7.45, .68, true);
     mesh(body, "cylinder", blue, 0, .77, 0, 5.98, 6.45, .22, true);
-    // Stop the opaque core below the 99F lounge. Keeping the shaft open here
+    // Stop the opaque core below the 98F lounge. Keeping the shaft open here
     // prevents a solid centre wall from cutting through the four-window room.
     const coreHeight = towerHeight - 3.7;
     mesh(body, "box", deep, 0, coreHeight / 2, 0, 9.10, coreHeight, 8.66, true);
     mesh(body, "box", glass, 0, towerHeight / 2, 0, 9.34, towerHeight + .04, 8.92);
-    // Hundred compact floor bands establish the vertical scale while the
+    // Ninety-eight compact floor bands establish the vertical scale while the
     // window rhythm keeps the façade legible from the park paths.
-    for (let floor = 0; floor < 100; floor++) {
+    for (let floor = 0; floor < towerFloors; floor++) {
         const y = floorBase + floor * floorHeight;
         const edge = floor % 10 === 0 ? cyan : floor % 2 ? blue : 0x2d88aa;
         batch(body, "box", edge, 0, y, -4.58, 9.42, .034, .075);
@@ -1979,12 +1982,87 @@ function buildSkyTower(outside, kit, glowing) {
     const lounge = group(root, 0, deckY, 0);
     lounge.visible = false;
     const loungeWidth = 16.6, loungeDepth = 8.36;
-    // A single open floor, like the treehouse room, with four floor-to-
-    // ceiling windows and a warm centre carpet.
+    // The 98F deck follows the supplied apartment plan as a warm, open
+    // observation home. Low partitions and furniture make each room legible
+    // while the centre remains a generous walkable living area.
     mesh(lounge, "box", deep, 0, .05, 0, loungeWidth, .12, loungeDepth);
     mesh(lounge, "box", navy, 0, 3.18, 0, loungeWidth, .10, loungeDepth);
     mesh(lounge, "box", 0x295d70, 0, .14, 0, 14.8, .055, 6.65);
     mesh(lounge, "box", 0xf0d39b, 0, .18, .15, 7.2, .025, 2.72);
+    const roomFloor = (x, z, w, d, color) => mesh(lounge, "box", color, x, .18, z, w, .025, d);
+    const partition = (x, z, w, d, color = 0x6e8c86) => {
+        const wall = mesh(lounge, "rounded", color, x, .78, z, w, 1.20, d);
+        wall.material.transparent = true;
+        wall.material.opacity = .82;
+        return wall;
+    };
+    const trim = (x, z, w, d, color = gold) => mesh(lounge, "box", color, x, .83, z, w, .055, d);
+    const rug = (x, z, w, d, color) => {
+        mesh(lounge, "rounded", color, x, .22, z, w, .035, d);
+        mesh(lounge, "rounded", 0xf9e1a9, x, .245, z, w * .84, .018, d * .78);
+    };
+    const table = (x, z, w, d, color = 0x9f6e50) => {
+        mesh(lounge, "rounded", color, x, .58, z, w, .10, d);
+        for (const dx of [-w * .72, w * .72]) for (const dz of [-d * .72, d * .72])
+            mesh(lounge, "rod", 0x5b4037, x + dx, .38, z + dz, .045, .40, .045);
+    };
+    const bed = (x, z, w, d, blanket) => {
+        mesh(lounge, "rounded", 0x6d4c43, x, .42, z, w, .35, d);
+        mesh(lounge, "rounded", blanket, x, .65, z + d * .04, w * .90, .11, d * .78);
+        mesh(lounge, "rounded", 0xf5e4c5, x, .72, z - d * .28, w * .86, .08, d * .22);
+    };
+    const plant = (x, z, scale = 1) => {
+        mesh(lounge, "cylinder", 0x71503a, x, .57 * scale, z, .12 * scale, 1.12 * scale, .12 * scale);
+        mesh(lounge, "sphere", 0x7ebc83, x, 1.18 * scale, z, .45 * scale, .52 * scale, .45 * scale);
+        mesh(lounge, "sphere", 0x9bd69a, x + .22 * scale, 1.34 * scale, z + .04 * scale, .28 * scale, .34 * scale, .28 * scale);
+    };
+    // Room colour blocks mirror the reference plan without closing the
+    // central living route. North is the top of the plan, south is the view.
+    roomFloor(-5.55, -2.55, 3.95, 2.25, 0x426f7c); // 老人房
+    roomFloor(2.95, -2.55, 3.12, 2.25, 0x3d7182);  // 次卧
+    roomFloor(6.18, -.82, 2.05, 1.20, 0x537e78);   // 厨房
+    roomFloor(6.18, 1.12, 2.05, 1.20, 0x466b72);   // 卫生间
+    roomFloor(4.72, 2.65, 4.55, 1.72, 0x3d6875);   // 主卧
+    roomFloor(-5.65, 2.80, 3.65, 1.20, 0x668e88);  // 阳台
+    roomFloor(-1.25, .10, 5.55, 6.28, 0x295d70);   // 客厅
+    rug(-1.2, .18, 3.95, 2.55, 0x5b918c);
+    // Apartment partitions. Door gaps are deliberately broad so the room
+    // remains a single-floor exploration space even on a small screen.
+    partition(-3.58, -2.55, .13, 2.20);            // 老人房 east wall
+    partition(-5.55, -1.40, 3.82, .13);             // 老人房 south wall
+    partition(1.55, -2.55, .13, 1.55);              // 次卧 west wall
+    partition(3.10, -1.40, 2.92, .13);              // 次卧 south wall
+    partition(5.05, -.90, .13, .84);                // kitchen west wall
+    partition(5.05, 1.12, .13, .84);                // bath west wall
+    partition(6.18, .06, 2.00, .13);                // kitchen / bath divider
+    partition(2.50, 2.02, .13, 1.17);               // bedroom west nib
+    partition(4.72, 1.80, 4.42, .13);               // bedroom north wall
+    partition(-3.70, 2.78, .13, 1.14);              // balcony east edge
+    trim(-3.58, -1.40, .14, 2.12);
+    trim(3.10, -1.40, 2.80, .14);
+    trim(6.18, .06, 1.96, .14);
+    // Central living room, the main family gathering point.
+    mesh(lounge, "rounded", 0x65483f, -1.22, .56, -1.62, 3.48, .62, .62);
+    mesh(lounge, "rounded", 0xe6c58d, -1.22, 1.02, -1.87, 3.05, .54, .18);
+    mesh(lounge, "rounded", 0x3f5660, -1.22, .85, 1.72, 2.62, 1.30, .16);
+    mesh(lounge, "box", 0xa7e6e1, -1.22, .91, 1.62, 2.18, .93, .025);
+    table(-1.2, .22, 1.25, .65);
+    mesh(lounge, "cylinder", 0xf5d47d, -1.2, .78, .22, .10, .12, .10);
+    plant(-3.15, .85, 1.05);
+    // Bedrooms, kitchen and bathroom read as distinct areas from above.
+    bed(-5.55, -2.55, 1.72, 1.05, 0xb4d9d7);
+    table(-6.62, -2.70, .42, .42, 0x9f6e50);
+    bed(2.95, -2.55, 1.42, .86, 0xe6b0bd);
+    mesh(lounge, "rounded", 0xf4d9a7, 6.18, -.84, 0, .66, .12, .58);
+    mesh(lounge, "rounded", 0x8ed6cb, 6.18, -.60, -.18, .16, .32, .34);
+    mesh(lounge, "rounded", 0xf1dfd3, 6.18, 1.10, 0, .40, .05, .52);
+    bed(4.72, 2.72, 1.78, .80, 0xd9c1dc);
+    table(6.48, 2.70, .42, .42, 0x9f6e50);
+    // Balcony planter boxes and a small reading nook reinforce the plan.
+    mesh(lounge, "rounded", 0x765141, -6.08, 1.05, 2.80, 1.88, .12, .22);
+    for (const x of [-6.72, -6.08, -5.44]) mesh(lounge, "sphere", 0x8fc887, x, 1.25, 2.80, .18, .18, .18);
+    mesh(lounge, "rounded", 0xc28d63, -5.55, .48, 2.98, .64, .12, .42);
+    mesh(lounge, "rounded", 0xe0b795, -5.55, .82, 2.98, .52, .46, .30);
     for (const x of [-loungeWidth / 2, loungeWidth / 2]) {
         mesh(lounge, "box", glass, x, 1.56, 0, .05, 3.0, loungeDepth - .12);
         mesh(lounge, "box", gold, x * .997, .35, 0, .10, .16, loungeDepth - .08);
@@ -2035,7 +2113,10 @@ function buildSkyTower(outside, kit, glowing) {
         } else {
             const distance = T.MathUtils.clamp((zoom ?? 1) * 6.1, 3.6, 10.5);
             const cp = Math.cos(tilt ?? .23);
-            const sp = Math.sin(tilt ?? .23);
+            // Positive tilt means looking down from above the deck.  The
+            // previous sign put the camera below the floor, hiding the
+            // apartment layout behind the ceiling slab.
+            const sp = -Math.sin(tilt ?? .23);
             forward.set(Math.sin(yaw) * cp, sp, Math.cos(yaw) * cp);
             eye.copy(deckCenter).addScaledVector(forward, -distance);
             target.copy(deckCenter).addScaledVector(forward, 12);

@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=11";
+    byLake, atBerth, fishingSpot, stumpAt, treasureStart, treasures, skyTower } from "./zootopia-world.js?v=13";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -27,7 +27,7 @@ const stampNames = {
     castle: "到六一城堡做客", treehouse: "登上风铃树屋旋梯并听风铃", wheel: "坐一次星愿摩天轮",
     carousel: "骑一次云朵木马",
     dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
-    treasure: "集齐小镇的三颗星星", tower: "登上中央天际塔 99 层"
+    treasure: "集齐小镇的三颗星星", tower: "登上中央天际塔 98 层"
 };
 const flightActions = { takeoff: "正在起飞", cruise: "返回飞行站", landing: "自动返航中" };
 const flightLabels = { takeoff: "起飞", cruise: "巡航", landing: "返航" };
@@ -114,6 +114,27 @@ async function begin() {
     const world = createWorld(scene, boy, familyLoad.models);
     const seasonEffects = world.seasons;
     const player = world.player.root;
+    // A lightweight canopy gives the trip down from the 98F deck a clear
+    // physical cue without adding another model download.
+    const parachute = new T.Group();
+    parachute.visible = false;
+    const canopyMaterial = new T.MeshStandardMaterial({ color: 0xff8e8a, roughness: .58, metalness: .02,
+        side: T.DoubleSide, emissive: 0x3d1014, emissiveIntensity: .08 });
+    const canopy = new T.Mesh(new T.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), canopyMaterial);
+    canopy.scale.set(2.35, .68, 1.55);
+    canopy.rotation.y = Math.PI * .12;
+    parachute.add(canopy);
+    const canopyBand = new T.Mesh(new T.TorusGeometry(1, .045, 6, 24, Math.PI * 2),
+        new T.MeshStandardMaterial({ color: 0xffd7a0, roughness: .48 }));
+    canopyBand.scale.set(2.35, .68, 1.55);
+    canopyBand.position.y = -.02;
+    parachute.add(canopyBand);
+    const canopyPack = new T.Mesh(new T.SphereGeometry(.22, 10, 7),
+        new T.MeshStandardMaterial({ color: 0x5e6f9c, roughness: .74 }));
+    canopyPack.position.set(0, .48, .08);
+    canopyPack.scale.set(.9, 1.12, .58);
+    parachute.add(canopyPack);
+    scene.add(parachute);
     let fishing, dive, shoreReturn;
     const shore = get("shore");
     const park = canvas.closest(".zoo");
@@ -182,6 +203,9 @@ async function begin() {
     let towerStart = 0;
     let towerArrived = false;
     let towerReturn = null;
+    let parachuteProgress = 0;
+    let parachuteStart = 0;
+    let parachuteLanding = null;
     let roomSeated = false;
     let roomSeatReturn = null;
     let elapsed = 0;
@@ -446,7 +470,7 @@ async function begin() {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
             mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? -.19 : arrivalYaw[destination] ?? .045;
         if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : room ? .26 : destination === "airfield" ? .275 : .094;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = true;
@@ -588,11 +612,74 @@ async function begin() {
         updateFieldOfView();
         updateCamera(1, true);
         stamp("tower");
-        notice("抵达第 99 层。WASD 走近四面落地窗，拖动可以环看游乐园。", 5);
+        notice("抵达第 98 层。WASD 走近四面落地窗，拖动可以环看游乐园。", 5);
         canvas.focus({ preventScroll: true });
     }
+    function startTowerParachute() {
+        if (mode !== "towerDeck" || towerProgress < 1) return;
+        world.tower.update(elapsed, null);
+        scene.add(player);
+        // Step just beyond the tower's east face before descending so the
+        // canopy is visible against the island instead of inside the shaft.
+        const landingX = skyTower.x + 10.9;
+        const landingZ = skyTower.z + 2.8;
+        parachuteLanding = new T.Vector3(landingX, walkHeight(landingX, landingZ), landingZ);
+        player.position.set(landingX, world.tower.deckY + .22, landingZ);
+        player.rotation.set(0, Math.PI * .5, 0);
+        parachuteProgress = 0;
+        parachuteStart = elapsed;
+        parachute.visible = true;
+        mode = "parachute";
+        cameraYaw = Math.PI * .5;
+        tilt = .18;
+        zoom = 1;
+        passenger = false;
+        clearInput();
+        setAmbientMode("tower");
+        updateCamera(1, true);
+        notice("打开降落伞，从第 98 层慢慢降落。方向键可以轻轻调整落点。", 4.5);
+        canvas.focus({ preventScroll: true });
+    }
+    function updateParachute(dt, horizontal, forward) {
+        if (!parachuteLanding) return;
+        parachuteProgress = Math.min(1, (elapsed - parachuteStart) / 16);
+        const eased = T.MathUtils.smoothstep(parachuteProgress, 0, 1);
+        const startY = world.tower.deckY + .22;
+        const targetY = parachuteLanding.y + .22;
+        const drift = 2.15 * dt;
+        parachuteLanding.x = T.MathUtils.clamp(parachuteLanding.x + horizontal * drift, skyTower.x + 9.8, skyTower.x + 16.5);
+        parachuteLanding.z = T.MathUtils.clamp(parachuteLanding.z - forward * drift, skyTower.z - 5.2, skyTower.z + 10.5);
+        player.position.set(parachuteLanding.x, T.MathUtils.lerp(startY, targetY, eased), parachuteLanding.z);
+        if (Math.abs(horizontal) + Math.abs(forward) > .05) player.rotation.y = Math.atan2(horizontal, forward || 1);
+        sway = T.MathUtils.damp(sway, Math.hypot(horizontal, forward), 4.5, dt);
+        parachute.position.copy(player.position);
+        parachute.position.y += 2.42 + Math.sin(elapsed * 2.1) * .08;
+        parachute.rotation.z = Math.sin(elapsed * 1.35) * .055 + horizontal * .045;
+        parachute.rotation.x = Math.cos(elapsed * 1.12) * .035 - forward * .04;
+        if (parachuteProgress >= 1) {
+            parachute.visible = false;
+            player.position.y = parachuteLanding.y;
+            player.scale.setScalar(player.userData.baseScale ?? 1);
+            player.rotation.set(0, Math.PI * .5, 0);
+            mode = "walk";
+            towerReturn = null;
+            towerProgress = 0;
+            towerArrived = false;
+            parachuteLanding = null;
+            setAmbientMode("walk");
+            clearInput();
+            orientCamera("tower");
+            updateFieldOfView();
+            updateCamera(1, true);
+            notice("安全落地，回到天际塔下方啦。", 3.5);
+        }
+    }
     function leaveTower() {
-        if ((mode !== "tower" && mode !== "towerDeck") || towerProgress < 1) return;
+        if (mode === "towerDeck") {
+            startTowerParachute();
+            return;
+        }
+        if (mode !== "tower" || towerProgress < 1) return;
         world.tower.update(elapsed, null);
         player.visible = true;
         mode = "walk";
@@ -809,11 +896,12 @@ async function begin() {
         if (mode === "fishing") { fishing.action(); return; }
         if (mode === "dive") { leaveLake(); return; }
         if (mode === "tower") {
-            if (towerProgress < 1) notice("电梯仍在上行，再等一会儿就到 99 层了。", 2.2);
+            if (towerProgress < 1) notice("电梯仍在上行，再等一会儿就到 98 层了。", 2.2);
             else enterTowerDeck();
             return;
         }
         if (mode === "towerDeck") { leaveTower(); return; }
+        if (mode === "parachute") return;
         if (mode === "walk" && jump.progress < 1) return;
         if (mode === "wheel") {
             if (wheelReturn) return;
@@ -1053,9 +1141,9 @@ async function begin() {
         if (nearLake && !hint) hint = "fishing";
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
-        const action = mode === "tower" ? (towerProgress < 1 ?
-            "电梯上行 · 第 " + Math.max(1, Math.round(towerProgress * 99) + 1) + " 层" : "离开 99 层观景台") :
-            mode === "towerDeck" ? "离开 99 层观景台" : mode === "flight" ? flightActions[flight.phase] :
+        const action = mode === "parachute" ? "降落伞下降中" : mode === "tower" ? (towerProgress < 1 ?
+            "电梯上行 · 第 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" : "离开 98 层观景台") :
+            mode === "towerDeck" ? "离开 98 层观景台" : mode === "flight" ? flightActions[flight.phase] :
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
@@ -1068,17 +1156,17 @@ async function begin() {
         if (action !== lastAction) {
             actionButton.textContent = action;
             actionButton.hidden = !action || hint === "fishing" || hint === "dive" || hint === "resident";
-            actionButton.disabled = (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
+            actionButton.disabled = mode === "parachute" || (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck";
+        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "parachute";
         get("pack").hidden = mode !== "fishing";
         const viewText = mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
-        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive", "towerDeck"].includes(mode);
+        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive", "towerDeck", "parachute"].includes(mode);
         depthButtons.hidden = pearl.hidden = panelOpen || mode !== "dive";
         if (!pearl.hidden) {
             const clue = dive.clue(cameraYaw);
@@ -1093,16 +1181,18 @@ async function begin() {
             get("keys").textContent = "电梯上行中　·　拖动观察园区　·　到达后可自由行走";
         } else if (mode === "towerDeck") {
             get("keys").textContent = "WASD / 方向键移动　·　拖动观察　·　E 返回中央广场";
+        } else if (mode === "parachute") {
+            get("keys").textContent = "左右键调整落点　·　方向键轻推　·　降落伞自动展开";
         }
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
-            mode === "tower" || mode === "towerDeck" ? places.tower.name :
+            mode === "tower" || mode === "towerDeck" ? places.tower.name : mode === "parachute" ? "中央天际塔 · 跳伞下降" :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
         const location = mode === "dive" ? "水深 " + dive.depth + " 米" : mode === "fishing" ? fishing.status :
             mode === "intro" && wideOverview ? "游乐岛全景" :
             mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
-            mode === "tower" ? "电梯高度 " + Math.round(towerProgress * 99) + " 层" :
-            mode === "towerDeck" ? "第 99 层 · 自由观景" :
+            mode === "tower" ? "电梯高度 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" :
+            mode === "towerDeck" ? "第 98 层 · 自由观景" : mode === "parachute" ? "降落高度 " + Math.max(0, Math.round(player.position.y)) + " m" :
             mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
         const locationLabel = get("place");
         if (locationLabel.textContent !== location) locationLabel.textContent = location;
@@ -1138,7 +1228,8 @@ async function begin() {
         if (event.key === "Escape") {
             if (mapPanel.hidden && guide.hidden) {
                 if (mode === "towerDeck") leaveTower();
-                else if (mode === "tower") notice("电梯正在上行，到达 99 层后按 E 返回广场。", 3);
+                else if (mode === "parachute") notice("降落伞正在下降，请先安全落地。", 2.4);
+                else if (mode === "tower") notice("电梯正在上行，到达 98 层后按 E 返回广场。", 3);
                 else leaveLake();
             }
             else openPanel(null);
@@ -1435,6 +1526,13 @@ async function begin() {
             wanted.set(Math.sin(angle) * span, Math.sin(elevation) * distance, Math.cos(angle) * span).add(look);
         } else if (mode === "tower") {
             world.tower.camera(towerProgress, true, wanted, look, camera.up, cameraYaw, tilt, zoom);
+        } else if (mode === "parachute") {
+            const distance = 6.6 * zoom;
+            look.copy(anchor);
+            look.y += .72;
+            wanted.set(look.x + Math.sin(cameraYaw) * distance,
+                look.y + 1.35 + Math.sin(tilt) * distance,
+                look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
         } else if (mode === "flight") {
             const { plane, view } = world.aircraft;
             if (passenger) {
@@ -1640,6 +1738,8 @@ async function begin() {
         } else if (mode === "towerDeck") {
             updateTowerDeck(dt, horizontal || stick.horizontal, forward || stick.forward);
             world.tower.update(elapsed, 1);
+        } else if (mode === "parachute") {
+            updateParachute(dt, horizontal || stick.horizontal, forward || stick.forward);
         } else if (mode === "boat") {
             cruise(dt, horizontal, forward);
         }
@@ -1709,7 +1809,7 @@ async function begin() {
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
         world.player.animate(elapsed, dt, sway,
-            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "intro" && mode !== "fishing",
+            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "parachute" && mode !== "intro" && mode !== "fishing",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, mode);
         if (!room) {
