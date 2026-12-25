@@ -44,10 +44,12 @@ export function createZootopiaMusic() {
 
     function fade(audio, from, to, token, done) {
         const start = performance.now();
+        const safeFrom = Math.max(0, Math.min(1, Number(from) || 0));
+        const safeTo = Math.max(0, Math.min(1, Number(to) || 0));
         const step = now => {
             if (token !== fadeToken) return;
-            const progress = Math.min(1, (now - start) / 520);
-            audio.volume = from + (to - from) * (progress * (2 - progress));
+            const progress = Math.max(0, Math.min(1, (now - start) / 520));
+            audio.volume = safeFrom + (safeTo - safeFrom) * (progress * (2 - progress));
             if (progress < 1) requestAnimationFrame(step);
             else done?.();
         };

@@ -1387,57 +1387,6 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
         const angle = i * TAU / 96;
         batch(room, "box", 0xe0bd9b, -1.0 + Math.cos(angle) * 3.24, .033, 1.05 + Math.sin(angle) * 2.56, .12, .015, .022, -angle);
     }
-    if (!isTree) {
-        // The wind-chime treehouse uses the apartment grammar from the
-        // supplied floor plan, scaled to its room. The Six-One castle keeps
-        // its original open interior and does not receive these partitions.
-        // Low dividers keep the centre open while making the living room,
-        // bedrooms, kitchen, bath and balcony easy to recognise during
-        // exploration.
-        const roomTile = (x, z, w, d, color) => mesh(room, "box", color, x, .055, z, w, .026, d);
-        const divider = (x, z, w, d, color = 0x8b6a52) => {
-            const wall = mesh(room, "rounded", color, x, .72, z, w, 1.02, d);
-            wall.material.transparent = true;
-            wall.material.opacity = .78;
-            return wall;
-        };
-        const smallBed = (x, z, w, d, blanket) => {
-            mesh(room, "rounded", 0x684d43, x, .36, z, w, .30, d);
-            mesh(room, "rounded", blanket, x, .57, z + .03, w * .90, .10, d * .78);
-            mesh(room, "rounded", 0xf5e4c5, x, .64, z - d * .25, w * .84, .07, d * .22);
-        };
-        roomTile(-3.55, -3.78, 3.15, 2.30, 0x6b7e7c); // 老人房
-        roomTile(2.15, -3.78, 2.55, 2.30, 0x637f86);  // 次卧
-        roomTile(3.72, -1.02, 1.95, 1.35, 0x6e8d80);   // 厨房
-        roomTile(3.72, 1.02, 1.95, 1.35, 0x5d7c7d);    // 卫生间
-        roomTile(2.55, 3.65, 3.15, 2.05, 0x5f7782);    // 主卧
-        roomTile(-3.65, 4.32, 2.78, 1.12, 0x7d9b87);   // 阳台
-        roomTile(-.55, .18, 5.20, 6.18, 0x476b6f);     // 客厅
-        divider(-2.02, -3.78, .12, 2.25);
-        divider(-3.55, -2.58, 3.00, .12);
-        divider(.84, -3.78, .12, 1.58);
-        divider(2.14, -2.58, 2.45, .12);
-        divider(2.75, -.98, .12, .82);
-        divider(2.75, 1.02, .12, .82);
-        divider(3.72, 0, 1.88, .12);
-        divider(1.55, 2.58, .12, 1.20);
-        divider(2.55, 2.58, 3.00, .12);
-        divider(-2.28, 4.30, .12, 1.08);
-        smallBed(-3.55, -3.78, 1.36, .88, 0xb7d7d0);
-        smallBed(2.14, -3.78, 1.10, .78, 0xe4b2bd);
-        smallBed(2.55, 3.62, 1.38, .82, 0xd8c1dd);
-        mesh(room, "rounded", 0xf4d9a7, 3.72, -.98, 0, .54, .10, .48);
-        mesh(room, "rounded", 0x8ed6cb, 3.72, -.72, -.14, .14, .28, .30);
-        mesh(room, "rounded", 0xf0e0d4, 3.72, 1.02, 0, .34, .04, .46);
-        mesh(room, "rounded", 0x65483f, -.62, .48, -1.72, 2.72, .52, .52);
-        mesh(room, "rounded", 0xe6c58d, -.62, .88, -1.94, 2.38, .42, .16);
-        mesh(room, "rounded", 0x3f5660, -.62, .76, 1.76, 2.16, 1.02, .14);
-        mesh(room, "box", 0xa7e6e1, -.62, .82, 1.68, 1.78, .72, .022);
-        mesh(room, "cylinder", 0x71503a, -2.75, .50, 1.72, .10, .94, .10);
-        mesh(room, "sphere", 0x86c88b, -2.75, 1.06, 1.72, .38, .44, .38);
-        mesh(room, "rounded", 0x765141, -3.68, .92, 4.30, 1.24, .10, .18);
-        for (const x of [-4.08, -3.68, -3.28]) mesh(room, "sphere", 0x9bce8f, x, 1.10, 4.30, .14, .14, .14);
-    }
     const hearth = group(room, -1.15, .02, -5.63);
     mesh(hearth, arch(2.16, 2.48), colors.cream, 0, 0, .04, 1, 1, 1);
     mesh(hearth, arch(1.72, 1.94), 0x432d28, 0, .10, .071, 1, 1, 1);
@@ -1603,6 +1552,172 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
     } };
 }
 
+function buildTreehousePlanRoom(scene, kit, building) {
+    // This room is deliberately independent from buildRoom. It is a 3D
+    // reading of the supplied apartment plan, with the plan's circulation and
+    // room proportions kept visible from the exploration camera.
+    const { mesh, group, flush } = kit;
+    const room = group(scene, 100, 0, 0);
+    const L = -4.90, R = 4.90, split = .18, northR = 3.28;
+    const top = -5.30, bedHall = -2.74, kitchenTop = -1.84;
+    const bathTop = -.34, masterTop = 1.08, south = 5.30, mainSouth = 4.22;
+    const wallHeight = 2.56;
+    const floorMat = new T.MeshStandardMaterial({ color: 0xd9c9af, roughness: .91 });
+    const wallMat = new T.MeshStandardMaterial({ color: 0x9a9185, roughness: .86 });
+    const trimMat = new T.MeshStandardMaterial({ color: 0xeadfc9, roughness: .84 });
+    const glassMat = new T.MeshStandardMaterial({
+        color: 0x8bc9d8, transparent: true, opacity: .34, roughness: .18, metalness: .05
+    });
+    const woodMat = new T.MeshStandardMaterial({ color: 0x8a5d44, roughness: .88 });
+    const white = new T.MeshStandardMaterial({ color: 0xf4eee3, roughness: .82 });
+    const roomTile = (x, z, w, d, color) => mesh(room, "box", color, x, .035, z, w, .045, d);
+    mesh(room, "box", floorMat, 0, -.12, 0, 9.98, .24, 10.78);
+    roomTile(-3.12, -4.02, 3.45, 2.20, 0xc9dded); // 儿童房 · 浅蓝
+    roomTile(.88, -4.02, 4.92, 2.20, 0xf2c4cd);   // 次卧 · 粉色
+    roomTile(2.55, -1.12, 4.70, 1.40, 0xe8d9b9);  // 厨房
+    roomTile(2.55, .37, 2.85, 1.34, 0xd8e0d0);    // 卫生间
+    roomTile(2.55, 2.65, 4.70, 2.38, 0xc8d0b8);   // 主卧
+    roomTile(-2.36, 4.76, 4.92, 1.08, 0xb6cfc3);  // 阳台
+    roomTile(-2.36, .74, 4.92, 6.54, 0xe2d8c5);   // 客厅
+
+    const wallX = (z, x1, x2, gaps = []) => {
+        const sorted = gaps.slice().sort((a, b) => a.center - b.center);
+        let cursor = x1;
+        for (const gap of sorted) {
+            const a = Math.max(x1, gap.center - gap.width / 2);
+            const b = Math.min(x2, gap.center + gap.width / 2);
+            if (a > cursor) mesh(room, "box", wallMat, (cursor + a) / 2, wallHeight / 2, z, a - cursor, wallHeight, .14, true);
+            cursor = Math.max(cursor, b);
+        }
+        if (cursor < x2) mesh(room, "box", wallMat, (cursor + x2) / 2, wallHeight / 2, z, x2 - cursor, wallHeight, .14, true);
+        mesh(room, "box", trimMat, (x1 + x2) / 2, wallHeight + .05, z, x2 - x1, .10, .19);
+    };
+    const wallZ = (x, z1, z2, gaps = []) => {
+        const sorted = gaps.slice().sort((a, b) => a.center - b.center);
+        let cursor = z1;
+        for (const gap of sorted) {
+            const a = Math.max(z1, gap.center - gap.width / 2);
+            const b = Math.min(z2, gap.center + gap.width / 2);
+            if (a > cursor) mesh(room, "box", wallMat, x, wallHeight / 2, (cursor + a) / 2, .14, wallHeight, a - cursor, true);
+            cursor = Math.max(cursor, b);
+        }
+        if (cursor < z2) mesh(room, "box", wallMat, x, wallHeight / 2, (cursor + z2) / 2, .14, wallHeight, z2 - cursor, true);
+        mesh(room, "box", trimMat, x, wallHeight + .05, (z1 + z2) / 2, .19, .10, z2 - z1);
+    };
+    const windowX = (x, z, width) => mesh(room, "box", glassMat, x, 1.54, z, width, 1.34, .035);
+    const windowZ = (x, z, depth) => mesh(room, "box", glassMat, x, 1.54, z, .035, 1.34, depth);
+    const door = (x, z, rotate = false) => {
+        // White patterned frames stay open by default. The leaf is folded
+        // against the hinge side instead of blocking the doorway.
+        const node = group(room, x, .02, z);
+        node.rotation.y = rotate ? Math.PI / 2 : 0;
+        const frame = new T.MeshStandardMaterial({ color: 0xf8f3e8, roughness: .72 });
+        const motif = new T.MeshStandardMaterial({ color: 0xd8b36a, emissive: 0x6b4a21, emissiveIntensity: .12, roughness: .58 });
+        if (!rotate) {
+            mesh(node, "box", frame, -.47, 1.03, 0, .12, 2.06, .16);
+            mesh(node, "box", frame, .47, 1.03, 0, .12, 2.06, .16);
+            mesh(node, "box", frame, 0, 2.04, 0, 1.06, .13, .16);
+            mesh(node, "box", frame, .47, 1.03, .40, .10, 2.00, .72);
+            mesh(node, "box", motif, .43, 1.03, .40, .035, 1.72, .60);
+            for (const y of [.48, 1.04, 1.60]) mesh(node, "sphere", motif, -.47, y, .02, .055, .055, .055);
+        } else {
+            mesh(node, "box", frame, 0, 1.03, -.47, .16, 2.06, .12);
+            mesh(node, "box", frame, 0, 1.03, .47, .16, 2.06, .12);
+            mesh(node, "box", frame, 0, 2.04, 0, .16, .13, 1.06);
+            mesh(node, "box", frame, .40, 1.03, .47, .72, 2.00, .10);
+            mesh(node, "box", motif, .40, 1.03, .43, .60, 1.72, .035);
+            for (const y of [.48, 1.04, 1.60]) mesh(node, "sphere", motif, .02, y, -.47, .055, .055, .055);
+        }
+        return node;
+    };
+
+    // Outer shell and the structural walls follow the plan's stepped kitchen,
+    // bathroom, master-bedroom and balcony outline.
+    wallX(top, L, northR);
+    wallZ(L, top, south);
+    wallZ(northR, top, kitchenTop);
+    wallZ(R, kitchenTop, south);
+    wallX(kitchenTop, split, R, [{ center: 1.03, width: .86 }]);
+    wallX(bathTop, 1.58, R, [{ center: 2.12, width: .74 }]);
+    wallX(masterTop, split, R, [{ center: 2.78, width: .86 }]);
+    wallX(south, L, R, [{ center: .28, width: 1.05 }]);
+    wallZ(split, kitchenTop, masterTop, [{ center: .32, width: .88 }]);
+    wallZ(split, masterTop, south, [{ center: 4.57, width: .92 }]);
+    wallZ(-1.50, top, bedHall, [{ center: -2.27, width: .88 }]);
+    wallX(bedHall, L, -1.50, [{ center: -2.08, width: .86 }]);
+    wallX(kitchenTop, -1.50, split, [{ center: -.62, width: .88 }]);
+    wallX(bathTop, split, 1.58, [{ center: .98, width: .78 }]);
+
+    // Windows are placed on the same perimeter faces as the reference plan.
+    windowX(-3.05, top - .015, 2.15);
+    windowX(.82, top - .015, 2.25);
+    windowZ(R + .015, -1.08, 1.32);
+    windowZ(R + .015, 2.45, 2.05);
+    windowX(-3.00, south + .015, 1.82);
+    windowX(2.52, south + .015, 1.55);
+    windowZ(L - .015, .52, 1.58);
+    wallX(mainSouth, L, split, [{ center: -1.05, width: 1.38 }]);
+    windowX(-2.35, mainSouth + .015, 1.42);
+    windowX(1.90, south + .015, 1.35);
+    door(.28, south + .075);
+    door(-1.05, mainSouth + .075);
+
+        // Background walls carry the requested room colours while the plan stays
+    // empty for later furniture placement.
+    mesh(room, "box", 0xc7e2f0, -3.08, 1.28, -5.18, 3.20, 2.22, .045);
+    mesh(room, "box", 0xf4c8cf, .84, 1.28, -5.18, 4.40, 2.22, .045);
+    mesh(room, "box", 0xb9d9bd, 2.48, 1.28, 4.14, 4.35, 2.22, .045);
+
+    // Furniture is intentionally omitted in this first pass. The room is a
+    // clean 3D floor-plan shell so later furniture can be placed one room at
+    // a time without changing the reference layout.
+
+    // A solid ceiling keeps this first-person room enclosed. The camera is
+    // also clamped below it, so looking up never turns into a roof flyover.
+    const ceilingMat = new T.MeshStandardMaterial({ color: 0xd2c3ad, roughness: .94, side: T.DoubleSide });
+    mesh(room, "box", ceilingMat, 0, 2.72, 0, 9.82, .08, 10.62);
+
+    // Walkable cells mirror the plan rooms. Door-sized connectors are explicit
+    // so the player can move between rooms but cannot walk through a partition.
+    const planRooms = [
+        [-4.70, .02, -2.56, 4.08],   // living room
+        [-4.70, -1.64, -5.15, -2.88], // older room
+        [-1.38, 3.10, -5.15, -1.98], // second bedroom
+        [.30, 4.70, -1.72, -.48],    // kitchen
+        [1.66, 4.70, -.20, 1.00],    // bathroom
+        [.30, 4.70, 1.20, 4.08],     // master bedroom
+        [-4.70, .02, 4.30, 5.14]     // balcony
+    ];
+    const passages = [
+        [-2.08, -2.74, .58, .34], // older room door
+        [-.62, -1.84, .58, .34],  // second bedroom door
+        [.18, .32, .34, .72],     // living / kitchen hall
+        [1.03, -.34, .72, .34],   // kitchen / bath door
+        [2.12, 1.08, .72, .34],   // bath / master door
+        [.18, 4.57, .34, .78],    // living / master door
+        [-1.05, 4.22, 1.18, .34], // living / balcony door
+        [.28, 5.18, 1.12, .42]    // exterior entrance
+    ];
+    const inRect = (x, z, rect, pad = .12) =>
+        x > rect[0] - pad && x < rect[1] + pad && z > rect[2] - pad && z < rect[3] + pad;
+    const walkable = (x, z) =>
+        planRooms.some(rect => inRect(x, z, rect)) ||
+        passages.some(([cx, cz, width, depth]) =>
+            Math.abs(x - cx) < width / 2 + .12 && Math.abs(z - cz) < depth / 2 + .12);
+    const tvScreen = new T.MeshStandardMaterial({ color: 0x183846, emissive: 0x0a5d86, emissiveIntensity: 0, roughness: .36 });
+    const tvGlow = { material: { emissiveIntensity: 0 } };
+    const sofa = new T.Object3D();
+    const bookGlow = new T.Object3D();
+    bookGlow.visible = false;
+    room.visible = false;
+    flush();
+    return { room, flames: [], interactive: {
+        tv: null, screen: null, tvScreen, tvGlow, remote: null, tvOn: false,
+        videoPath: "", video: null, startVideo() {}, ensureVideoPlaying() {}, stopVideo() {},
+        sofa, sofaPulse: 0, bookGlow, bookPulse: 0, bookIndex: 0, layout: "treehouse-floorplan",
+        bookTitles: []
+    }, walkable, firstPerson: true, ceilingY: 2.68 };
+}
 function buildStumpTrail(outside, kit) {
     const { mesh, group, batch } = kit;
     const bark = [0x82553c, 0x977052, 0xa77754];
@@ -2129,7 +2244,7 @@ export function createWorld(scene, boy, family = {}) {
         // wind-chime treehouse now opens a separate 3D interior that carries
         // the supplied apartment layout.
         castle: buildRoom(scene, kit, glowing, building, roomSurfaces, true, true),
-        treehouse: buildRoom(scene, kit, glowing, building, roomSurfaces, false, false)
+        treehouse: buildTreehousePlanRoom(scene, kit, building)
     };
     const sculpture = rabbitMeshes(kit.random);
     const player = boy ? buildBoy(scene, kit, boy, 1.2) : buildRabbit(scene, kit, sculpture);

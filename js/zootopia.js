@@ -2,11 +2,11 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=15";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=20";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
-import { createZootopiaMusic } from "./zootopia-music.js?v=1";
+import { createZootopiaMusic } from "./zootopia-music.js?v=3";
 
 const T = window.THREE;
 const get = id => document.getElementById("zoo-" + id);
@@ -175,6 +175,7 @@ async function begin() {
     let drag = null;
     let wideOverview = false;
     let room = null;
+    let treehouseFirstPerson = false;
     let hint = null;
     let passenger = false;
     let cameraYaw = .015;
@@ -463,12 +464,12 @@ async function begin() {
     const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094, tower: Math.PI };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
-            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? -.19 : arrivalYaw[destination] ?? .045;
+            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? (room === "treehouse" ? (treehouseFirstPerson ? .35 : -.70) : -.19) : arrivalYaw[destination] ?? .045;
         if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "airfield" ? .275 : .094;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? (room === "treehouse" ? (treehouseFirstPerson ? .32 : .34) : .26) : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
-        player.visible = true;
+        player.visible = !(room === "treehouse" && treehouseFirstPerson);
     }
     function start() {
         mode = "walk";
@@ -531,12 +532,14 @@ async function begin() {
     function enterRoom(id) {
         const waiting = followedResidents().length;
         room = id;
+        if (id === "treehouse") treehouseFirstPerson = false;
         roomSeated = false;
         roomSeatReturn = null;
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
-        player.position.set(origin, .02, 3.32);
+        if (id === "treehouse") player.position.set(origin - 2.15, .02, .92);
+        else player.position.set(origin, .02, 3.32);
         walkYaw = Math.PI;
         player.rotation.y = walkYaw;
         roomLight.position.set(origin - 1.18, 1.3, -4.8);
@@ -1056,6 +1059,14 @@ async function begin() {
     }
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
+        if (room === "treehouse") {
+            treehouseFirstPerson = !treehouseFirstPerson;
+            player.visible = !treehouseFirstPerson;
+            orientCamera();
+            updateCamera(1, true);
+            updateInterface();
+            return;
+        }
         passenger = !passenger;
         player.visible = !passenger;
         updateCamera(1, true);
@@ -1092,6 +1103,7 @@ async function begin() {
             const x = player.position.x - world.rooms[room].room.position.x;
             const z = player.position.z;
             if (Math.hypot(x, z - 5.18) < 1.95) return "exit";
+            if (world.rooms[room]?.interactive?.layout === "treehouse-floorplan") return null;
             if (Math.hypot(x + 1.15, z + 4.62) < 1.35) return "hearth";
             if (Math.hypot(x + 4.52, z - 1.72) < 1.42) return "tv";
             if (Math.hypot(x - 3.78, z - .10) < 1.48) return "sofa";
@@ -1156,9 +1168,9 @@ async function begin() {
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "glide";
+        viewButton.hidden = room !== "treehouse" && (mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "glide");
         get("pack").hidden = mode !== "fishing";
-        const viewText = mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
+        const viewText = room === "treehouse" ? (treehouseFirstPerson ? "第三人称视角" : "第一人称视角") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
@@ -1356,10 +1368,12 @@ async function begin() {
         const speed = treeJump ? 3.6 : climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
         const oldX = p.x, oldZ = p.z;
         const surface = room ? (x, z) => {
-            const local = x - world.rooms[room].room.position.x;
+            const roomData = world.rooms[room];
+            const local = x - roomData.room.position.x;
             if (Math.abs(local) > 5.03 || Math.abs(z) > 5.39) return null;
-            if (local > 3.80 && Math.abs(z - .1) < 1.8) return null;
-            return Math.hypot(local + 1.44, z - .65) > .89 ? .045 : null;
+            if (roomData.walkable && !roomData.walkable(local, z)) return null;
+            if (!roomData.walkable && local > 3.80 && Math.abs(z - .1) < 1.8) return null;
+            return (!roomData.walkable || Math.hypot(local + 1.44, z - .65) > .89) ? .045 : null;
         } : (x, z, height) => {
             if (treeJump) {
                 if (!canWalk(x, z)) return null;
@@ -1565,8 +1579,25 @@ async function begin() {
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
             wanted.set(anchor.x, anchor.y + .85, anchor.z);
             look.set(wanted.x + dx * 6, wanted.y - (.12 + tilt) * 5, wanted.z + dz * 6);
+        } else if (room === "treehouse" && treehouseFirstPerson) {
+            // The apartment is explored from the child's eye level. The
+            // camera never rises above the room shell and the player model is
+            // hidden so the view stays genuinely first person.
+            const origin = world.rooms[room].room.position.x;
+            const eye = anchor.y + 1.08;
+            wanted.set(anchor.x, eye, anchor.z);
+            const distance = 8;
+            look.set(
+                wanted.x + Math.sin(cameraYaw) * Math.cos(tilt) * distance,
+                eye - Math.sin(tilt) * distance,
+                wanted.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance
+            );
+            wanted.x = T.MathUtils.clamp(wanted.x, origin - 4.72, origin + 4.72);
+            wanted.z = T.MathUtils.clamp(wanted.z, -5.18, 5.18);
+            wanted.y = Math.min(world.rooms[room].ceilingY - .42, wanted.y);
+            player.visible = false;
         } else {
-            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
+            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? (room === "treehouse" ? 4.0 : 3.4) : 5.15) * zoom;
             look.copy(anchor);
             look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
@@ -1575,7 +1606,7 @@ async function begin() {
                 const origin = world.rooms[room].room.position.x;
                 wanted.x = T.MathUtils.clamp(wanted.x, origin - 5.2, origin + 5.2);
                 wanted.z = T.MathUtils.clamp(wanted.z, -5.6, 5.6);
-                wanted.y = Math.min(3.99, wanted.y);
+                wanted.y = Math.min(room === "treehouse" ? 2.26 : 3.99, wanted.y);
                 look.x -= Math.sin(cameraYaw) * .65;
                 look.z -= Math.cos(cameraYaw) * .65;
             } else if (mode === "walk") {
