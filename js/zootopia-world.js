@@ -1986,7 +1986,9 @@ function buildSkyTower(outside, kit, glowing) {
     // observation home. Low partitions and furniture make each room legible
     // while the centre remains a generous walkable living area.
     mesh(lounge, "box", deep, 0, .05, 0, loungeWidth, .12, loungeDepth);
-    mesh(lounge, "box", navy, 0, 3.18, 0, loungeWidth, .10, loungeDepth);
+    // Keep the observation room open overhead. A solid ceiling would hide the
+    // apartment from the slightly elevated third-person camera and defeat the
+    // four-sided glass view.
     mesh(lounge, "box", 0x295d70, 0, .14, 0, 14.8, .055, 6.65);
     mesh(lounge, "box", 0xf0d39b, 0, .18, .15, 7.2, .025, 2.72);
     const roomFloor = (x, z, w, d, color) => mesh(lounge, "box", color, x, .18, z, w, .025, d);
