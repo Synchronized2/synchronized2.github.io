@@ -6,6 +6,7 @@ import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, tr
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
+import { createZootopiaMusic } from "./zootopia-music.js?v=1";
 
 const T = window.THREE;
 const get = id => document.getElementById("zoo-" + id);
@@ -15,6 +16,7 @@ const actionButton = get("action");
 const jumpButton = get("jump");
 const viewButton = get("view");
 const companionButton = get("companion");
+const musicButton = get("music");
 const mapPanel = get("map-panel");
 const guide = get("guide");
 const joystick = get("joystick");
@@ -57,6 +59,18 @@ async function begin() {
     const limitedDevice = mobileDevice &&
         (Number(navigator.deviceMemory || 8) <= 4 || Number(navigator.hardwareConcurrency || 8) <= 4);
     const quality = { mobile: mobileDevice, low: limitedDevice };
+    const music = createZootopiaMusic();
+    const updateMusicButton = () => {
+        musicButton.textContent = music.enabled ? "音乐" : "静音";
+        musicButton.setAttribute("aria-pressed", String(!music.enabled));
+        musicButton.title = music.enabled ? "关闭背景音乐" : "打开背景音乐";
+    };
+    updateMusicButton();
+    musicButton.addEventListener("click", () => {
+        music.toggle();
+        music.unlock();
+        updateMusicButton();
+    });
     const renderer = new T.WebGLRenderer({ canvas, antialias: !limitedDevice, powerPreference: "high-performance" });
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -489,6 +503,7 @@ async function begin() {
     get("season").addEventListener("click", () => {
         const next = (seasonEffects.index + 1) % seasons.length;
         seasonEffects.setSeason(next);
+        music.setContext(mode === "intro" ? "walk" : mode, next, mode === "park" ? activeParkId : mode);
         get("season").textContent = seasons[next].name;
         get("season").style.background = seasons[next].accent;
         if (mode !== "intro") notice(room ? "窗外已是" + seasons[next].name + "。" : seasons[next].hint);
@@ -513,6 +528,7 @@ async function begin() {
             world.rooms[id].interactive.tvScreen.emissiveIntensity = .72;
             world.rooms[id].interactive.tvGlow.material.emissiveIntensity = 1.2;
         }
+        music.setContext("room", seasonEffects.index);
         clearInput();
         orientCamera();
         updateFieldOfView();
@@ -538,6 +554,7 @@ async function begin() {
         orientCamera(destination);
         updateFieldOfView();
         updateCamera(1, true);
+        music.setContext("walk", seasonEffects.index);
     }
     function enterTower() {
         if (mode !== "walk" || jump.progress < 1 || !world.tower) return;
@@ -628,6 +645,7 @@ async function begin() {
         return distance <= 2.5 && Math.abs(boatSpeed) <= 1.25;
     }
     function setAmbientMode(nextMode) {
+        music.setContext(nextMode, seasonEffects.index, nextMode === "park" ? activeParkId : mode);
         if (!ambience || ambienceMode === nextMode) return;
         ambienceMode = nextMode;
         const settings = {
@@ -641,6 +659,8 @@ async function begin() {
         ambience.filter.frequency.linearRampToValueAtTime(settings[1], now + .24);
     }
     function enableSound() {
+        music.unlock();
+        music.setContext(mode === "intro" ? "walk" : mode, seasonEffects.index, mode === "park" ? activeParkId : mode);
         if (!window.AudioContext) return;
         try {
             chimeAudio ??= new window.AudioContext();
