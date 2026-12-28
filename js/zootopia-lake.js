@@ -112,6 +112,48 @@ export function makeFish(parent,kind,quality={}) {
 }
 
 export function createFishing(scene,player,play,quality={}) {
+    const main = createRod(scene,player,play,quality);
+    const pool = new Map();
+    let rods = [main], released = 0;
+    function cast(spot, guests) {
+        rods = [main];
+        if (!guests.length) {
+            player.position.set(spot.x,spot.y,spot.z);
+            main.cast(spot.yaw,spot.reach);
+            return;
+        }
+        // Use the broad family pier even when approached from a steep bank.
+        // Reserve the outside positions for the taller anglers.
+        player.position.set(10.85,.028,11.62);
+        main.cast(0,4.06);
+        for (const [i,r] of guests.entries()) {
+            if (!pool.has(r)) pool.set(r,createRod(scene,r.actor.root,()=>{},quality,true));
+            const rod = pool.get(r);
+            r.actor.root.position.set(10.81,.028,[10.56,13.46,12.54][i]);
+            rod.cast(0,[4.35,3.78,3.44][i],main.count+i+1);
+            rods.push(rod);
+        }
+    }
+    return {
+        cast,
+        action(){
+            if (main.caught) released += rods.length;
+            for (const rod of rods) rod.action();
+        },
+        update(dt,time){for (let i=0;i<rods.length;i++) rods[i].update(dt,time+i*.63);},
+        hide(){for (const rod of rods) rod.hide(); rods=[main];},
+        get button(){return main.button;}, get ready(){return main.ready;},
+        get length(){return main.length;}, get yaw(){return main.yaw;},
+        get portrait(){return main.portrait;},
+        get status(){
+            if (rods.length===1) return main.status;
+            if (main.caught) return "一起钓到了 "+rods.length+" 条鱼！";
+            return main.ready ? "浮漂动啦，一起收线！" : "家庭钓鱼 · 已放生 "+released+" 条";
+        }
+    };
+}
+
+function createRod(scene,player,play,quality,guest=false) {
     const rig=group(scene);
     const hand=player.getObjectByName("Hand.R") || player.getObjectByName("RightHand");
     const pole=group(rig);
@@ -125,25 +167,32 @@ export function createFishing(scene,player,play,quality={}) {
     ball(reel,0xffc264,0,0,.082,.057,.057,.016);
     bar(reel,0xd88b35,.015,[0,0,.096],[.099,0,.096]);
     ball(reel,0x183749,.098,0,.106,.028);
+    // Bake the handle and reel of each auxiliary rod into one draw call.
+    if (guest) {
+        const handle=bake(pole);
+        pole.clear();
+        pole.add(handle);
+    }
     const sections=[],points=[];
-    for (let i=0;i<=10;i++) {
+    const segments = guest ? 4 : 10;
+    for (let i=0;i<=segments;i++) {
         points.push(V());
-        if (i===10) break;
-        const r=.035-.0021*i;
+        if (i===segments) break;
+        const r=.035-.021*i/segments;
         const section=mesh(pole,rod,i%3===0?0xf25c2b:0x12344b,0,0,0,r,1,r);
-        const cuff=ball(pole,0xffbf47,0,0,0,r*1.21);
+        const cuff=guest ? null : ball(pole,0xffbf47,0,0,0,r*1.21);
         sections.push({section,cuff});
     }
     const tip=V(), end=V();
     const lineMat=new T.MeshBasicMaterial({color:0xfffcd1});
-    const line=Array.from({length:9},()=>mesh(rig,rod,lineMat,0,0,0,.009,1,.009));
+    const line=Array.from({length:guest?3:9},()=>mesh(rig,rod,lineMat,0,0,0,.009,1,.009));
     const bob=group(rig);
     ball(bob,0xfffbea,0,0,0,.117,.143,.117);
     ball(bob,0xff2820,0,.06,0,.12,.11,.12);
     bar(bob,0x253347,.019,[0,.138,0],[0,.32,0]);
     ball(bob,0xffbd1f,0,.32,0,.041);
     for(const y of [.17,.239]) bar(bob,0xfff6a0,.022,[0,y,0],[0,y+.035,0]);
-    const rings=Array.from({length:3},()=>{
+    const rings=Array.from({length:guest?1:3},()=>{
         const ring=mesh(rig,new T.RingGeometry(.94,1,48),new T.MeshBasicMaterial({
             color:0xbffff8,transparent:true,depthWrite:false,side:T.DoubleSide
         }));
@@ -158,7 +207,9 @@ export function createFishing(scene,player,play,quality={}) {
         stage=next;
         age=0;
     }
-    function cast(yaw=rig.rotation.y,length=castLength) {
+    function cast(yaw=rig.rotation.y,length=castLength,index=count) {
+        count=index;
+        player.rotation.y=yaw+Math.PI/2;
         castLength=length;
         rig.position.set(player.position.x,0,player.position.z);
         rig.rotation.y=yaw;
@@ -199,13 +250,13 @@ export function createFishing(scene,player,play,quality={}) {
         pole.rotation.z=.41+.85*(1-castT)+.48*reelT+.018*sin(time*2.5);
         const tug=stage==="bite"?.5+.5*sin(age*10):0;
         const bend=.18+.21*tug+.55*reelT*(1-release)+.26*sin(castT*Math.PI);
-        for(let i=0;i<points.length;i++) points[i].set(.32+i*.224,-bend*(i/10)**2,0);
+        for(let i=0;i<points.length;i++) points[i].set(.32+i*2.24/segments,-bend*(i/segments)**2,0);
         sections.forEach(({section,cuff},i)=>{
             span(section,points[i],points[i+1]);
-            cuff.position.copy(points[i+1]);
+            cuff?.position.copy(points[i+1]);
         });
         reel.rotation.z=stage==="reel"?-age*22:0;
-        rig.worldToLocal(pole.localToWorld(tip.copy(points[10])));
+        rig.worldToLocal(pole.localToWorld(tip.copy(points[segments])));
         const reach=1.02+(castLength-1.02)*castT;
         bob.position.set(reach,water+.047+.035*sin(time*3)-.17*tug+
             (1-castT)*1.42+1.22*sin(Math.PI*castT),pole.position.z);
@@ -219,7 +270,7 @@ export function createFishing(scene,player,play,quality={}) {
         f.position.x=T.MathUtils.lerp(f.position.x,castLength,release);
         f.position.y=T.MathUtils.lerp(f.position.y,water-.45,release)+.71*sin(Math.PI*release);
         f.rotation.z=1.42+.18*sin(time*7)-release*2;
-        f.scale.setScalar(1.14);
+        f.scale.setScalar(guest ? .78 : 1.14);
         catchFish.tail.rotation.y=.52*sin(time*17);
         end.copy(bob.position);
         if (!bob.visible) end.y+=.12;
@@ -241,6 +292,7 @@ export function createFishing(scene,player,play,quality={}) {
     }
     rig.visible=false;
     return {
+        get count(){return count;},get caught(){return stage==="caught";},
         cast,update,action,hide(){rig.visible=false;},
         get button(){return ({cast:"抛竿中…",wait:"等鱼上钩",bite:"收线！",reel:"收线中…",caught:"放生再钓",release:"游回去啦"})[stage];},
         get length(){return castLength;},

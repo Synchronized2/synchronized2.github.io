@@ -39,10 +39,10 @@ for (const radius of [1.16, 1.91, 2.68, 3.42]) {
 const sideSlots = alternatives.filter(([dx, dz]) => dz >= 0 || Math.abs(dx) >= 0.72);
 const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
 
-export function createFormation(canWalk, walkHeight) {
+export function createFormation(canWalk, walkHeight, obstacles = posts, slots = offsets) {
     function clear(x, z) {
         if (!canWalk(x, z)) return false;
-        for (const [px, pz] of posts) if ((x - px) ** 2 + (z - pz) ** 2 < 0.42 ** 2) return false;
+        for (const [px, pz] of obstacles) if ((x - px) ** 2 + (z - pz) ** 2 < 0.42 ** 2) return false;
         return canWalk(x - 0.16, z) && canWalk(x + 0.16, z) && canWalk(x, z - 0.16) && canWalk(x, z + 0.16);
     }
 
@@ -62,7 +62,7 @@ export function createFormation(canWalk, walkHeight) {
                 return true;
             };
             r.slot = null;
-            const preferred = offsets[i];
+            const preferred = slots[i];
             if (!choose(preferred) && !sideSlots.some(choose)) alternatives.some(choose);
             if (!r.slot) continue;
             taken.push(r.slot);

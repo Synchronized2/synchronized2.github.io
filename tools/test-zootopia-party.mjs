@@ -1,7 +1,7 @@
 // Run from the repository with Node 22+ using node tools/test-zootopia-party.mjs.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { createFormation, sail } from "../js/zootopia-party.js?v=2";
+import { createFormation, sail } from "../js/zootopia-party.js?v=3";
 const THREE = createRequire(import.meta.url)("../js/vendor/three-r149.min.js");
 globalThis.window = { THREE };
 const { canWalk, walkHeight, places, dockPoint, inLake } = await import("../js/zootopia-world.js");
@@ -117,3 +117,93 @@ for (const dt of [1 / 60, 0.048, 0.08]) {
     }
 }
 console.log("Dock clearance, navigation and 99 returns passed.");
+
+// Exercise the same four bodies across scene transfers, including partial parties.
+const {createOutings, castleClear} = await import("../js/zootopia-outings.js");
+const {createFishing} = await import("../js/zootopia-lake.js");
+const {createDive} = await import("../js/zootopia-dive.js");
+const {skyTower, fishingSpot} = await import("../js/zootopia-world.js");
+const scene = new THREE.Scene(), outside = new THREE.Group(), elevator = new THREE.Group();
+const player = new THREE.Group(), wings = new THREE.Group(), room = new THREE.Group();
+scene.add(outside, player, wings, elevator);
+room.position.x = 140;
+wings.add(new THREE.Mesh(),new THREE.Mesh());
+const world = {
+    player:{root:player}, outside, rooms:{castle:{room}},
+    tower:{elevator, deckBounds:{minX:-7,minZ:-3,maxX:7,maxZ:3}, deckY:30, clearDeck:()=>true}
+};
+for (const [i,r] of group.entries()) {
+    r.targetHeight = [1.8,1.6,.8][i];
+    r.baseScale = 1;
+    r.safeGroundPosition = {x:i,z:0};
+    r.actor.animate = ()=>{};
+    outside.add(r.actor.root);
+}
+const trips = createOutings(scene,world,skyTower,wings);
+const fishing = createFishing(scene,player,()=>{},{low:true});
+const dive = createDive(player,()=>{},{low:true});
+function separated(people, min) {
+    const taken = [];
+    for (const root of people) {
+        const p = root.getWorldPosition(new THREE.Vector3());
+        assert.ok(Number.isFinite(p.length()) && taken.every(q=>p.distanceTo(q)>min));
+        taken.push(p);
+    }
+}
+for (let mask=7;mask>=0;mask--) {
+    const guests=group.filter((_,i)=>mask & (1<<i));
+    const bodies=[player,...guests.map(r=>r.actor.root)];
+    function finish() {
+        trips.end();
+        scene.add(player);
+        for (const r of group) {
+            assert.equal(r.actor.root.parent,outside);
+            assert.ok(r.actor.root.visible);
+            assert.equal(r.actor.root.scale.x,1);
+        }
+    }
+    trips.begin(guests);
+    player.position.set(140,.045,3.32);
+    trips.indoors(true,false,Math.PI,0,.02,true);
+    for (const body of bodies) assert.ok(castleClear(body.position.x-140,body.position.z));
+    trips.indoors(true,true,0,1,.02);
+    separated(bodies,.68);
+    finish();
+    trips.begin(guests);
+    trips.lift();
+    assert.ok(bodies.every(o=>o.parent===elevator));
+    separated(bodies,.68);
+    scene.add(...bodies);
+    player.position.set(0,30.255,skyTower.z);
+    trips.indoors(false,false,Math.PI,0,.02,true);
+    separated(bodies,.68);
+    for (let h=30;h>0;h-=.1) {
+        player.position.set(11,h,36);
+        trips.fly(30-h,h);
+        separated(bodies,.74);
+    }
+    finish();
+    trips.begin(guests);
+    fishing.cast(fishingSpot(10.8,13),guests);
+    for(let t=0;t<50;t++) fishing.update(.08,t*.08);
+    assert.ok(fishing.ready);
+    assert.ok(bodies.every(o=>canWalk(o.position.x,o.position.z)));
+    separated(bodies,.78);
+    fishing.action();
+    for(let t=0;t<13;t++) fishing.update(.08,t*.08);
+    assert.equal(fishing.button,"放生再钓");
+    if (guests.length) assert.ok(fishing.status.includes(String(bodies.length)));
+    fishing.action();
+    fishing.hide();
+    finish();
+    trips.begin(guests);
+    dive.enter(guests);
+    for (let step=0; step<140; step++) {
+        dive.update(.08,Math.sin(step*.04),1,Math.cos(step*.05),step*.025);
+        assert.ok(bodies.every(o=>o.parent.parent.parent===dive.scene));
+        separated(bodies.map(o=>o.parent.parent),1.2);
+    }
+    dive.leave();
+    finish();
+}
+console.log("Castle, elevator, glide, family catch and dive passed with all 8 follower combinations.");

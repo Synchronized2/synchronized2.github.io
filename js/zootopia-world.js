@@ -1,4 +1,4 @@
-import { boyAnimator } from "./zootopia-boy.js?v=8";
+import { boyAnimator } from "./zootopia-boy.js?v=9";
 import { parks, buildParks } from "./zootopia-parks.js?v=8";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=7";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
@@ -43,6 +43,7 @@ export const lake = { x: 22, z: 16, rx: 14, rz: 12.5 };
 export const dockPoint = { x: 10.96, z: 15.59 };
 export const inLake = (x, z, margin = 0) => ((x - lake.x) / (lake.rx - margin)) ** 2 + ((z - lake.z) / (lake.rz - margin)) ** 2 < 1;
 const onPier = (x, z) => (x >= 6.4 && x <= 8.66 && Math.abs(z - 15.4) <= 1.05) ||
+    (x >= 9.61 && x <= 11.15 && z >= 10.34 && z <= 12.32) ||
     (x >= 7.72 && x <= 8.66 && z >= 13 && z <= 18.18) ||
     (x >= 8.25 && x <= 11.15 && (Math.abs(z - 13) <= .79 || Math.abs(z - 18.18) <= .79));
 // Walkable shores use the same ellipse as the water and walking collision.
@@ -1165,7 +1166,7 @@ function buildHarbor(outside, kit, glowing, planks) {
         for (let i = 0; i < (side === 1 ? 3 : 2); i++) {
             batch(deck, "box", planks[i], .18, -.06, -side * (1.07 + i * .22), 1.31, .17, .21);
         }
-        for (const x of [-.41, 1.34, 3.26]) {
+        for (const x of (side === 1 ? [-.41,1.34,3.26] : [-.41,1.34])) {
             mesh(deck, "cylinder", colors.bark, x, -.31, side * .85, .105, 1.31, .105);
             mesh(deck, "sphere", colors.cream, x, .35, side * .85, .115, .065, .115);
         }
@@ -1188,6 +1189,12 @@ function buildHarbor(outside, kit, glowing, planks) {
         }
     }
 
+    // Extend the fishing finger away from the boat channel for four rods.
+    for (let i=0;i<9;i++) {
+        const z = 11.92 - i*.218;
+        batch(outside, "box", planks[i % planks.length], 10.43, -.06, z, 1.85, .17, .209);
+    }
+    for (const x of [9.63,11.23]) mesh(outside,"cylinder",colors.bark,x,-.48,10.27,.09,.81,.09);
     const boat = group(outside, dockPoint.x, -.06, dockPoint.z);
     const hull = new T.Shape();
     hull.moveTo(0, 2);
@@ -1469,6 +1476,7 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
         }
     }
     const sofa = group(room, 4.58, 0, .1);
+    sofa.scale.x = 1.34;
     sofa.rotation.y = -Math.PI / 2;
     mesh(sofa, "rounded", colors.teal, 0, .30, 0, 3.34, .38, 1.40);
     mesh(sofa, "rounded", materials.linen, 0, 1.08, -.41, 3.19, 1.17, .42);
@@ -1693,7 +1701,7 @@ function buildBoy(scene, kit, model, targetHeight = null) {
     root.add(model.root);
     function animate(time, dt, pace, seated, turning, jump, _wave, mode) {
         const lift = jump?.height || 0;
-        contact.visible = !seated && mode !== "sleep" && mode !== "dive";
+        contact.visible = !seated && mode !== "sleep" && mode !== "dive" && mode !== "glide";
         contact.position.y = .056 - lift;
         contact.scale.set(1.18 + lift * .42, .84 + lift * .28, 1);
         contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
@@ -1952,7 +1960,7 @@ function buildSkyTower(outside, kit, glowing) {
     for (const x of [-1.55, 1.55]) for (const z of [-1.07, 1.07]) {
         mesh(elevator, "rod", silver, x, 1.52, z, .035, 2.92, .035);
     }
-    mesh(elevator, "box", blue, 0, .37, -1.30, 2.72, .48, .10);
+    mesh(elevator, "box", blue, 0, .18, -1.30, 2.72, .16, .10);
     mesh(elevator, "box", glow, 0, 2.78, -1.34, 1.10, .12, .025);
 
     const lounge = group(root, 0, deckY, 0);
@@ -2115,7 +2123,7 @@ function buildSkyTower(outside, kit, glowing) {
     }
     update(0, null);
     return {
-        root, deckY, deckBounds, clearDeck, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
+        root, elevator, deckY, deckBounds, clearDeck, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
         update, camera, holdAtEnd: true,
         blocks: [[skyTower.x, skyTower.z, skyTower.width, skyTower.depth]]
     };

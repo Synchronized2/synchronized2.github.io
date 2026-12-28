@@ -1,4 +1,4 @@
-import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=3";
+import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=4";
 const T=window.THREE;
 const { cos,sin }=Math;
 const { clamp,lerp }=T.MathUtils;
@@ -366,9 +366,44 @@ export function createDive(player,play,quality={}) {
             return (radius>.59 && radius<1.42) || (side>2.16 && side<5.55 && h<3.15);
         });
     }
-    function enter() {
+    const gearPool = new Map(), buddies = [];
+    const goal = V(), next = V(), ray = V(), delta = V();
+    function free(p,buddy) {
+        return Math.hypot(p.x,p.z)<11.15 && !blocked(p) && p.distanceToSquared(pos)>1.52 &&
+            buddies.every(b=>b===buddy || b.frame.position.distanceToSquared(p)>1.52);
+    }
+    function swimTogether(dt,time,snap=false) {
+        for (const [i,b] of buddies.entries()) {
+            const {frame,body,r} = b, p = frame.position;
+            const side = [-1,1,0][i], angle = diver.rotation.y;
+            // Outside lanes for adults. The centre lane is ahead of the
+            // leader and higher up, leaving room for fins and the camera.
+            let foundSlot = false;
+            for (let j=0;j<24;j++) {
+                const a = angle + (j%2 ? -1 : 1)*Math.ceil(j/2)*tau/16;
+                const across = side*(j<16 ? 1.72 : 2.28);
+                const ahead = side ? .38 : (j<16 ? 1.86 : 2.52);
+                goal.set(pos.x+cos(a)*across+sin(a)*ahead,
+                    clamp(pos.y+(side ? .25 : .94)+.10*sin(time*1.8+i),1.35,6.52),
+                    pos.z-sin(a)*across+cos(a)*ahead);
+                if (free(goal,b)) { foundSlot = true; break; }
+            }
+            if (foundSlot) {
+                const gap = p.distanceTo(goal);
+                next.copy(p).lerp(goal,Math.min(1,dt*5.2/Math.max(.001,gap)));
+                if (snap || gap>4.7 || !free(p,b)) p.copy(goal);
+                else if (free(next,b)) { p.copy(next); b.stuck=0; }
+                else if ((b.stuck+=dt)>.55) { p.copy(goal); b.stuck=0; }
+            }
+            frame.rotation.y=angle;
+            body.rotation.x=suit.rotation.x+.045*sin(time*2+i);
+            body.rotation.z=.065*sin(time*3.6+i*2);
+            r.actor.animate(time+i*.65,dt,pace,false,0,null,0,"dive");
+        }
+    }
+    function enter(guests=[]) {
         found=pace=clock.value=0;
-        pos.set(0,2.04,7.5);
+        pos.set(0,2.04,guests.length ? 6.38 : 7.5);
         diver.rotation.y=Math.PI-.39;
         suit.rotation.set(.99,0,0);
         suit.position.y=0;
@@ -376,6 +411,21 @@ export function createDive(player,play,quality={}) {
         player.position.set(0,-.96,0);
         player.rotation.set(0,0,0);
         gear(true);
+        for (const r of guests) {
+            if (!gearPool.has(r)) {
+                const frame=group(scene), body=group(frame);
+                gearPool.set(r,{r,frame,body,equip:equipment(r.actor.root)});
+            }
+            const b=gearPool.get(r);
+            buddies.push(b);
+            b.stuck=0;
+            b.body.add(r.actor.root);
+            r.actor.root.position.set(0,-r.targetHeight*.72,0);
+            r.actor.root.rotation.set(0,0,0);
+            r.actor.root.visible=true;
+            b.equip(true);
+        }
+        swimTogether(0,0,true);
         for (const p of pearls) p.gem.visible=true;
     }
     function update(dt,x,z,rise,yaw) {
@@ -401,6 +451,7 @@ export function createDive(player,play,quality={}) {
         suit.rotation.x=T.MathUtils.damp(suit.rotation.x,.99+.35*pace-rise*.35,7,dt);
         suit.rotation.z=.065*sin(time*3.6);
         suit.position.y=.065*sin(time*2.5);
+        swimTogether(dt,time);
         swim(time,pos);
         for (const p of pearls) {
             p.lid.rotation.x=T.MathUtils.damp(p.lid.rotation.x,p.gem.visible?-.98:-.21,4,dt);
@@ -408,7 +459,8 @@ export function createDive(player,play,quality={}) {
             p.gem.position.set(0,1.22+.11*sin(time*2+p.x),0);
             p.gem.rotation.y=.64*time;
             p.halo.scale.setScalar(1+.1*sin(time*3));
-            if (Math.hypot(p.x-pos.x,p.z-pos.z)<1.79 && pos.y<3.22) {
+            const near = q => q.y<3.22 && (p.x-q.x)**2+(p.z-q.z)**2<1.79**2;
+            if (near(pos) || buddies.some(b=>near(b.frame.position))) {
                 p.gem.visible=false;
                 found++;
                 play(found===3?[523,659,784,1047,1319]:[659,988],.12,.08);
@@ -426,15 +478,15 @@ export function createDive(player,play,quality={}) {
             look.addScaledVector(offset,-4);
         } else {
             // Frame the swimmer to one side so the first pearl stays visible.
-            const side=camera.aspect<.8?.40:.79;
+            const side=buddies.length ? 0 : camera.aspect<.8?.40:.79;
             look.x+=cos(yaw)*side;
             look.z-=sin(yaw)*side;
             look.y+=.42;
-            const reach=(camera.aspect<.8?5.53:4.86)*zoom;
+            const reach=(buddies.length ? Math.max(5.6,3.22/camera.aspect) : camera.aspect<.8?5.53:4.86)*zoom;
             camera.position.copy(look);
             for(let d=.24;d<=reach+.01;d+=.12) {
                 candidate.copy(look).addScaledVector(offset,d);
-                if (blocked(candidate) || Math.hypot(candidate.x,candidate.z)>13.05) break;
+                if (blocked(candidate) || Math.hypot(candidate.x,candidate.z)>12.64) break;
                 camera.position.copy(candidate);
             }
             camera.position.y=clamp(camera.position.y,.56,level-.18);
@@ -443,6 +495,13 @@ export function createDive(player,play,quality={}) {
                 camera.position.copy(pos);
                 look.copy(pos).addScaledVector(offset,-4);
             }
+        }
+        // Keep the leader visible when orbiting past a nearby swimmer.
+        ray.subVectors(pos,camera.position);
+        for (const b of buddies) {
+            delta.subVectors(b.frame.position,camera.position);
+            const t=clamp(delta.dot(ray)/Math.max(.001,ray.lengthSq()),0,1);
+            b.r.actor.root.visible=delta.addScaledVector(ray,-t).lengthSq()>.54;
         }
         camera.lookAt(look);
     }
@@ -461,7 +520,16 @@ export function createDive(player,play,quality={}) {
         return "珍珠 "+found+" / 3　"+(pos.y>=3.22 && closest<3?"往下潜":arrow+" "+Math.ceil(closest)+" 米");
     }
     return {scene,enter,update,cameraPose,clue,
-        leave(){gear(false);player.visible=true;},
+        leave(){
+            gear(false);
+            player.visible=true;
+            for (const b of buddies) {
+                b.equip(false);
+                b.r.actor.root.visible=true;
+                b.r.actor.root.removeFromParent();
+            }
+            buddies.length=0;
+        },
         get depth(){return (level-pos.y).toFixed(1);}
     };
 }

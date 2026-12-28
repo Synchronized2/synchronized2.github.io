@@ -235,10 +235,18 @@ export function boyAnimator({ root, clips }) {
     if (actions.jump) actions.jump.paused = true;
     const has = name => !!actions[name];
     const walkingAction = has("walkArmSwing") ? "walkArmSwing" : "walk";
+    // These GLBs only ship Idle/Walk/Sit/Jump. Layer the activity over
+    // the mixer, restoring each edited joint before sampling the next frame.
+    const limbs = ["UpperArm.R","UpperArm.L","Thigh.R","Thigh.L"].map(name=>({
+        bone: root.getObjectByName(name), saved: new T.Quaternion()
+    }));
+    const turn = new T.Quaternion(), axis = new T.Vector3(1,0,0);
+    let layered = false;
     let waveDelay = 1.4, waveLeft = 0, activeAction = "idle";
     // The parent Object3D owns world movement, collision, jumping and seat
     // attachments. CharacterKit clips only pose the local rig.
     return function animate(time, dt, pace, seated, turning, jump, mode) {
+        if (layered) for (const {bone,saved} of limbs) if (bone) bone.quaternion.copy(saved);
         const airborne = jump && jump.progress < 1;
         const waterPose = mode === "fishing" && has("fish") ? "fish" : mode === "dive" && has("swim") ? "swim" : null;
         if (waterPose || seated || airborne || pace > .08) {
@@ -254,9 +262,10 @@ export function boyAnimator({ root, clips }) {
         }
         waveLeft = Math.max(0, waveLeft - dt);
         if (has("swim")) actions.swim.timeScale = .55 + Math.min(pace, 1);
-        const next = waterPose && has(waterPose) ? waterPose : seated && has("sit") ? "sit" :
+        const layeredPose = !waterPose && (mode==="dive" || mode==="fishing" || mode==="glide");
+        const next = waterPose || (layeredPose && has("idle") ? "idle" : seated && has("sit") ? "sit" :
             airborne && has("jump") ? "jump" : pace > .08 && has(walkingAction) ? walkingAction :
-            waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0];
+            waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0]);
         // A seat reparent changes the rig's coordinates instantly. Don't play
         // the standing part of the clip through a cabin roof or through a bench.
         const switchSeat = (next === "sit") !== (activeAction === "sit");
@@ -273,6 +282,21 @@ export function boyAnimator({ root, clips }) {
             action.setEffectiveWeight(weight < .001 ? 0 : weight);
         }
         mixer.update(dt);
+        layered = layeredPose;
+        if (layered) limbs.forEach(({bone,saved},i)=>{
+            if (!bone) return;
+            saved.copy(bone.quaternion);
+            const sign = i%2===0 ? -1 : 1;
+            if (mode==="dive") {
+                const stroke = sign*Math.sin(time*(3.3+pace*1.3));
+                turn.setFromAxisAngle(axis.set(1,0,0),i<2 ? -1.08+stroke*.48 : stroke*.29);
+            } else if (mode==="glide") {
+                turn.setFromAxisAngle(axis.set(0,0,1),i<2 ? sign*.78 : sign*.08);
+            } else {
+                turn.setFromAxisAngle(axis.set(1,0,0),i===0 ? -1.24 : i===1 ? -.48 : 0);
+            }
+            bone.quaternion.premultiply(turn);
+        });
         const land = (jump?.landing || 0) ** 2;
         root.scale.set(1, 1 - land * .09, 1);
         root.rotation.z = -.075 * turning;
