@@ -175,6 +175,11 @@ async function begin() {
     let parade, paradeLoad, paradeRetry=0, waiting=false, watchingStreet=false, familyCamera=false;
     const pavementClear=(x,z)=>canWalk(x,z)&&!trip?.aroundCar(x,z)&&!parade?.blocked(x,z);
     const formation = createFormation(pavementClear,walkHeight);
+    // At the kerb, stand side by side with the two children between the adults.
+    // The normal trailing formation would put the youngest below the controls.
+    const spectators=createFormation(pavementClear,walkHeight,undefined,
+        [[-1.01,-.075],[1.94,-.075],[.93,.09]]);
+    const currentFormation=()=>watchingStreet?spectators:formation;
     let mode = "intro";
     let drag = null;
     let wideOverview = false;
@@ -278,7 +283,7 @@ async function begin() {
         return world.residents.filter(resident => followers.has(resident) && !resident.pendingRest);
     }
     function regroup() {
-        formation.arrange(followedResidents(), player.position, walkYaw, true);
+        currentFormation().arrange(followedResidents(), player.position, walkYaw, true);
     }
     function nearestResidentAt(x, z, limit = 1.95) {
         let closest = null, distance = limit;
@@ -607,7 +612,7 @@ async function begin() {
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=import("./zootopia-festival.js?v=4").then(({festival})=>{
+        return paradeLoad??=import("./zootopia-festival.js?v=5").then(({festival})=>{
             parade=festival(world.outside);
             parade.route(trip?.parkedAt);
             parade.root.visible=mode!=="trip";
@@ -626,7 +631,7 @@ async function begin() {
         jump.height=jump.landing=perch=sway=turning=0;
         player.position.set(q.x,walkHeight(q.x,q.z),q.z);
         orientCamera();
-        cameraYaw=q.z<-19.5?Math.PI-.105:0;
+        cameraYaw=q.z<-19.5?Math.PI-.045:0;
         walkYaw=q.z<-19.5?0:Math.PI;
         player.rotation.set(0,walkYaw,0);
         tilt=.235;watchingStreet=true;
@@ -747,7 +752,7 @@ async function begin() {
     familyButtons.forEach(button => button.addEventListener("click", () => toggleFamilyResident(button.dataset.resident)));
     get("center").addEventListener("click", () => {
         if(mode==="parade"){cameraYaw=0;tilt=.31;zoom=1;return;}
-        if(watchingStreet){cameraYaw=player.position.z<-19.5?Math.PI-.105:0;tilt=.235;zoom=1;return;}
+        if(watchingStreet){cameraYaw=player.position.z<-19.5?Math.PI-.045:0;tilt=.235;zoom=1;return;}
         if (mode==="towerDeck") setPlan(false);
         if (mode==="glide") frontView=false;
         orientCamera();
@@ -1941,12 +1946,13 @@ async function begin() {
         if(mode==="parade"){
             parade.camera(wanted,look,camera.aspect,cameraYaw,tilt,zoom,familyCamera);
         }else if(watchingStreet&&mode==="walk"&&!room){
-            const d=(camera.aspect<.85?10.35:8.35)*zoom;
+            const d=(camera.aspect<.85?11.45:10.85)*zoom;
             const side=anchor.z<-19.5?-1:1;
-            look.set(anchor.x,1.67,anchor.z-side*2.77);
+            const mid=followers.size>1?.465:followers.size?-.505:0;
+            look.set(anchor.x-side*mid,camera.aspect<.85?1.67:1.04,anchor.z-side*2.38);
             wanted.set(look.x+d*Math.sin(cameraYaw),look.y+d*(Math.sin(tilt)+.15),look.z+d*Math.cos(cameraYaw));
             if(side>0&&wanted.z>-9.85){
-                wanted.y+=wanted.z+9.85;
+                wanted.y+=.62*(wanted.z+9.85);
                 wanted.z=-9.85;
             }
         }else if(castlePortrait && mode==="walk" && !room && Math.hypot(anchor.x+5,anchor.z+2.6)<1.78) {
@@ -2495,7 +2501,7 @@ async function begin() {
         }
         if (!room) {
             const party = mode === "walk" ? followedResidents() : [];
-            if (party.length) formation.arrange(party, player.position, walkYaw);
+            if (party.length) currentFormation().arrange(party, player.position, walkYaw);
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.actor.root;
                 if (outing.guests.includes(resident)) {
@@ -2511,7 +2517,7 @@ async function begin() {
                 if (followers.has(resident)) {
                     resident.returning = false;
                     resident.followState = "following";
-                    const moved = formation.follow(resident,party,player.position,dt);
+                    const moved = currentFormation().follow(resident,party,player.position,dt);
                     const watching=watchingStreet||castlePortrait&&weatherIndex===2;
                     const face=watchingStreet?walkYaw:watching?Math.PI:Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
                     const turn = face - actor.rotation.y;

@@ -159,10 +159,10 @@ export function festival(outside){
     // Mark the north pavement without adding posts to the crossing.
     const verge=group(root);
     for(let i=-21;i<=21;i++){
-        box(verge, i%2?0xffdda4:0xffecc2,i,.012,linkZ-6.21,.998,.047,2.53);
+        box(verge, i%2?0xffdda4:0xffecc2,i,-.015,linkZ-6.21,.998,.047,2.53);
         box(verge,paint[(i+21)%5],i,.05,linkZ-5.02,.98,.087,.145);
         if(i%4===0){
-            const tile=group(verge,i,.04,linkZ-7.08);
+            const tile=group(verge,i,.014,linkZ-7.08);
             tile.rotation.x=-PI/2;tile.scale.z=.064;
             flower(tile,0,0,0,paint[(i+21)%5],.22);
             instanceParts(tile);
@@ -270,7 +270,7 @@ export function festival(outside){
         // The south lane is tight against the castle, houses and trees.
         // Raise the camera instead of passing through the skyline.
         const tree=Math.min(Math.abs(eye.x+14),Math.abs(eye.x-2),Math.abs(eye.x+19));
-        const edge=linkZ+5.16-1.8*(1-T.MathUtils.smoothstep(tree,1.7,5.3));
+        const edge=linkZ+5.16-2.53*(1-T.MathUtils.smoothstep(tree,1.7,5.3));
         if(eye.z>edge){
             const over=eye.z-edge;
             eye.y=Math.hypot(eye.y,over+2);
