@@ -342,3 +342,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 @media (pointer: coarse) and (max-height: 510px) {
     .zoo-shore { bottom: max(77px, calc(env(safe-area-inset-bottom) + 62px)); left: auto; right: 14px; transform: none; }
 }
+
+/* The apartment shares the WebGL canvas but has its own controls. */
+.zoo.in-treehouse > :not(#zoo-stage):not(#zoo-treehouse) { display: none !important; }

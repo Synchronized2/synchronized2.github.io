@@ -7,14 +7,14 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=5">
+    <link rel="stylesheet" href="css/zootopia.css?v=6">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin>
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin>
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin>
     <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=25"></script>
+    <script type="module" src="js/zootopia.js?v=26"></script>
 </head>
 <body>
     <main class="zoo">
@@ -123,5 +123,469 @@
             <ul id="zoo-stamps" class="zoo-stamps"></ul>
         </section>
     </main>
+    <template id="treehouse-ui">
+        <style>
+            * {
+                box-sizing: border-box;
+                user-select: none;
+                touch-action: none;
+            }
+            :host {
+                display: block;
+                position: absolute;
+                inset: 0;
+                z-index: 40;
+                color: #36483e;
+                font:
+                    15px "Microsoft YaHei",
+                    sans-serif;
+                overflow: hidden;
+            }
+            header,
+            nav,
+            footer,
+            #pad,
+            #list,
+            #tip {
+                position: fixed;
+                z-index: 2;
+            }
+            header {
+                top: 26px;
+                left: 30px;
+                display: flex;
+                gap: 13px;
+                align-items: center;
+            }
+            strong {
+                font-size: 23px;
+                letter-spacing: 2px;
+            }
+            small {
+                display: block;
+                font-size: 13px;
+                margin-top: 4px;
+                color: #746e63;
+            }
+            button,
+            nav,
+            #list,
+            #tip {
+                background: #fffdf7f5;
+                box-shadow: 0 4px 18px #49311d13;
+                border: 1px solid #fff;
+                border-radius: 20px;
+            }
+            button {
+                color: inherit;
+                font: inherit;
+                cursor: pointer;
+                padding: 11px 17px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 7px;
+            }
+            button:hover,
+            .on {
+                background: #356554;
+                color: white;
+            }
+            svg {
+                width: 21px;
+                height: 21px;
+                stroke: currentColor;
+                stroke-width: 1.8;
+                fill: none;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            nav {
+                right: 26px;
+                top: 26px;
+                padding: 4px;
+                display: flex;
+                border-radius: 25px;
+            }
+            nav button,
+            #list button {
+                border: 0;
+                box-shadow: none;
+            }
+            footer {
+                right: 26px;
+                bottom: 30px;
+                display: grid;
+                gap: 9px;
+            }
+            footer button {
+                width: 47px;
+                height: 47px;
+                padding: 0;
+                border-radius: 50%;
+            }
+            #tip {
+                bottom: 26px;
+                left: 50%;
+                transform: translateX(-50%);
+                padding: 12px 20px;
+                white-space: nowrap;
+                font-size: 14px;
+            }
+            #pad {
+                left: 28px;
+                bottom: 30px;
+                width: 116px;
+                height: 116px;
+                border-radius: 100%;
+                background: #fffaf39e;
+                border: 2px solid white;
+                display: grid;
+                place-items: center;
+                box-shadow: 0 4px 22px #63442216;
+            }
+            #knob {
+                width: 48px;
+                height: 48px;
+                border-radius: 100%;
+                background: linear-gradient(#6b9680, #34614f);
+                box-shadow:
+                    0 5px 9px #2b473942,
+                    inset 0 2px 2px #ffffff70;
+            }
+            #pad:before {
+                content: "";
+                position: absolute;
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                box-shadow:
+                    0 -46px #94a89b,
+                    0 46px #94a89b,
+                    46px 0 #94a89b,
+                    -46px 0 #94a89b;
+            }
+            #list {
+                right: 26px;
+                top: 90px;
+                padding: 6px;
+            }
+            #list button {
+                width: 145px;
+            }
+            #logo {
+                background: #356554;
+                color: #ffe3a1;
+                padding: 10px;
+                border-radius: 16px;
+                width: 48px;
+                height: 48px;
+            }
+            @media (max-width: 700px), (max-height: 510px) {
+                header {
+                    left: 12px;
+                    top: 14px;
+                    gap: 7px;
+                }
+                strong {
+                    font-size: 17px;
+                }
+                #logo {
+                    display: none;
+                }
+                small {
+                    font-size: 12px;
+                }
+                nav {
+                    top: 12px;
+                    right: 10px;
+                }
+                nav button {
+                    padding: 9px;
+                    font-size: 13px;
+                }
+                nav svg {
+                    display: none;
+                }
+                #list {
+                    top: 65px;
+                    right: 10px;
+                }
+                #list button {
+                    padding: 8px;
+                }
+                #tip {
+                    font-size: 12px;
+                    padding: 7px 10px;
+                    bottom: 7px;
+                }
+                #pad {
+                    left: 8px;
+                    bottom: 33px;
+                    transform: scale(0.8);
+                    transform-origin: left bottom;
+                }
+                footer {
+                    right: 10px;
+                    bottom: 37px;
+                    gap: 5px;
+                }
+                footer button {
+                    width: 37px;
+                    height: 37px;
+                }
+            }
+
+            :host([hidden]) {
+                display: none;
+            }
+            #look {
+                position: absolute;
+                inset: 0;
+                outline: none;
+                cursor: grab;
+            }
+            #look:active {
+                cursor: grabbing;
+            }
+            header {
+                padding: 9px 16px 9px 9px;
+                border-radius: 20px;
+                background: #fffdf6ef;
+                box-shadow: 0 4px 20px #55301622;
+            }
+            #bag,
+            #hint,
+            #use,
+            #dot,
+            #panel,
+            #labels {
+                position: fixed;
+                z-index: 4;
+            }
+            #bag {
+                top: 110px;
+                left: 30px;
+                background: #244b41ed;
+                color: #fff9e6;
+                border: 0;
+                font-weight: bold;
+            }
+            #bag b {
+                color: #ffdc72;
+            }
+            #hint {
+                top: 14%;
+                left: 50%;
+                transform: translateX(-50%);
+                border-radius: 24px;
+                background: #284438ef;
+                color: white;
+                padding: 10px 18px;
+                white-space: nowrap;
+                pointer-events: none;
+            }
+            #dot {
+                left: 50%;
+                top: 50%;
+                width: 7px;
+                height: 7px;
+                border: 1px solid #41321ccc;
+                background: white;
+                border-radius: 100%;
+                pointer-events: none;
+            }
+            #use {
+                bottom: 112px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #ffdb7d;
+                color: #392c18;
+                font-weight: bold;
+                box-shadow:
+                    0 3px 0 #aa713b,
+                    0 6px 20px #24170040;
+                padding: 13px 22px;
+                white-space: nowrap;
+            }
+            #panel {
+                background: #fffcf3;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: min(340px, 90vw);
+                max-height: 86vh;
+                overflow: auto;
+                touch-action: pan-y;
+                padding: 22px;
+                border-radius: 24px;
+                box-shadow: 0 0 0 100vmax #18231d66;
+            }
+            #panel * {
+                touch-action: pan-y;
+            }
+            #panel p {
+                display: flex;
+                justify-content: space-between;
+            }
+            #panel button {
+                background: #356554;
+                color: white;
+            }
+            #labels {
+                inset: 0;
+                pointer-events: none;
+            }
+            #labels span {
+                position: absolute;
+                transform: translate(-50%, -100%);
+                padding: 5px 9px;
+                border-radius: 14px;
+                background: #283d34dc;
+                color: #fff8dd;
+                font-size: 13px;
+                white-space: nowrap;
+            }
+            #labels span:before {
+                content: "✦ ";
+                color: #ffdc72;
+            }
+            #pad {
+                background: #ffffff45;
+                border: 2px solid #ffffffbc;
+            }
+            #tip {
+                pointer-events: none;
+            }
+            #list {
+                max-height: 74vh;
+                overflow: auto;
+                touch-action: pan-y;
+                z-index: 6;
+            }
+            #list button {
+                touch-action: pan-y;
+            }
+            [hidden] {
+                display: none !important;
+            }
+            @media (max-width: 700px), (max-height: 510px) {
+                #bag {
+                    top: 80px;
+                    left: 12px;
+                    font-size: 13px;
+                    padding: 8px 12px;
+                }
+                #hint {
+                    top: 29%;
+                    font-size: 13px;
+                }
+                #use {
+                    bottom: 62px;
+                    font-size: 14px;
+                }
+                #list {
+                    max-height: calc(100vh - 70px);
+                }
+            }
+            #leave {
+                position: fixed;
+                z-index: 3;
+                right: 26px;
+                top: 96px;
+                background: #37594d;
+                color: white;
+            }
+            #list {
+                z-index: 7;
+            }
+            #hint {
+                z-index: 8;
+            }
+            @media (max-width: 700px), (max-height: 510px) {
+                #leave {
+                    right: 10px;
+                    top: 72px;
+                    font-size: 13px;
+                    padding: 8px 12px;
+                }
+                #tip {
+                    font-size: 12px;
+                }
+                nav button {
+                    padding: 9px 7px;
+                }
+            }
+            @media (max-width: 400px) {
+                header {
+                    padding: 8px;
+                    left: 6px;
+                }
+                strong {
+                    font-size: 14px;
+                    letter-spacing: 0;
+                }
+                nav {
+                    right: 5px;
+                }
+                nav button {
+                    padding: 9px 6px;
+                    font-size: 12px;
+                }
+            }
+            @media (max-height: 510px) {
+                #tip {
+                    display: none;
+                }
+                #pad {
+                    bottom: 12px;
+                }
+                footer {
+                    bottom: 12px;
+                }
+            }
+        </style>
+        <div id="look" tabindex="0" aria-label="拖动观察风铃树屋"></div>
+        <header>
+            <svg id="logo" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8M5 9v12h14V9M9 15q3-3 6 0M12 15v3" /></svg>
+            <div>
+                <strong>风铃树屋</strong>
+                <small id="loc">玄关</small>
+            </div>
+        </header>
+        <nav>
+            <button id="all">全屋</button>
+            <button id="follow" class="on">探索</button>
+            <button id="fp">第一人称</button>
+            <button id="go">
+                <svg viewBox="0 0 24 24">
+                    <path d="M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0" />
+                    <circle cx="12" cy="10" r="3" />
+                </svg>
+                去房间
+            </button>
+        </nav>
+        <button id="leave">返回乐园</button>
+        <div hidden id="list"></div>
+        <div id="pad"><div id="knob"></div></div>
+        <div id="tip">拖动旋转　滚轮缩放　点击地面行走　WASD 移动</div>
+        <button id="bag"></button>
+        <div id="dot"></div>
+        <button id="use" hidden></button>
+        <div id="hint" hidden role="status"></div>
+        <div id="panel" hidden role="dialog" aria-label="寻宝清单"></div>
+        <div id="labels"></div>
+        <footer>
+            <button id="plus" aria-label="放大">
+                <svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></svg>
+            </button>
+            <button id="minus" aria-label="缩小">
+                <svg viewBox="0 0 24 24"><path d="M4 12h16" /></svg>
+            </button>
+            <button id="reset" aria-label="回到玄关">
+                <svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6" /></svg>
+            </button>
+        </footer>
+    </template>
 </body>
 </html>

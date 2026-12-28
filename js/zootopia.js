@@ -1,8 +1,9 @@
+import { createTreehouse } from "./zootopia-home.js?v=1";
 import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=24";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=25";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -175,7 +176,7 @@ async function begin() {
     let drag = null;
     let wideOverview = false;
     let room = null;
-    let treehouseFirstPerson = false;
+    let treehouse = null;
     let hint = null;
     let passenger = false;
     let cameraYaw = .015;
@@ -464,12 +465,12 @@ async function begin() {
     const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094, tower: Math.PI };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
-            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? (room === "treehouse" ? -.27 : -.19) : arrivalYaw[destination] ?? .045;
+            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? -.19 : arrivalYaw[destination] ?? .045;
         if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? (room === "treehouse" ? .29 : .26) : destination === "airfield" ? .275 : .094;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
-        player.visible = !(room === "treehouse" && treehouseFirstPerson);
+        player.visible = true;
     }
     function start() {
         mode = "walk";
@@ -529,17 +530,41 @@ async function begin() {
         if (mode !== "intro") notice(room ? "窗外已是" + seasons[next].name + "。" : seasons[next].hint);
     });
 
+    // The park stays paused while its player and WebGL renderer visit the apartment.
+    function enterTreehouse() {
+        if (treehouse?.active || room || mode !== "walk") return;
+        clearInput();
+        treehouse ??= createTreehouse(renderer, world.player, returnToPark);
+        treehouse.enter();
+        music.setContext("room", seasonEffects.index);
+        stamp("treehouse");
+    }
+
+    function returnToPark() {
+        treehouse.leave();
+        clearInput();
+        const { x, z } = places.treehouse;
+        player.position.set(x, walkHeight(x, z + .42), z + .42);
+        walkYaw = sway = turning = perch = 0;
+        player.rotation.set(0, walkYaw, 0);
+        orientCamera("treehouse");
+        updateFieldOfView();
+        updateCamera(1, true);
+        updateInterface();
+        music.setContext("walk", seasonEffects.index);
+        canvas.focus({ preventScroll: true });
+        notice("回到风铃树屋门口了。");
+    }
+
     function enterRoom(id) {
         const waiting = followedResidents().length;
         room = id;
-        if (id === "treehouse") treehouseFirstPerson = false;
         roomSeated = false;
         roomSeatReturn = null;
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
-        if (id === "treehouse") player.position.set(origin - 3.10, .058, .92);
-        else player.position.set(origin, .02, 3.32);
+        player.position.set(origin, .02, 3.32);
         roomLight.position.set(origin - 1.18, 1.3, -4.8);
         roomLight.visible = true;
         if (id === "castle" && world.rooms[id].interactive.video) {
@@ -551,13 +576,12 @@ async function begin() {
         music.setContext("room", seasonEffects.index);
         clearInput();
         orientCamera();
-        walkYaw = Math.PI + (id === "treehouse" ? cameraYaw : 0);
+        walkYaw = Math.PI;
         player.rotation.y = walkYaw;
         updateFieldOfView();
         updateCamera(1, true);
         stamp(id);
-        if (id === "treehouse") notice("进入风铃树屋，客厅和各个房间都可以自由探索。", 4.2);
-        else if (waiting) notice("家人在门口等候，你先进去看看吧。", 3.8);
+        if (waiting) notice("家人在门口等候，你先进去看看吧。", 3.8);
     }
     function leaveRoom() {
         const place = places[room];
@@ -982,7 +1006,7 @@ async function begin() {
         } else if (hint === "castle") {
             enterRoom(hint);
         } else if (hint === "treehouse") {
-            enterRoom(hint);
+            enterTreehouse();
         } else if (hint === "wheel") {
             mode = "wheel";
             setAmbientMode("park");
@@ -1064,12 +1088,6 @@ async function begin() {
     }
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
-        if (room === "treehouse") {
-            treehouseFirstPerson = !treehouseFirstPerson;
-            updateCamera(1, true);
-            updateInterface();
-            return;
-        }
         passenger = !passenger;
         player.visible = !passenger;
         updateCamera(1, true);
@@ -1106,7 +1124,6 @@ async function begin() {
             const x = player.position.x - world.rooms[room].room.position.x;
             const z = player.position.z;
             if (Math.hypot(x, z - 5.18) < 1.95) return "exit";
-            if (world.rooms[room]?.interactive?.layout === "treehouse-floorplan") return null;
             if (Math.hypot(x + 1.15, z + 4.62) < 1.35) return "hearth";
             if (Math.hypot(x + 4.52, z - 1.72) < 1.42) return "tv";
             if (Math.hypot(x - 3.78, z - .10) < 1.48) return "sofa";
@@ -1171,9 +1188,9 @@ async function begin() {
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = room !== "treehouse" && (mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "glide");
+        viewButton.hidden = (mode === "intro" || mode === "walk" || mode === "fishing" || mode === "tower" || mode === "towerDeck" || mode === "glide");
         get("pack").hidden = mode !== "fishing";
-        const viewText = room === "treehouse" ? (treehouseFirstPerson ? "第三人称视角" : "第一人称视角") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
+        const viewText = mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
@@ -1236,6 +1253,7 @@ async function begin() {
     });
 
     window.addEventListener("keydown", event => {
+        if (treehouse?.active) return;
         if (event.key === "Escape") {
             if (mapPanel.hidden && guide.hidden) {
                 if (mode === "towerDeck") leaveTower();
@@ -1374,7 +1392,6 @@ async function begin() {
             const roomData = world.rooms[room];
             const local = x - roomData.room.position.x;
             if (Math.abs(local) > 5.03 || Math.abs(z) > 5.39) return null;
-            if (roomData.walkable) return roomData.walkable(local, z) ? .058 : null;
             return local > 3.80 && Math.abs(z - .1) < 1.8 ? null : .045;
         } : (x, z, height) => {
             if (treeJump) {
@@ -1505,29 +1522,6 @@ async function begin() {
         jump.height = Math.max(0, height - below);
     }
 
-    const treehouseDirection = new T.Vector3();
-    let treehouseDistance = 0;
-    function positionTreehouseCamera(dt, snap) {
-        const apartment = world.rooms.treehouse;
-        const eye = Math.min(anchor.y + 1.04, apartment.ceilingY - .22);
-        wanted.set(anchor.x, eye, anchor.z);
-        const horizontal = Math.cos(tilt);
-        treehouseDirection.set(Math.sin(cameraYaw) * horizontal, Math.sin(tilt), Math.cos(cameraYaw) * horizontal);
-
-        // Retract immediately, then ease back along the requested heading.
-        // Blending world positions instead can cut through a corner or the head.
-        const limit = treehouseFirstPerson ? 0 : apartment.cameraDistance(wanted, treehouseDirection, 2.7 * zoom);
-        treehouseDistance = snap ? limit : Math.min(limit, T.MathUtils.damp(treehouseDistance, limit, 10, dt));
-
-        // In tight spaces use eye level without drawing the avatar over the lens.
-        // Separate thresholds prevent flicker while moving along a wall.
-        const minDistance = T.MathUtils.clamp(.72 / camera.aspect, 1.22, 1.48);
-        player.visible = treehouseDistance >= minDistance + (snap || player.visible ? 0 : .16);
-        const pullback = treehouseDistance * T.MathUtils.smoothstep(treehouseDistance, .45, minDistance);
-        wanted.addScaledVector(treehouseDirection, pullback);
-        look.copy(wanted).addScaledVector(treehouseDirection, -1);
-    }
-
     function updateCamera(dt, snap = false) {
         if (mode === "dive") {
             dive.cameraPose(camera, cameraYaw, tilt, zoom, passenger);
@@ -1612,9 +1606,6 @@ async function begin() {
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
             wanted.set(anchor.x, anchor.y + .85, anchor.z);
             look.set(wanted.x + dx * 6, wanted.y - (.12 + tilt) * 5, wanted.z + dz * 6);
-        } else if (room === "treehouse") {
-            positionTreehouseCamera(dt, snap);
-            snap = true;
         } else {
             const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
             look.copy(anchor);
@@ -1647,7 +1638,7 @@ async function begin() {
         const range = camera.position.distanceTo(lastLook);
         // Scale both haze and depth precision with the actual camera distance,
         // including the flight from the island view down to the player.
-        const near = room === "treehouse" ? .04 : range > 30 ? 1 : .08;
+        const near = range > 30 ? 1 : .08;
         if (near !== camera.near) {
             camera.near = near;
             camera.updateProjectionMatrix();
@@ -1725,6 +1716,11 @@ async function begin() {
         const frameTime = Math.max(0, (now - clock) * .001);
         const dt = Math.min(.048, frameTime);
         clock = now;
+        if (treehouse?.active) {
+            treehouse.tick(Math.min(.12, frameTime));
+            frameRequested = requestAnimationFrame(frame);
+            return;
+        }
         elapsed += dt;
         const keyboardHorizontal = Number(isDown("right")) - Number(isDown("left"));
         const keyboardForward = Number(isDown("up")) - Number(isDown("down"));
