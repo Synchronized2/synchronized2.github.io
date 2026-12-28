@@ -132,6 +132,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo #zoo-season { background: #d7f3aa; transition: background-color .25s; }
 .zoo-panel {
     position: absolute;
+    z-index: 7;
     top: max(85px, calc(env(safe-area-inset-top) + 68px));
     right: max(20px, env(safe-area-inset-right));
     width: min(380px, calc(100% - 32px));

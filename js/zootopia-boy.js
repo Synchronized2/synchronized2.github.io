@@ -257,15 +257,19 @@ export function boyAnimator({ root, clips }) {
         const next = waterPose && has(waterPose) ? waterPose : seated && has("sit") ? "sit" :
             airborne && has("jump") ? "jump" : pace > .08 && has(walkingAction) ? walkingAction :
             waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0];
+        // A seat reparent changes the rig's coordinates instantly. Don't play
+        // the standing part of the clip through a cabin roof or through a bench.
+        const switchSeat = (next === "sit") !== (activeAction === "sit");
         if (next !== activeAction && (next === "sit" || next === "jump")) {
             actions[next].reset().play();
+            if (next === "sit") actions.sit.time = actions.sit.getClip().duration;
         }
         activeAction = next;
         if (has(walkingAction)) actions[walkingAction].timeScale = T.MathUtils.clamp(pace, .36, 1.48);
         if (airborne && has("jump")) actions.jump.time = jump.progress * actions.jump.getClip().duration;
         for (const name in actions) {
             const action = actions[name];
-            const weight = T.MathUtils.damp(action.weight, Number(next === name), 22, dt);
+            const weight = switchSeat ? Number(next === name) : T.MathUtils.damp(action.weight, Number(next === name), 22, dt);
             action.setEffectiveWeight(weight < .001 ? 0 : weight);
         }
         mixer.update(dt);

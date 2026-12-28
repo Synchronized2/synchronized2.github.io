@@ -1,0 +1,152 @@
+// Positions here are in outdoor world coordinates. A seat or an apartment
+// parent must be released before reserving any ground positions.
+const posts = [
+    [6.54, 14.34],
+    [7.56, 14.34],
+    [6.54, 16.46],
+    [7.56, 16.46],
+    [8.57, 14.83],
+    [9.23, 12.5],
+    [8.38, 18.9],
+    [9.91, 18.97],
+    [10.82, 18.97],
+    [6.18, 14.18],
+    [1.8, 15.85],
+    [-1.9, 11.7],
+    [1.9, 4.4],
+    [-14.1, 6.1],
+    [-3.3, -1.4],
+    [-7.6, -1.4],
+    [-11.2, 4.1],
+    [5.2, 4.2],
+    [9.3, 4.8],
+    [-7.42, 16.97],
+];
+const offsets = [
+    [-0.91, -0.88],
+    [0.91, -0.88],
+    [0, -1.84],
+];
+const alternatives = [];
+for (const radius of [1.16, 1.91, 2.68, 3.42]) {
+    for (let i = 0; i < 16; i++) {
+        const angle = ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 8;
+        alternatives.push([Math.sin(angle) * radius, -Math.cos(angle) * radius]);
+    }
+}
+const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
+
+export function createFormation(canWalk, walkHeight) {
+    function clear(x, z) {
+        if (!canWalk(x, z)) return false;
+        for (const [px, pz] of posts) if ((x - px) ** 2 + (z - pz) ** 2 < 0.42 ** 2) return false;
+        return canWalk(x - 0.16, z) && canWalk(x + 0.16, z) && canWalk(x, z - 0.16) && canWalk(x, z + 0.16);
+    }
+
+    // Reserve distinct destinations before moving anyone. Narrow piers and
+    // bridge approaches often cannot accommodate the default triangle.
+    function arrange(group, leader, yaw, snap = false) {
+        const taken = [leader];
+        const c = Math.cos(yaw),
+            s = Math.sin(yaw);
+        for (let i = 0; i < group.length; i++) {
+            const r = group[i];
+            const choose = ([dx, dz]) => {
+                const x = leader.x + c * dx + s * dz,
+                    z = leader.z - s * dx + c * dz;
+                if (taken.some((p) => distance(p, x, z) < 0.84) || !clear(x, z)) return false;
+                r.slot = { x, z };
+                return true;
+            };
+            r.slot = null;
+            if (!choose(offsets[i])) alternatives.some(choose);
+            if (!r.slot) continue;
+            taken.push(r.slot);
+            if (snap) {
+                const { x, z } = r.slot,
+                    root = r.actor.root;
+                root.position.set(x, walkHeight(x, z), z);
+                root.rotation.set(0, Math.atan2(leader.x - x, leader.z - z), 0);
+                r.safeGroundPosition = { x, z };
+                r.blockedTime = 0;
+            }
+        }
+    }
+
+    function follow(r, group, leader, dt) {
+        if (!r.slot || dt <= 0) return false;
+        const p = r.actor.root.position,
+            target = r.slot;
+        const gap = distance(p, target.x, target.z);
+        const others = [leader];
+        for (const other of group) if (other !== r) others.push(other.actor.root.position);
+        const free = (x, z) => others.every((q) => distance(q, x, z) >= 0.69);
+        // A map jump or a newly summoned relative can be on the other side
+        // of the island. Never interpolate a long straight line through water.
+        if ((gap > 5 || r.blockedTime > 0.9) && free(target.x, target.z)) {
+            p.set(target.x, walkHeight(target.x, target.z), target.z);
+            r.blockedTime = 0;
+            return false;
+        }
+        if (gap < 0.09 && free(p.x, p.z)) {
+            r.blockedTime = 0;
+            return false;
+        }
+        const dir = Math.atan2(target.x - p.x, target.z - p.z);
+        const step = Math.min(gap, dt * Math.min(6, 1 + gap * 5));
+        for (const a of [0, 0.57, -0.57, 1.16, -1.16, 1.64, -1.64]) {
+            const x = p.x + Math.sin(dir + a) * step,
+                z = p.z + Math.cos(dir + a) * step;
+            if (!clear(x, z)) continue;
+            if (others.some((q) => distance(q, x, z) < 0.69 && distance(q, x, z) <= distance(q, p.x, p.z)))
+                continue;
+            p.set(x, walkHeight(x, z), z);
+            r.blockedTime = Math.abs(a) > 1.15 ? (r.blockedTime || 0) + dt : 0;
+            return true;
+        }
+        r.blockedTime = (r.blockedTime || 0) + dt;
+        return false;
+    }
+    return { arrange, follow };
+}
+
+// The two side piers reach x=11.42. Allow the hull to turn only beyond
+// their ends. Approach the berth stern first along its clear centreline.
+const channelEnd = 13.87;
+const east = Math.PI / 2;
+export function sail(p, yaw, speed, dt, horizontal, forward, returning, dock, inLake) {
+    const channel = p.x < channelEnd - 0.001;
+    let turn = 0;
+    if (returning) {
+        const dx = (channel ? dock.x : channelEnd) - p.x,
+            dz = dock.z - p.z;
+        const gap = Math.hypot(dx, dz);
+        const lineUp = channel || gap < 0.08;
+        const delta = (lineUp ? east : Math.atan2(dx, dz)) - yaw;
+        turn = Math.max(-dt * 2.5, Math.min(dt * 2.5, Math.atan2(Math.sin(delta), Math.cos(delta))));
+        if (!lineUp) {
+            speed = Math.max(0, Math.cos(delta)) * Math.min(4.2, gap * 3);
+            const t = Math.min(1, (speed * dt) / gap);
+            p.x += dx * t;
+            p.z += dz * t;
+        } else if (Math.cos(delta) > 0.999) {
+            p.z = dock.z;
+            p.x = Math.max(dock.x, p.x - dt * Math.min(2.5, Math.max(0.45, (p.x - dock.x) * 2)));
+            speed = -Math.min(2.5, (p.x - dock.x) * 2);
+        } else speed = 0;
+    } else {
+        const desired = forward > 0 ? 4.7 : forward < 0 ? -2 : 0;
+        speed += (desired - speed) * (1 - Math.exp(-2.8 * dt));
+        turn = channel ? 0 : -horizontal * dt * (Math.abs(speed) > 0.12 ? 1.16 : 0.66);
+        const x = p.x + Math.sin(yaw + turn) * speed * dt,
+            z = p.z + Math.cos(yaw + turn) * speed * dt;
+        if (channel) {
+            p.x = Math.max(dock.x, x);
+            if (p.x === dock.x && speed < 0) speed = 0;
+        } else if (x >= channelEnd && inLake(x, z, 2.45)) {
+            p.x = x;
+            p.z = z;
+        } else speed = 0;
+    }
+    return { speed, turn, arrived: returning && Math.hypot(p.x - dock.x, p.z - dock.z) < 0.08 };
+}

@@ -1,6 +1,6 @@
-import { boyAnimator } from "./zootopia-boy.js?v=7";
-import { parks, buildParks } from "./zootopia-parks.js?v=6";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=5";
+import { boyAnimator } from "./zootopia-boy.js?v=8";
+import { parks, buildParks } from "./zootopia-parks.js?v=7";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=6";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=6";
@@ -40,7 +40,7 @@ export const places = {
 
 export const spawn = { x: 0, z: 16.7 };
 export const lake = { x: 22, z: 16, rx: 14, rz: 12.5 };
-export const dockPoint = { x: 10.05, z: 15.7 };
+export const dockPoint = { x: 10.96, z: 15.59 };
 export const inLake = (x, z, margin = 0) => ((x - lake.x) / (lake.rx - margin)) ** 2 + ((z - lake.z) / (lake.rz - margin)) ** 2 < 1;
 const onPier = (x, z) => (x >= 6.4 && x <= 8.66 && Math.abs(z - 15.4) <= 1.05) ||
     (x >= 7.72 && x <= 8.66 && z >= 13 && z <= 18.18) ||
@@ -251,6 +251,12 @@ export function canWalk(x, z) {
     for (const [cx, cz] of [[1.9, -7.9], [-12.3, -8.7], [-20, -4.8], [21, -9]]) {
         if (Math.abs(x - cx) < 1.74 && Math.abs(z - cz) < 1.95) return false;
     }
+    // Walking is only active while the plane is parked facing east.
+    // Leave the boarding path outside the wing tip and the nose open.
+    const along = x - airfield.parkX, across = Math.abs(z - airfield.runwayZ);
+    if ((along > -2.14 && along < 2.06 && across < 1.02) ||
+        (Math.abs(along - .34) < .78 && across < 2.48) ||
+        (Math.abs(along + 1.5) < .52 && across < 1.24)) return false;
     return clearOfHangarWalls(x, z);
 }
 
@@ -325,6 +331,7 @@ function modeling(seasons) {
                 set.setMatrixAt(i, matrix);
                 if (!color?.isMaterial) set.setColorAt(i, new T.Color(color));
             });
+            if (shape === "bud" || shape === "tuft" || shape === "leaf") set.userData.detail = shape;
             seasons.batch(set, shape, transforms);
             boundInstances(set);
             set.castShadow = shadow;
@@ -976,7 +983,7 @@ function buildWheel(outside, kit, glowing, planks) {
             }
         }
         const seat = seats[0];
-        const view = group(cabin, 0, .25, .28);
+        const view = group(cabin, -.236, .03, -.204);
         dressWheel(kit,rotor,cabin,trim,i,glowing);
         instanceParts(cabin);
         cabins.push({ pivot, seat, seats, view });
@@ -1230,12 +1237,12 @@ function buildHarbor(outside, kit, glowing, planks) {
     const strip = new T.TubeGeometry(outline,64,.025,6,true);
     mesh(boat, strip, colors.gold, 0,.234,0,1.035,1,1.016);
     mesh(boat, strip, 0xe76448, 0,.084,0,1.043,1,1.036);
-    mesh(boat, "rod", colors.gold, 0,.874,-1.452,.024,1.30,.024);
-    mesh(boat, "bud", colors.gold, 0,1.542,-1.452,.055,.055,.055);
+    mesh(boat, "rod", colors.gold, .49,.617,-1.387,.024,.80,.024);
+    mesh(boat, "bud", colors.gold, .49,1.022,-1.387,.055,.055,.055);
     const pennant = new T.Shape();
     pennant.moveTo(0,0); pennant.lineTo(.48,-.115); pennant.lineTo(0,-.236);
     mesh(boat, new T.ShapeGeometry(pennant), new T.MeshStandardMaterial({
-        color:0xe94e3b,side:T.DoubleSide}),0,1.493,-1.452,1,1,1).rotation.y=.34;
+        color:0xe94e3b,side:T.DoubleSide}),.49,1.003,-1.387,.69,.69,.69).rotation.y=.34;
     const lifebuoy = group(boat, -.77, .48, -.47);
     lifebuoy.rotation.y = -Math.PI / 2;
     mesh(lifebuoy, new T.TorusGeometry(.167, .033, 8, 30), colors.rose, 0, 0, 0, 1, 1, 1);
@@ -1248,7 +1255,7 @@ function buildHarbor(outside, kit, glowing, planks) {
     starboard.rotation.y = Math.PI/2;
     boat.add(starboard);
     const dockRope = new T.QuadraticBezierCurve3(new T.Vector3(8.65, .187, 14.83),
-        new T.Vector3(9.38, .087, 14.65), new T.Vector3(9.66, .49, 14.99));
+        new T.Vector3(9.43, .087, 14.69), new T.Vector3(10.20, .585, 14.88));
     const mooring = mesh(outside, new T.TubeGeometry(dockRope, 18, .017, 6), 0xd6c19d, 0, 0, 0, 1, 1, 1);
     return { boat, tiller, seats, seat: seats[0], mooring, wake: boatWake(outside) };
 }
@@ -2108,7 +2115,7 @@ export async function createWorld(scene, boyModel, progress) {
     const familySpawns = [
         { id: "father", name: "爸爸", x: 2.44, z: 14.06, yaw: -.36, targetHeight: 1.8 },
         { id: "mother", name: "妈妈", x: 12, z: 3.85, yaw: Math.PI, targetHeight: 1.6 },
-        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, targetHeight: .8 }
+        { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.66, yaw: .4, targetHeight: .8 }
     ];
     const residents = [];
     function addFamily(id, model) {

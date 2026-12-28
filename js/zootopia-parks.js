@@ -441,6 +441,13 @@ export function buildParks(outside,kit,glow) {
     let active=null, elapsed=0;
     return {
         get current(){return active;},
+        setRange(eye, range) {
+            for (const ride of Object.values(rides)) {
+                const p = ride.root.position;
+                const limit = range + parks[ride.id].radius;
+                ride.root.visible = ride === active || (p.x-eye.x)**2 + (p.z-eye.z)**2 < limit*limit;
+            }
+        },
         board(id){
             active=rides[id];
             elapsed=0;

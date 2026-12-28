@@ -1,9 +1,10 @@
+import { createFormation, sail } from "./zootopia-party.js?v=1";
 import { createTreehouse } from "./zootopia-home.js?v=2";
-import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=7";
+import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=8";
 import { createFishing } from "./zootopia-lake.js?v=3";
 import { createDive } from "./zootopia-dive.js?v=3";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=26";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=27";
 import { airfield, createFlight } from "./zootopia-flight.js?v=6";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -72,7 +73,7 @@ async function begin() {
         music.unlock();
         updateMusicButton();
     });
-    const renderer = new T.WebGLRenderer({ canvas, antialias: !limitedDevice, powerPreference: "high-performance" });
+    const renderer = new T.WebGLRenderer({ canvas, antialias: !mobileDevice, powerPreference: "high-performance" });
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = .86;
@@ -103,6 +104,7 @@ async function begin() {
         [12,1.64,2.5],[-13.6,2.32,17.85],[-5.88,2.85,13.54]].map(([x,y,z]) => {
         const lamp = new T.PointLight(0xffc489, 0, 7.8, 1.5);
         lamp.position.set(x, y, z);
+        lamp.visible = false;
         scene.add(lamp);
         return lamp;
     });
@@ -179,6 +181,7 @@ async function begin() {
         // The game still runs in a browsing session without persistent storage.
     }
 
+    const formation = createFormation(canWalk,walkHeight);
     let mode = "intro";
     let drag = null;
     let wideOverview = false;
@@ -225,7 +228,6 @@ async function begin() {
     let frameRequested = 0;
     let contextLost = false;
     let focusAfterPanel = null;
-    let renderMapAt = 0;
     let lastAction = "";
     const walkKeys = get("keys").textContent;
     player.position.set(spawn.x, 0, spawn.z);
@@ -279,6 +281,9 @@ async function begin() {
     function followedResidents() {
         return world.residents.filter(resident => followers.has(resident) && !resident.pendingRest);
     }
+    function regroup() {
+        formation.arrange(followedResidents(), player.position, walkYaw, true);
+    }
     function nearestResidentAt(x, z, limit = 1.95) {
         let closest = null, distance = limit;
         for (const resident of world.residents) {
@@ -297,11 +302,12 @@ async function begin() {
     }
     let lastPanelState;
     function updateFamilyButtons() {
-        let state = mode + ":" + room + ":" + failedModels.size;
+        const menu = !mapPanel.hidden || !guide.hidden;
+        let state = mode + ":" + room + ":" + failedModels.size + ":" + menu;
         for (const r of world.residents) state += r.id + Number(followers.has(r)) + Number(r.attached) + Number(r.pendingRest);
         if (state === lastPanelState) return;
         lastPanelState = state;
-        familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive" ||
+        familyPanel.hidden = menu || mode === "intro" || mode === "fishing" || mode === "dive" ||
             mode === "tower" || mode === "towerDeck" || !!room;
         const residentById = new Map(world.residents.map(resident => [resident.id, resident]));
         familyButtons.forEach(button => {
@@ -383,6 +389,7 @@ async function begin() {
     };
     function mountPassenger(root, seat, id, rideId) {
         seat.add(root);
+        root.visible = true;
         root.rotation.set(0, 0, 0);
         if (root.userData.baseScale == null) {
             root.position.set(0,0,0);
@@ -605,6 +612,7 @@ async function begin() {
         player.position.set(x, walkHeight(x, z + .42), z + .42);
         walkYaw = sway = turning = perch = 0;
         player.rotation.set(0, walkYaw, 0);
+        regroup();
         orientCamera("treehouse");
         updateFieldOfView();
         updateCamera(1, true);
@@ -790,6 +798,7 @@ async function begin() {
         mode = "walk";
         setAmbientMode("walk");
         clearInput();
+        regroup();
         orientCamera(id);
         updateCamera(1, true);
     }
@@ -810,7 +819,7 @@ async function begin() {
         return Math.hypot(point.x - dockPoint.x, point.z - dockPoint.z);
     }
     function canMoor(distance) {
-        return distance <= 2.5 && Math.abs(boatSpeed) <= 1.25;
+        return distance <= .23 && Math.abs(boatSpeed) <= 1.25;
     }
     function setAmbientMode(nextMode) {
         music.setContext(nextMode, seasonEffects.index, nextMode === "park" ? activeParkId : mode);
@@ -1019,7 +1028,7 @@ async function begin() {
             boatTravel = 0;
             world.wake.clear();
             world.mooring.visible = true;
-            disembarkAllAttachedFollowers("船已靠岸", dockPoint);
+            disembarkAllAttachedFollowers("船已靠岸", places.dock);
             stepOff("dock");
             stamp("dock");
         } else if (room && hint === "exit") {
@@ -1102,7 +1111,8 @@ async function begin() {
             boardFollowersToRide({ rideId: "boat", rideName: "云湾小船" }, boatSeats.slice(1));
             clearInput();
             orientCamera();
-            notice("前进和后退控制速度，左右转向。");
+            updateCamera(1, true);
+            notice("先向前驶出码头，再左右转向。");
         } else if (hint === "fishing" || hint === "dive") {
             enterLake(hint);
         } else if (hint === "tower") {
@@ -1147,6 +1157,7 @@ async function begin() {
             orientCamera(button.dataset.destination);
             walkYaw = Math.PI + cameraYaw;
             player.rotation.y = walkYaw;
+            regroup();
             updateCamera(1, true);
             updateInterface();
             openPanel(null);
@@ -1487,37 +1498,12 @@ async function begin() {
         if (driverSeat && player.parent !== driverSeat) {
             mountPassenger(player, driverSeat, "boy", "boat");
         }
-        if (returningToDock) {
-            const p = world.boat.position;
-            const distance = distanceToDock();
-            const delta = Math.atan2(dockPoint.x-p.x, dockPoint.z-p.z) - boatYaw;
-            const turn = T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt*2, dt*2);
-            cameraYaw += turn;
-            boatYaw += turn;
-            // The lake is convex. Stay on the segment to the berth, braking on approach.
-            boatSpeed = Math.max(0, Math.cos(delta)) * Math.min(4.2, distance * 1.9);
-            boatTravel = boatSpeed;
-            const t = Math.min(1, boatSpeed * dt / Math.max(.001,distance));
-            p.x += (dockPoint.x-p.x)*t;
-            p.z += (dockPoint.z-p.z)*t;
-            if (distance < .16) interact();
-            return;
-        }
-        boatSpeed = T.MathUtils.damp(boatSpeed, forward > 0 ? 4.7 : forward < 0 ? -2 : 0, 2.8, dt);
-        const turn = horizontal * dt * (Math.abs(boatSpeed) > .12 ? 1.16 : .66);
-        boatYaw -= turn;
-        cameraYaw -= turn;
-        const p = world.boat.position;
-        const x = p.x + Math.sin(boatYaw) * boatSpeed * dt;
-        const z = p.z + Math.cos(boatYaw) * boatSpeed * dt;
-        if (inLake(x, z, 1.04)) {
-            p.x = x;
-            p.z = z;
-            boatTravel = boatSpeed;
-        } else {
-            boatSpeed = T.MathUtils.damp(boatSpeed, 0, 17, dt);
-            boatTravel = 0;
-        }
+        const result = sail(world.boat.position, boatYaw, boatSpeed, dt, horizontal, forward,
+            returningToDock, dockPoint, inLake);
+        boatYaw += result.turn;
+        cameraYaw += result.turn;
+        boatTravel = boatSpeed = result.speed;
+        if (result.arrived) interact();
     }
 
     function updateWalking(dt, horizontal, forward) {
@@ -1655,17 +1641,30 @@ async function begin() {
             const azimuth = cameraYaw - rideViewYaw;
             look.set(Math.sin(azimuth)*5, (.06-tilt)*5+.49, Math.cos(azimuth)*5);
             seat.localToWorld(look);
-        } else if (passenger) {
-            const azimuth = cameraYaw - Math.PI;
-            const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
-            wanted.set(anchor.x, anchor.y + .85, anchor.z);
-            look.set(wanted.x + dx * 6, wanted.y - (.12 + tilt) * 5, wanted.z + dz * 6);
+        } else if (mode === "boat") {
+            const boat = world.boat;
+            if (passenger) {
+                // Sit behind the wheel, clear of the bow light and front passenger.
+                boat.localToWorld(wanted.set(-.35,1.15,.755));
+                const yaw = cameraYaw - boatYaw - Math.PI;
+                boat.localToWorld(look.set(-.35+Math.sin(yaw)*5,1.15-tilt*5,.755+Math.cos(yaw)*5));
+            } else {
+                const yaw = cameraYaw+.48;
+                const distance = Math.max(5.5, 3.98 / camera.aspect) * zoom;
+                look.copy(boat.position);
+                look.y += .65;
+                wanted.set(look.x + Math.sin(yaw)*distance, look.y + (Math.sin(tilt)+.47)*distance,
+                    look.z + Math.cos(yaw)*distance);
+            }
         } else {
-            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
+            const familyWalk = mode === "walk" && !room && followers.size;
+            const distance = (mode === "wheel" ? 5.9 : room ? 3.4 : familyWalk ?
+                Math.min(9, Math.max(5.95,3.68/camera.aspect)) : 5.15) * zoom;
             look.copy(anchor);
             look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
+            if (familyWalk) wanted.y += .98;
             if (room) {
                 const origin = world.rooms[room].room.position.x;
                 wanted.x = T.MathUtils.clamp(wanted.x, origin - 5.2, origin + 5.2);
@@ -1726,15 +1725,38 @@ async function begin() {
             }
             context.stroke();
         }
-        for (const place of Object.values(places)) {
-            const [x, y] = project(place.x, place.z);
-            context.fillStyle = "#326253";
+        // Label the dense centre with callouts. True marker positions and the
+        // map buttons still use the same destination coordinates.
+        const labels = {
+            coaster:[76,85], cups:[210,47], rocket:[327,62], pirate:[362,222],
+            balloon:[62,249], jungle:[204,279], castle:[136,112], treehouse:[79,143],
+            carousel:[106,189], wheel:[274,107], dock:[321,159], airfield:[123,223],
+            fishing:[323,132], dive:[309,191], tower:[219,235]
+        };
+        context.strokeStyle="#63856b";
+        context.lineWidth=1.25;
+        for (const [id,place] of Object.entries(places)) {
+            const [x,y]=project(place.x,place.z);
+            const [tx,ty]=labels[id] || [x,y-18];
             context.beginPath();
-            context.arc(x, y, 6.2, 0, Math.PI * 2);
+            context.moveTo(x,y);
+            context.lineTo(tx,ty);
+            context.stroke();
+            context.fillStyle="#326253";
+            context.beginPath();
+            context.arc(x,y,3,0,Math.PI*2);
             context.fill();
-            context.font = "bold 12px sans-serif";
+        }
+        context.font = "bold 13px sans-serif";
+        context.textAlign="center";
+        for (const [id,place] of Object.entries(places)) {
+            const [tx,ty]=labels[id] || project(place.x,place.z);
+            const name = id==="tower" ? "天际塔" : place.name;
+            const width = context.measureText(name).width+10;
+            context.fillStyle = "#fff7df";
+            context.fillRect(tx-width/2,ty-10,width,20);
             context.fillStyle = "#244638";
-            context.fillText(place.name, x + 9, y - 9);
+            context.fillText(name,tx,ty+4);
         }
         const actor = shoreReturn?.position ?? (room ? places[room] : player.getWorldPosition(anchor));
         const [x, y] = project(actor.x, actor.z);
@@ -1757,7 +1779,7 @@ async function begin() {
         camera.aspect = width / height;
         updateFieldOfView();
         const pixelCap = mode === "intro" ? 1 : quality.low ? 1.05 : quality.mobile ? 1.3 : 1.55;
-        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt((mode === "intro" ? 1100000 : pixelBudget) / (width * height))));
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt((mode === "intro" ? Math.min(950000,pixelBudget) : pixelBudget) / (width * height))));
         renderer.setSize(width, height, false);
         if (mode === "intro") {
             introControls = [get("weather").parentElement, startButton, get("overview"), get("hint")]
@@ -1766,23 +1788,90 @@ async function begin() {
     }
     new ResizeObserver(resize).observe(canvas);
 
-    let lastShadow = -Infinity, slowTime = 0, pixelBudget = 2300000;
-    function adjustResolution(frameTime) {
-        // Ignore isolated pauses (shader compilation, visibility changes, menu transitions).
-        if (mode === "intro" || frameTime > .25 || pixelBudget <= 850000) return;
-        slowTime = Math.max(0, slowTime + (frameTime > .045 ? frameTime : -frameTime));
-        if (slowTime < 2.5) return;
-        pixelBudget = Math.max(850000, Math.floor(renderer.domElement.width * renderer.domElement.height * .72));
-        slowTime = 0;
+    // Reduce detail after sustained pressure, including the very slow frames
+    // produced by software WebGL. A single compilation stall cannot change tiers.
+    const budgets = [2300000, 1250000, 730000, 410000, 240000];
+    let level = limitedDevice ? 2 : mobileDevice ? 1 : 0;
+    let pixelBudget = budgets[level], slowTime = 0, fastTime = 0, slowFrames = 0;
+    let lastShadow = -Infinity;
+    const details = [];
+    const smallBud = new T.IcosahedronGeometry(1,0);
+    world.outside.traverse(mesh => {
+        if (!mesh.userData.detail) return;
+        const full = mesh.geometry;
+        let coarse = full;
+        if (mesh.userData.detail === "bud") {
+            coarse = new T.BufferGeometry();
+            coarse.attributes = smallBud.attributes;
+            coarse.boundingSphere = full.boundingSphere;
+            coarse.boundingBox = full.boundingBox;
+        }
+        details.push({mesh,full,coarse});
+    });
+    function setLevel(next) {
+        level = next;
+        pixelBudget = budgets[level];
+        renderer.shadowMap.enabled = !limitedDevice && level < 2;
+        for (const item of details) item.mesh.geometry = level ? item.coarse : item.full;
+        lastShadow = -Infinity;
+        fastTime = slowTime = slowFrames = 0;
         resize();
+    }
+    function adjustResolution(frameTime) {
+        const target = mode === "intro" ? .064 : .045;
+        if (frameTime > target) {
+            slowTime += Math.min(frameTime,.32);
+            slowFrames++;
+            fastTime = 0;
+            if (slowTime > 1.15 && slowFrames >= 4 && level < budgets.length-1)
+                setLevel(Math.min(budgets.length-1,level+(slowTime/slowFrames>.18 ? 2 : 1)));
+        } else {
+            slowTime = Math.max(0,slowTime-frameTime*2);
+            if (!slowTime) slowFrames=0;
+            if (frameTime < .025 && mode !== "intro") fastTime += frameTime;
+            else fastTime=0;
+            if (fastTime > 10 && level > (limitedDevice?2:mobileDevice?1:0)) setLevel(level-1);
+        }
+    }
+    const frustum = new T.Frustum(), viewProjection = new T.Matrix4(), rigBounds = new T.Sphere();
+    function cullOutside() {
+        if (mode === "dive" || room) return;
+        const distant = mode === "flight" || mode === "tower" || mode === "towerDeck" ||
+            mode === "glide" || (mode === "intro" && wideOverview);
+        const reduced = level >= 2 && !distant;
+        const range = reduced ? (level >= 3 ? 42 : 62) : Infinity;
+        world.park.setRange(camera.position,range);
+        if (reduced && mode !== "intro") scene.fog.density = Math.max(scene.fog.density,1.42/range);
+        for (const {mesh} of details) {
+            // Only static ground decoration. Never cull a moving seat or its children.
+            const b = mesh.geometry.boundingSphere;
+            const maxRange = (level>=3 ? 16 : 27) + b.radius;
+            mesh.visible = !reduced || mesh.parent !== world.outside ||
+                (b.center.x-camera.position.x)**2 + (b.center.z-camera.position.z)**2 < maxRange**2;
+        }
+        frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        for (const r of world.residents) {
+            const root = r.actor.root;
+            if (r.attached) {root.visible=true;continue}
+            rigBounds.radius = r.targetHeight*.7;
+            rigBounds.center.copy(root.position);
+            rigBounds.center.y += r.targetHeight*.5;
+            root.visible = frustum.intersectsSphere(rigBounds);
+        }
     }
     function frame(now) {
         const frameTime = Math.max(0, (now - clock) * .001);
+        // A menu owns input. Freeze both the ride and the GPU until it closes.
+        if (!mapPanel.hidden || !guide.hidden) {
+            clock = now;
+            frameRequested = requestAnimationFrame(frame);
+            return;
+        }
         if (mode === "intro" && frameTime < .032 && !startButton.disabled) {
             frameRequested = requestAnimationFrame(frame);
             return;
         }
-        const dt = Math.min(.048, Math.max(.0001, frameTime));
+        const dt = Math.min(.08, Math.max(.0001, frameTime));
         clock = now;
         adjustResolution(frameTime);
         if (treehouse?.active) {
@@ -1907,6 +1996,8 @@ async function begin() {
             }
         }
         if (!room) {
+            const party = mode === "walk" ? followedResidents() : [];
+            if (party.length) formation.arrange(party, player.position, walkYaw);
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.actor.root;
                 if (mode !== "walk") {
@@ -1917,12 +2008,7 @@ async function begin() {
                 if (followers.has(resident)) {
                     resident.returning = false;
                     resident.followState = "following";
-                    const order = [...followers].indexOf(resident);
-                    const row = Math.floor(order / 2), side = order % 2 ? 1 : -1;
-                    const targetX = player.position.x - Math.sin(walkYaw) * (1.55 + row * .82) + Math.cos(walkYaw) * side * (.58 + row * .12);
-                    const targetZ = player.position.z - Math.cos(walkYaw) * (1.55 + row * .82) - Math.sin(walkYaw) * side * (.58 + row * .12);
-                    const gap = Math.hypot(targetX - actor.position.x, targetZ - actor.position.z);
-                    const moved = gap > .38 && moveResidentTo(actor, targetX, targetZ, 4.2, dt);
+                    const moved = formation.follow(resident,party,player.position,dt);
                     const face = Math.atan2(player.position.x - actor.position.x, player.position.z - actor.position.z);
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
@@ -1993,12 +2079,13 @@ async function begin() {
         sun.intensity = T.MathUtils.lerp(sun.intensity, room ? .22 : light.sun, fade);
         sun.color.lerp(desiredColor.setHex(room ? weather[0].color : light.color), fade);
         sun.shadow.autoUpdate = false;
-        if (!room && now - lastShadow >= (mode === "intro" ? 120 : mobileDevice ? 66 : 40)) {
+        if (renderer.shadowMap.enabled && !room && now - lastShadow >= (mode === "intro" ? 120 : mobileDevice ? 66 : 40)) {
             lastShadow = now;
             sun.shadow.needsUpdate = true;
         }
         for (const lantern of lanterns) {
             lantern.intensity = T.MathUtils.lerp(lantern.intensity, room ? 0 : light.lamps, fade);
+            lantern.visible = !room && level < 3 && lantern.intensity > .025;
         }
         world.glowing.emissiveIntensity = T.MathUtils.lerp(world.glowing.emissiveIntensity, room ? .73 : light.glass, fade);
         for (const [i, lamp] of world.wheel.rideLamps.entries()) {
@@ -2021,6 +2108,7 @@ async function begin() {
 
     function finishFrame(dt) {
         updateCamera(dt);
+        cullOutside();
         seasonEffects.update(camera, elapsed, sky.night, !room && mode !== "dive", renderer.getPixelRatio());
         updateInterface();
         if (mode === "intro") {
@@ -2045,7 +2133,6 @@ async function begin() {
                 }
             }
         }
-        if (!mapPanel.hidden && elapsed >= renderMapAt) { drawMap(); renderMapAt = elapsed + .18; }
         if (messageUntil && elapsed > messageUntil) { get("status").hidden = true; messageUntil = 0; }
         renderer.render(mode === "dive" ? dive.scene : scene, camera);
         frameRequested = requestAnimationFrame(frame);
@@ -2083,7 +2170,7 @@ async function begin() {
             stamp("photo");
         }, "image/png");
     });
-    resize();
+    setLevel(level);
     updateCamera(1, true);
     schedule();
     requestAnimationFrame(() => {
