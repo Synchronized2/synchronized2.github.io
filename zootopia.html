@@ -9,12 +9,9 @@
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/zootopia.css?v=6">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin>
-    <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin>
-    <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin>
-    <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=26"></script>
+    <script type="module" src="js/zootopia.js?v=27"></script>
 </head>
 <body>
     <main class="zoo">
@@ -544,6 +541,24 @@
                     bottom: 12px;
                 }
             }
+        #family,#remote {position:fixed;left:30px;z-index:3;background:#fffaf1;color:#31574b;}
+        #family {top:166px} #remote {top:222px}
+        #members {position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:86vh;overflow:auto;background:#fffaf2;color:#28483b;padding:18px;border-radius:24px;box-shadow:0 12px 45px #122d2740}
+        #members * ,#members {touch-action:pan-y}
+        #members p {font-size:14px;line-height:1.55}
+        #members button {padding:10px 8px;font-size:14px;box-shadow:none;border:1px solid #c8d4c6}
+        .member-title {display:flex;align-items:center;justify-content:space-between}
+        .together {display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:15px}
+        .together button {background:#356554;color:white}
+        .together button:first-child {background:#ffe2a0;color:#553d18;grid-column:span 2}
+        #guest-list div {display:grid;grid-template-columns:auto 1fr repeat(4,auto);align-items:center;gap:5px;padding:6px 0;border-top:1px solid #e8dece}
+        #guest-list small {font-size:12px;margin:0}
+        @media(max-width:700px),(max-height:510px) {
+           #family,#remote {left:12px;padding:8px 12px;font-size:13px;top:124px}
+           #remote {top:166px}
+           #members {padding:12px} #members button {padding:9px 6px;font-size:13px}
+        }
+        @media(max-height:420px) {#family{top:80px;left:132px} #remote{top:80px;left:201px}}
         </style>
         <div id="look" tabindex="0" aria-label="拖动观察风铃树屋"></div>
         <header>
@@ -570,6 +585,18 @@
         <div id="pad"><div id="knob"></div></div>
         <div id="tip">拖动旋转　滚轮缩放　点击地面行走　WASD 移动</div>
         <button id="bag"></button>
+        <button id="family" aria-keyshortcuts="G">家人</button>
+        <button id="remote">开电视</button>
+        <section id="members" hidden aria-label="家人活动">
+            <div class="member-title"><strong>一家人在家</strong><button id="close-family">收起</button></div>
+            <p>选择全家活动会邀请园内的家人。单独点选可安排每个人。</p>
+            <div class="together">
+                <button data-all="tv">一起看电视</button><button data-all="sit">一起坐沙发</button>
+                <button data-all="sleep">各自睡觉</button><button data-all="roam">自由活动</button>
+                <button data-all="follow">跟着六一</button>
+            </div>
+            <div id="guest-list"></div>
+        </section>
         <div id="dot"></div>
         <button id="use" hidden></button>
         <div id="hint" hidden role="status"></div>

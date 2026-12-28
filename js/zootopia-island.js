@@ -1,4 +1,4 @@
-import { parks, trails } from "./zootopia-parks.js?v=4";
+import { parks, trails } from "./zootopia-parks.js?v=6";
 
 const T = window.THREE;
 const tau = Math.PI*2;

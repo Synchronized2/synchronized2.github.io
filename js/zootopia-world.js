@@ -1,11 +1,11 @@
-import { boyAnimator } from "./zootopia-boy.js?v=6";
-import { parks, buildParks } from "./zootopia-parks.js?v=5";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=4";
+import { boyAnimator } from "./zootopia-boy.js?v=7";
+import { parks, buildParks } from "./zootopia-parks.js?v=6";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=5";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=5";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=6";
 import { moonDirection } from "./zootopia-sky.js?v=4";
-import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=4";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=5";
 
 const T = window.THREE;
 const TAU = Math.PI * 2;
@@ -961,15 +961,19 @@ function buildWheel(outside, kit, glowing, planks) {
             }
             bar(cabin, [side * .624, -.335, -.36], [side * .624, -.335, .37], .029, colors.cream);
         }
-        mesh(cabin, "rounded", colors.wood, 0, -.576, -.255, 1.047, .218, .43);
-        mesh(cabin, "rounded", colors.cream, 0, -.447, -.249, 1.052, .091, .416);
-        mesh(cabin, "rounded", colors.cream, 0, -.226, -.442, 1.044, .429, .093);
-        const seatPositions = [[-.25, -.55, -.34], [.25, -.55, -.34],
-            [-.25, -.55, .16], [.25, -.55, .16]];
-        const seats = seatPositions.map(([sx, sy, sz]) => group(cabin, sx, sy, sz));
-        for (const [sx, sy, sz] of seatPositions) {
-            mesh(cabin, "rounded", colors.wood, sx, sy - .02, sz, .34, .12, .26);
-            mesh(cabin, "rounded", colors.cream, sx, sy + .09, sz - .16, .36, .06, .08);
+        // Two facing, upholstered benches leave a footwell in the centre.
+        const seats = [];
+        for (const side of [-1, 1]) {
+            const z = side * .30;
+            mesh(cabin, "rounded", colors.wood, 0, -.62, z, .968, .19, .30);
+            mesh(cabin, "rounded", colors.cream, 0, -.48, z, .968, .10, .32);
+            mesh(cabin, "rounded", trim, 0, -.36, side * .477, .88, .38, .084);
+            for (const x of [-.236,.236]) {
+                mesh(cabin, "bud", colors.gold, x, -.31, side * .431, .036,.036,.019);
+                const mount = group(cabin, x, -.43, z);
+                mount.rotation.y = side > 0 ? Math.PI : 0;
+                seats.push(mount);
+            }
         }
         const seat = seats[0];
         const view = group(cabin, 0, .25, .28);
@@ -1196,13 +1200,19 @@ function buildHarbor(outside, kit, glowing, planks) {
     }
     for (const z of [-.79, .72]) {
         mesh(boat, "rounded", colors.wood, 0, .38, z, 1.28, .20, .33);
-        mesh(boat, "rounded", z < 0 ? 0xd7a687 : 0xe0b899, 0, .489, z, 1.24, .077, .31);
+        for (const x of [-.32,.32]) {
+            mesh(boat, "rounded", colors.milk, x, .505, z, .60, .105, .402);
+            mesh(boat, "rounded", 0x245e67, x, .657, z-.235, .60, .394, .092);
+            mesh(boat, "rounded", colors.cream, x, .824, z-.238, .61, .058, .105);
+            for (const dx of [-.12,0,.12])
+                mesh(boat, "bud", colors.gold, x+dx, .694, z-.182, .021,.021,.011);
+        }
         for (const x of [-.48, .48]) mesh(boat, "box", colors.bark, x, .32, z, .10, .187, .15);
     }
-    const boatSeatPositions = [[-.34, .50, -.79], [.34, .50, -.79],
-        [-.34, .50, .72], [.34, .50, .72]];
+    const boatSeatPositions = [[-.32, .558, .72], [.32, .558, .72],
+        [-.32, .558, -.79], [.32, .558, -.79]];
     const seats = boatSeatPositions.map(([sx, sy, sz]) => group(boat, sx, sy, sz));
-    const helm = group(boat, 0, .32, .26);
+    const helm = group(boat, -.32, .32, 1.235);
     mesh(helm, "rounded", colors.bark, 0, .30, 0, .276, .60, .31);
     const tiller = group(helm, 0, .59, -.17);
     mesh(tiller, new T.TorusGeometry(.163, .022, 7, 22), 0x9c6648, 0, 0, 0, 1, 1, 1);
@@ -1215,6 +1225,17 @@ function buildHarbor(outside, kit, glowing, planks) {
     mesh(boat, "rounded", glowing, 0, 1.12, 1.37, .168, .22, .168);
     mesh(boat, "cone", colors.darkTeal, 0, 1.276, 1.37, .136, .136, .136);
     mesh(boat, "cylinder", colors.gold, 0, .988, 1.37, .112, .057, .112);
+    // Brass gunwale, painted waterline, signal pennant and a pair of life rings.
+    const outline = new T.CatmullRomCurve3(hull.getPoints(16).slice(0,-1).map(p => new T.Vector3(p.x,0,p.y)),true);
+    const strip = new T.TubeGeometry(outline,64,.025,6,true);
+    mesh(boat, strip, colors.gold, 0,.234,0,1.035,1,1.016);
+    mesh(boat, strip, 0xe76448, 0,.084,0,1.043,1,1.036);
+    mesh(boat, "rod", colors.gold, 0,.874,-1.452,.024,1.30,.024);
+    mesh(boat, "bud", colors.gold, 0,1.542,-1.452,.055,.055,.055);
+    const pennant = new T.Shape();
+    pennant.moveTo(0,0); pennant.lineTo(.48,-.115); pennant.lineTo(0,-.236);
+    mesh(boat, new T.ShapeGeometry(pennant), new T.MeshStandardMaterial({
+        color:0xe94e3b,side:T.DoubleSide}),0,1.493,-1.452,1,1,1).rotation.y=.34;
     const lifebuoy = group(boat, -.77, .48, -.47);
     lifebuoy.rotation.y = -Math.PI / 2;
     mesh(lifebuoy, new T.TorusGeometry(.167, .033, 8, 30), colors.rose, 0, 0, 0, 1, 1, 1);
@@ -1222,6 +1243,10 @@ function buildHarbor(outside, kit, glowing, planks) {
         const strap = mesh(lifebuoy, "rounded", colors.milk, Math.cos(angle) * .164, Math.sin(angle) * .164, .016, .069, .049, .040);
         strap.rotation.z = angle;
     }
+    const starboard = lifebuoy.clone();
+    starboard.position.x = .77;
+    starboard.rotation.y = Math.PI/2;
+    boat.add(starboard);
     const dockRope = new T.QuadraticBezierCurve3(new T.Vector3(8.65, .187, 14.83),
         new T.Vector3(9.38, .087, 14.65), new T.Vector3(9.66, .49, 14.99));
     const mooring = mesh(outside, new T.TubeGeometry(dockRope, 18, .017, 6), 0xd6c19d, 0, 0, 0, 1, 1, 1);
@@ -1460,11 +1485,10 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
         tvFallbackTexture.encoding = T.sRGBEncoding;
         tvVideo = document.createElement("video");
         tvVideo.src = "media/tom-and-jerry.mp4";
-        tvVideo.muted = true; tvVideo.loop = true; tvVideo.playsInline = true; tvVideo.preload = "auto";
+        tvVideo.muted = true; tvVideo.loop = true; tvVideo.playsInline = true; tvVideo.preload = "none";
         tvVideo.setAttribute("aria-hidden", "true");
         tvVideo.style.cssText = "position:fixed;left:-8px;top:-8px;width:2px;height:2px;opacity:0;pointer-events:none";
         document.body.appendChild(tvVideo);
-        tvVideo.load();
         tvVideoTexture = new T.VideoTexture(tvVideo);
         tvVideoTexture.encoding = T.sRGBEncoding;
         tvVideoTexture.minFilter = T.LinearFilter; tvVideoTexture.magFilter = T.LinearFilter;
@@ -1526,7 +1550,7 @@ function buildRoom(scene, kit, glowing, building, materials, isTree, videoEnable
     room.visible = false;
     return { room, flames, interactive: {
         tv, screen, tvScreen, tvGlow, remote, tvOn: false,
-        videoPath: videoEnabled ? "media/tom-and-jerry.mp4" : "", video: tvVideo,
+        videoPath: videoEnabled ? "media/tom-and-jerry.mp4" : "", video: tvVideo, videoTexture: tvVideoTexture,
         startVideo() {
             if (!tvVideo) return;
             tvAutoPlay = true;
@@ -1644,7 +1668,7 @@ function buildBoy(scene, kit, model, targetHeight = null) {
     root.add(model.root);
     function animate(time, dt, pace, seated, turning, jump, _wave, mode) {
         const lift = jump?.height || 0;
-        contact.visible = !seated;
+        contact.visible = !seated && mode !== "sleep" && mode !== "dive";
         contact.position.y = .056 - lift;
         contact.scale.set(1.18 + lift * .42, .84 + lift * .28, 1);
         contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
@@ -2057,18 +2081,20 @@ function buildSkyTower(outside, kit, glowing) {
     };
 }
 
-export function createWorld(scene, boy, family = {}) {
+export async function createWorld(scene, boyModel, progress) {
     const seasons = createSeasons(scene);
     const kit = modeling(seasons);
     const outside = kit.group(scene);
     const glowing = new T.MeshStandardMaterial({ color: 0xffd997, emissive: 0xffb56f, emissiveIntensity: .48, roughness: .59 });
     const landscape = buildLandscape(outside, kit, glowing);
+    await progress("正在搭建小镇…");
     const planks = woodenPlanks(kit.random);
     const building = buildBuildings(outside, kit, glowing, planks);
     const wheel = buildWheel(outside, kit, glowing, planks);
     const carousel = buildCarousel(outside, kit, glowing, planks);
     const harbor = buildHarbor(outside, kit, glowing, planks);
     buildStumpTrail(outside, kit);
+    await progress("正在准备游乐设施…");
     const aircraft = buildAirfield(outside, kit, glowing, planks);
     const park = buildParks(outside, kit, glowing);
     const tower = buildSkyTower(outside, kit, glowing);
@@ -2076,30 +2102,35 @@ export function createWorld(scene, boy, family = {}) {
     const rooms = {
         castle: buildRoom(scene, kit, glowing, building, roomSurfaces, true, true)
     };
-    const sculpture = rabbitMeshes(kit.random);
-    const player = boy ? buildBoy(scene, kit, boy, 1.2) : buildRabbit(scene, kit, sculpture);
+    await progress("正在接六一…");
+    const boy = await boyModel;
+    const player = boy ? buildBoy(scene, kit, boy, 1.2) : buildRabbit(scene, kit, rabbitMeshes(kit.random));
     const familySpawns = [
         { id: "father", name: "爸爸", x: 2.44, z: 14.06, yaw: -.36, targetHeight: 1.8 },
         { id: "mother", name: "妈妈", x: 12, z: 3.85, yaw: Math.PI, targetHeight: 1.6 },
         { id: "sister", name: "妹妹", x: airfield.parkX - 1.2, z: airfield.runwayZ + 1.25, yaw: .4, targetHeight: .8 }
     ];
-    const residents = familySpawns.flatMap(spec => {
-        const model = family[spec.id];
-        if (!model) return [];
+    const residents = [];
+    function addFamily(id, model) {
+        const spec = familySpawns.find(item => item.id === id);
+        if (!spec || !model || residents.some(r => r.id === id)) return;
         const actor = buildFamilyNPC(outside, kit, model, spec.targetHeight);
         actor.root.position.set(spec.x, walkHeight(spec.x, spec.z), spec.z);
         actor.root.rotation.y = spec.yaw;
-        return [{ id: spec.id, name: spec.name, x: spec.x, z: spec.z, actor, wave: 0,
+        const resident = { id: spec.id, name: spec.name, x: spec.x, z: spec.z, actor, wave: 0,
             baseScale: actor.baseScale, targetHeight: spec.targetHeight,
             attached: false, attachedRide: null, seatIndex: null,
             pendingRest: false, followState: "resting", safeGroundPosition: { x: spec.x, z: spec.z },
-            previousParent: outside }];
-    });
+            previousParent: outside };
+        residents.push(resident);
+        residents.sort((a,b) => familySpawns.findIndex(s => s.id === a.id) - familySpawns.findIndex(s => s.id === b.id));
+        return resident;
+    }
     instanceParts(outside);
     instanceParts(harbor.boat);
     kit.flush();
     seasons.setSeason(0);
     return { outside, seasons, ...landscape, ...harbor, boatSeats: harbor.seats, boatSeat: harbor.seat,
-        aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents,
+        aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents, addFamily,
         chime: building.chime, chimeTubes: building.chimeTubes };
 }

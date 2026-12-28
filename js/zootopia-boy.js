@@ -174,24 +174,25 @@ export function parseBoy(buffer) {
 export async function loadCharacter(id = "boy") {
     const name = ({ boy: "boy", father: "father", mother: "mother", sister: "sister" }[id] || id);
     let lastError;
+    const attempts = id === "boy" ? 2 : 3;
     // A single failed cached response should not permanently remove a family
     // member. Vary the retry URL so the service worker and browser cache both
     // get a fresh chance to fetch the GLB.
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
         const url = new URL("../models/characterkit-" + name + ".glb", import.meta.url);
         url.searchParams.set("v", id === "boy" ? "4" : "3");
-        url.searchParams.set("characterRetry", String(attempt));
+        if (attempt) url.searchParams.set("characterRetry", String(attempt));
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 30000);
+        const timeout = setTimeout(() => controller.abort(), id === "boy" ? 10000 : 15000);
         try {
-            const response = await fetch(url, { signal: controller.signal, cache: "reload" });
+            const response = await fetch(url, { signal: controller.signal, cache: attempt ? "reload" : "default" });
             if (!response.ok) throw Error(id + " CharacterKit GLB HTTP " + response.status);
             const buffer = await response.arrayBuffer();
             if (buffer.byteLength < 20) throw Error(id + " CharacterKit GLB is empty");
             return parseCharacterGLB(buffer);
         } catch (error) {
             lastError = error;
-            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 180 * (attempt + 1)));
+            if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, 180 * (attempt + 1)));
         } finally {
             clearTimeout(timeout);
         }
@@ -203,18 +204,17 @@ export async function loadBoy() {
     return loadCharacter("boy");
 }
 
-export async function loadFamilyNPCs() {
-    const models = {}, failures = [];
-    // Parse one family model at a time. This avoids three large synchronous
-    // GLB decodes competing for the mobile main thread during cold start.
-    for (const id of ["father", "mother", "sister"]) {
-        try { models[id] = await loadCharacter(id); }
-        catch (error) {
-            failures.push({ id, error });
-            console.error("家庭 NPC 模型加载失败", id, error);
+// Run independently so a slow download never delays another family member.
+export async function loadFamilyNPCs(onLoaded, onError) {
+    await Promise.all(["father", "mother", "sister"].map(async id => {
+        try {
+            const model = await loadCharacter(id);
+            onLoaded(id, model);
+        } catch (error) {
+            console.warn("家庭角色加载失败", id, error);
+            onError(id);
         }
-    }
-    return { models, failures };
+    }));
 }
 
 export function boyAnimator({ root, clips }) {
@@ -270,11 +270,7 @@ export function boyAnimator({ root, clips }) {
         }
         mixer.update(dt);
         const land = (jump?.landing || 0) ** 2;
-        const sit = actions.sit?.weight || 0;
-        const offset = mode === "boat" ? -.055 : mode === "wheel" ? .105 : 0;
-        root.position.y = offset * sit;
-        const size = 1 - (mode === "wheel" ? .065 * sit : 0);
-        root.scale.set(size, size - land * .09, size);
+        root.scale.set(1, 1 - land * .09, 1);
         root.rotation.z = -.075 * turning;
     };
 }

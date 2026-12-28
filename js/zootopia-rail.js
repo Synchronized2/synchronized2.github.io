@@ -125,7 +125,16 @@ export function buildRailway(root,kit,glow,fast) {
         part("rounded",0x74352e,0,.59,-.21,.95,.151,.67);
         part("rounded",body,0,.68,.667,1.21,.46,.233);
         bar(car,[-.49,.93,.338],[.49,.93,.338],.042,gold);
-        const carSeat = group(car, 0, .653, -.139);
+        part("rounded",0xba6541,0,.715,-.22,.894,.11,.542);
+        part("rounded",cream,0,1.019,-.474,.676,.173,.126);
+        for(const s of [-1,1]){
+            bar(car,[s*.45,.635,.253],[s*.45,.93,.338],.031,navy);
+            part("bud",gold,s*.453,.931,.338,.064,.064,.064);
+            part("rounded",fast?cream:gold,s*.617,.778,-.181,.023,.044,.944);
+            if(fast) part("rounded",body,s*.464,.928,-.525,.105,.41,.384).rotation.x=-.38;
+            else part("bud",cream,s*.618,.76,.469,.034,.065,.065);
+        }
+        const carSeat = group(car, 0, .77, -.174);
         seats.push(carSeat);
         if(!i){
             part("bud",glow,0,.68,.795,.13,.13,.06);

@@ -33,13 +33,29 @@ function makeHorse(kit, horse, coat, mane, blanket, goldMaterial) {
         bar(horse, [x,.58,-.36 + near], [x,.31 - near,-.63 + near], .061, coat);
         mesh(horse, "rounded", mane, x, .311 - near, -.631 + near, .128, .104, .149).rotation.x = -.31;
         bar(horse, [side * .164,1.57,.765], [side * .167,1.67,.557], .018, gold);
-        mesh(horse, "rounded", gold, side * .272, 1.03, -.157, .036, .145, .127);
+        // Split reins, brass bit, rosette and suspended stirrup.
+        const bit = side*.178;
+        mesh(horse,"bud",gold,bit,1.571,.756,.031,.044,.044);
+        bar(horse,[bit,1.571,.756],[side*.21,1.38,.375],.014,0x663c30);
+        bar(horse,[side*.21,1.38,.375],[side*.196,1.492,.112],.014,0x663c30);
+        bar(horse,[side*.218,1.205,-.096],[side*.28,.812,-.052],.024,0x774634);
+        for (const dz of [-.075,.075])
+            bar(horse,[side*.28,.84,-.052],[side*.28,.747,dz-.052],.015,gold);
+        mesh(horse,"rounded",gold,side*.28,.748,-.052,.108,.038,.184);
+        for(let i=0;i<6;i++){
+            const a=i*fullTurn/6;
+            mesh(horse,"bud",blanket,side*.252,1.122+.078*Math.sin(a),.268+.078*Math.cos(a),.034,.052,.052);
+        }
+        mesh(horse,"bud",gold,side*.274,1.122,.268,.034,.061,.061);
     }
     for (let i = 0; i < 5; i++) {
         const lock = mesh(horse, "sphere", mane, Math.sin(i * .78) * .054, 1.64 - i * .118,
             .422 - i * .073, .151, .124, .115);
         lock.rotation.x = .37;
     }
+    mesh(horse,"sphere",mane,0,1.812,.651,.137,.087,.139).rotation.x=.425;
+    for (let i=0;i<5;i++)
+        mesh(horse,"bud",gold,0,1.735-i*.125,.321-i*.076,.036,.036,.036);
     const tailCurve = new T.CatmullRomCurve3([
         new T.Vector3(0,.98,-.56), new T.Vector3(-.045,1.05,-.77), new T.Vector3(-.12,.91,-.94),
         new T.Vector3(-.145,.65,-1.05), new T.Vector3(-.105,.48,-.99)
@@ -92,6 +108,12 @@ export function buildCarousel(outside, kit, glowing, planks) {
         const angle = i * panelAngle;
         mesh(root, roofPanel, roofMats[i % 4], 0, 0, 0, 1, 1, 1, true).rotation.y = angle;
         const a = angle + panelAngle / 2;
+        for(let j=-2;j<=2;j++){
+            const b = a + j*.092;
+            const height = 3.497+.034*j*j;
+            batch(root,"sphere",j===0?glowing:ivory,Math.sin(b)*2.91,height,Math.cos(b)*2.91,.055,.061,.055);
+            bar(root,[2.91*Math.sin(b),height,2.91*Math.cos(b)],[2.91*Math.sin(b),3.725,2.91*Math.cos(b)],.009,gold);
+        }
         const badge = mesh(root, "rounded", i % 2 ? rose : teal, Math.sin(a) * 2.983, 3.77,
             Math.cos(a) * 2.983, .64, .253, .085);
         badge.rotation.y = a;
@@ -164,7 +186,9 @@ export function buildCarousel(outside, kit, glowing, planks) {
             rotor.rotation.y = angle === 0 ? 0 : -angle;
             const lift = T.MathUtils.smoothstep(Math.abs(speed), 0, rideSpeed);
             for (const [i, { horse }] of mounts.entries()) {
-                horse.position.y = .40 + Math.sin(angle * 4 + i * 1.17) * .246 * lift;
+                const phase = angle * 4 + i * 1.17;
+                horse.position.y = .414 + Math.sin(phase) * .167 * lift;
+                horse.rotation.x = -.047 * Math.cos(phase) * lift;
             }
             return arrived;
         }

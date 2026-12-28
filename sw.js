@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v71-treehouse-explore";
+const CACHE_NAME = "solar-system-v72-family-park";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -25,25 +25,22 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=6",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=26",
-    "./js/zootopia-world.js?v=25",
-    "./js/zootopia-home.js?v=1",
-    "./js/zootopia-boy.js?v=6",
+    "./js/zootopia.js?v=27",
+    "./js/zootopia-world.js?v=26",
+    "./js/zootopia-home.js?v=2",
+    "./js/zootopia-household.js?v=1",
+    "./js/zootopia-boy.js?v=7",
     "./js/zootopia-music.js?v=3",
-    "./js/zootopia-lake.js?v=2",
-    "./js/zootopia-dive.js?v=2",
-    "./models/characterkit-boy.glb?v=4",
-    "./models/characterkit-father.glb?v=3",
-    "./models/characterkit-mother.glb?v=3",
-    "./models/characterkit-sister.glb?v=3",
+    "./js/zootopia-lake.js?v=3",
+    "./js/zootopia-dive.js?v=3",
     "./js/zootopia-art.js?v=3",
-    "./js/zootopia-flight.js?v=5",
-    "./js/zootopia-carousel.js?v=4",
+    "./js/zootopia-flight.js?v=6",
+    "./js/zootopia-carousel.js?v=5",
     "./js/zootopia-sky.js?v=4",
     "./js/zootopia-seasons.js?v=4",
-    "./js/zootopia-island.js?v=4",
-    "./js/zootopia-parks.js?v=5",
-    "./js/zootopia-rail.js?v=2",
+    "./js/zootopia-island.js?v=5",
+    "./js/zootopia-parks.js?v=6",
+    "./js/zootopia-rail.js?v=3",
     "./images/zootopia-preview.webp?v=2",
     "./christmas.html",
     "./css/christmas.css?v=2",
@@ -74,13 +71,14 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
     event.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME && key !== TEXTURE_CACHE).map((key) => caches.delete(key))))
+            .then((keys) => Promise.all(keys.filter((key) => key.startsWith("solar-system-v") && key !== CACHE_NAME && key !== TEXTURE_CACHE).map((key) => caches.delete(key))))
             .then(() => self.clients.claim())
     );
 });
 
 self.addEventListener("fetch", (event) => {
-    if (event.request.method !== "GET") return;
+    if (event.request.method !== "GET" || event.request.destination === "video" ||
+        event.request.headers.has("range")) return;
     const requestUrl = new URL(event.request.url);
     // A manual retry must bypass the first response, including a broken cached image.
     if (requestUrl.origin === self.location.origin && requestUrl.searchParams.has("earthRetry")) {
@@ -95,11 +93,23 @@ self.addEventListener("fetch", (event) => {
         }));
         return;
     }
-    // CharacterKit retries deliberately bypass every old browser/SW response.
-    // A transient or truncated GLB must get a real network attempt instead of
-    // being served again from the previous runtime cache.
-    if (requestUrl.origin === self.location.origin && requestUrl.searchParams.has("characterRetry")) {
-        event.respondWith(fetch(event.request, { cache: "reload" }));
+    // Versioned character models are fetched only when needed. A recovery
+    // download replaces the canonical entry, never a cache-busting retry key.
+    if (requestUrl.origin === self.location.origin && requestUrl.pathname.endsWith(".glb")) {
+        const retry = requestUrl.searchParams.has("characterRetry");
+        requestUrl.searchParams.delete("characterRetry");
+        event.respondWith((async () => {
+            const cache = await caches.open(CACHE_NAME);
+            if (!retry) {
+                const hit = await cache.match(requestUrl.href);
+                if (hit) return hit;
+            }
+            const response = await fetch(event.request, retry ? { cache: "reload" } : {});
+            if (response.status === 200 && !response.headers.get("content-type")?.includes("text/html")) {
+                cache.put(requestUrl.href, response.clone()).catch(() => {});
+            }
+            return response;
+        })());
         return;
     }
     const isTexture = requestUrl.origin === self.location.origin && requestUrl.pathname.includes("/images/textures/");

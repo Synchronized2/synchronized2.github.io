@@ -1,6 +1,7 @@
+import { createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=1";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
-export function createTreehouse(R, actor, exit) {
+export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     const T = window.THREE,
         host = document.createElement("div"),
         ui = host.attachShadow({ mode: "open" });
@@ -290,24 +291,26 @@ export function createTreehouse(R, actor, exit) {
     b(cream, 6.05, 0.26, 11.94, 1.87, 0.52, 0.34);
     block(6.05, 11.94, 1.87, 0.34);
     rug(1.93, 9.95, 2.36, 2.73);
-    block(0.7, 9.86, 1.04, 2.65);
-    soft(0xccab87, 0.7, 0.26, 9.86, 1, 0.4, 2.65, 0.13);
-    soft(cream, 0.32, 0.61, 9.86, 0.32, 0.96, 2.65, 0.14);
-    for (let i = -1; i <= 1; i++) soft(0xffedd4, 0.82, 0.5, 9.86 + i * 0.77, 0.79, 0.23, 0.755, 0.105);
-    for (let i of [-1, 1]) {
-        soft(cream, 0.73, 0.58, 9.86 + i * 1.22, 1, 0.54, 0.23, 0.1);
-        soft(i === 1 ? green : coral, 0.6, 0.82, 9.86 + i * 0.82, 0.24, 0.49, 0.54, 0.112).rotation.z = 0.32;
+    // Four separate cushions and an unobstructed aisle between sofa and coffee table.
+    block(0.68, 9.84, 1, 2.98);
+    soft(0xb68f69, 0.68, 0.255, 9.84, 1, 0.4, 2.98, 0.13);
+    soft(cream, 0.31, 0.62, 9.84, 0.31, 1.04, 2.98, 0.14);
+    for (let i = 0; i < 4; i++) {
+        const z = 8.82 + i * 0.68;
+        soft(0xffedd4, 0.81, 0.455, z, 0.76, 0.18, 0.67, 0.08);
+        soft(i === 1 || i === 2 ? 0xf2d6b2 : 0xd1d3b3, 0.48, 0.83, z, 0.19, 0.66, 0.66, 0.09).rotation.z = 0.08;
     }
-    pot(0.47, 8.12, 0, 0.85);
-    pot(0.48, 11.36, 0, 0.82);
-    block(2.09, 9.92, 0.87, 0.87);
-    t(2.09, 0.23, 9.92, 0.54, 0.46, oak);
-    t(2.09, 0.48, 9.92, 0.94, 0.08, cream);
-    pot(2.04, 9.82, 0.52, 0.46);
-    t(2.29, 0.59, 10.1, 0.13, 0.14, coral);
+    for (let i of [-1, 1]) soft(cream, 0.7, 0.57, 9.84 + i * 1.43, 1, 0.55, 0.16, 0.075);
+    pot(0.47, 8, 0, 0.77);
+    pot(0.46, 11.51, 0, 0.72);
+    block(2.47, 9.92, 0.72, 0.72);
+    t(2.47, 0.23, 9.92, 0.44, 0.46, oak);
+    t(2.47, 0.48, 9.92, 0.78, 0.08, cream);
+    pot(2.36, 9.77, 0.52, 0.36);
+    t(2.65, 0.59, 10.1, 0.13, 0.14, coral);
     desk(3.77, 9.91, 0.42, 2.42, 0.43);
     soft(0x302d2c, 3.86, 1.03, 9.91, 0.09, 1.04, 1.83);
-    const tvSurface = b(0x294247, 3.802, 1.03, 9.91, 0.03, 0.95, 1.73);
+    b(0x182328, 3.802, 1.03, 9.91, 0.03, 0.95, 1.73);
     pot(3.72, 10.96, 0.48, 0.43);
     desk(2.34, 6.8, 1.37, 0.79, 0.76);
     pot(2.34, 6.8, 0.81, 0.55);
@@ -519,12 +522,12 @@ export function createTreehouse(R, actor, exit) {
             soft(j === 1 ? green : cream, 5.64 + j * 0.162, k, 8.366, 0.26, 0.34, 0.04, 0.015);
 
     const treasure = [
-        ["小熊", "客厅", 2.27, 9.83, 0.475],
+        ["小熊", "客厅", 2.6, 9.82, 0.475],
         ["饼干", "餐厅", 2.77, 6.78, 0.723],
         ["橙子", "厨房", 6, 4.72, 0.97],
         ["绘本", "次卧", 6.33, 2.82, 0.76],
         ["小鸭", "卫生间", 6.09, 6.59, 0.98],
-        ["积木", "老人房", 2.97, 1.97, 0.78],
+        ["积木", "老人房", 3.18, 2.04, 0.78],
         ["星星", "主卧", 5.65, 8.41, 1.05],
         ["小花", "阳台", 2.19, 12.63, 0.75],
     ];
@@ -592,8 +595,8 @@ export function createTreehouse(R, actor, exit) {
         }
         return id;
     }
-    function route(x, z) {
-        let start = nearest(P.x, P.z),
+    function route(x, z, origin = P, avoid = null) {
+        let start = nearest(origin.x, origin.z),
             end = nearest(x, z),
             q = [start],
             prev = new Map([[start, null]]);
@@ -602,7 +605,13 @@ export function createTreehouse(R, actor, exit) {
             for (let s of [-200, 200, 0])
                 for (let j of [-1, 1, 0]) {
                     let n = k + s + j;
-                    if (grid.has(n) && !prev.has(n) && grid.has(k + s) && grid.has(k + j)) {
+                    if (
+                        grid.has(n) &&
+                        !prev.has(n) &&
+                        grid.has(k + s) &&
+                        grid.has(k + j) &&
+                        (!avoid || !avoid(...grid.get(n)))
+                    ) {
                         prev.set(n, k);
                         q.push(n);
                     }
@@ -716,6 +725,8 @@ export function createTreehouse(R, actor, exit) {
     let prevYaw = yaw,
         prevPitch = pitch;
     function mode(value) {
+        closeFamily();
+        familyView = false;
         if (!value && ui.pointerLockElement) document.exitPointerLock();
         if (value !== inside) {
             if (inside) {
@@ -761,7 +772,174 @@ export function createTreehouse(R, actor, exit) {
             localStorage.setItem(saveKey, JSON.stringify([...found]));
         } catch {}
     }
+    const family = createHousehold({
+        scene: S,
+        residents,
+        player: P,
+        resting: () => !!seat,
+        route,
+        valid,
+        doors,
+        inDoor,
+        toast,
+    });
+    let sleep = null,
+        destination = null,
+        wantEveryone = false,
+        familyView = false;
+    // The castle and treehouse never render together. Share one muted MP4 decoder and GPU texture.
+    const movie = new T.Mesh(
+        new T.PlaneGeometry(1.245, 0.934),
+        new T.MeshBasicMaterial({ map: tv?.videoTexture || null, toneMapped: false }),
+    );
+    movie.rotation.y = -pi / 2;
+    movie.position.set(3.781, 1.03, 9.91);
+    S.add(movie);
+    movie.visible = false;
+    function television(on) {
+        if (!tv?.video) return;
+        watch = on;
+        $("remote").textContent = watch ? "关电视" : "开电视";
+        if (!watch) {
+            movie.visible = false;
+            tv.stopVideo();
+            return;
+        }
+        tv.startVideo();
+        if (tv.video.error) videoError();
+    }
+    function videoError() {
+        if (!watch) return;
+        television(false);
+        toast("视频未能播放，请检查网络或浏览器是否支持 AV1");
+    }
+    function goRest(kind) {
+        stand();
+        clearInput();
+        const spot = restSpot("boy", kind);
+        path = route(...spot.walk);
+        if (!path.length) return toast("请靠近一点再试");
+        destination = spot;
+    }
+    function settle() {
+        const spot = destination;
+        destination = null;
+        if (!spot || hypot(P.x - spot.walk[0], P.z - spot.walk[1]) > 0.2) return;
+        seat = P.clone();
+        if (spot.kind === "sleep") sleep = spot;
+        P.set(spot.pos[0], 0, spot.pos[2]);
+        applyRest(boy, spot);
+        boy.position.set(0, spot.pos[1], 0);
+        if (sleep) {
+            yaw = 0;
+            pitch = 1.03;
+        } else {
+            yaw = -pi / 2;
+            pitch = 0.06;
+        }
+        familyView = !sleep && !firstPerson;
+    }
+    function closeFamily() {
+        $("members").hidden = true;
+    }
+    function sendAll(what) {
+        wantEveryone = what === "tv" ? "sit" : what;
+        family.invite();
+        for (const g of family.guests.values()) family.command(g, what === "tv" ? "sit" : what);
+        if (what === "tv") television(true);
+        if (what === "sleep" && watch) television(false);
+        if (what === "sit" || what === "tv" || what === "sleep") goRest(what === "tv" ? "sit" : what);
+        else {
+            stand();
+            clearInput();
+        }
+        closeFamily();
+        if (residents.length < 3) toast("家人还在准备中，已到的先出发");
+    }
+    function showFamily() {
+        if (!$("members").hidden) {
+            closeFamily();
+            return;
+        }
+        if (ui.pointerLockElement) document.exitPointerLock();
+        clearInput();
+        $("list").hidden = $("panel").hidden = true;
+        const list = $("guest-list");
+        list.replaceChildren();
+        for (const r of residents) {
+            const line = document.createElement("div");
+            const name = document.createElement("b");
+            name.textContent = r.name;
+            line.append(name);
+            const status = document.createElement("small");
+            status.id = "status-" + r.id;
+            line.append(status);
+            for (const [action, label] of [
+                ["roam", "自由"],
+                ["follow", "跟随"],
+                ["sit", "坐下"],
+                ["sleep", "睡觉"],
+            ]) {
+                const button = document.createElement("button");
+                button.textContent = label;
+                button.dataset.action = action;
+                button.onclick = () => {
+                    family.add(r);
+                    family.command(family.guests.get(r.id), action);
+                    refreshFamily();
+                };
+                line.append(button);
+            }
+            list.append(line);
+        }
+        if (residents.length < 3) {
+            let p = document.createElement("small");
+            p.textContent = "部分家人还未到达，稍后重新打开面板。";
+            list.append(p);
+        }
+        $("members").hidden = false;
+        refreshFamily();
+    }
+    function refreshFamily() {
+        if ($("members").hidden) return;
+        for (const r of residents) {
+            const label = $("status-" + r.id);
+            if (!label) continue;
+            const status = family.status(r.id);
+            if (label.textContent !== status) label.textContent = status;
+            for (const btn of label.parentElement.querySelectorAll("button")) {
+                const selected = family.guests.get(r.id)?.state === btn.dataset.action;
+                if (btn.classList.contains("on") !== selected) btn.classList.toggle("on", selected);
+            }
+        }
+    }
+    $("family").onclick = showFamily;
+    $("close-family").onclick = closeFamily;
+    $("remote").onclick = () => television(!watch);
+    for (const button of $("members").querySelectorAll("[data-all]"))
+        button.onclick = () => sendAll(button.dataset.all);
+    // Frame all four seats through the balcony opening. Drag to resume shoulder view.
+    function restCamera() {
+        const aspect = W / H;
+        indoor.aspect = aspect;
+        // Fit the nearest head and the screen edges even in portrait.
+        indoor.fov = sleep ? (aspect < 0.85 ? 88 : 70) : max(55, (2 * Math.atan(0.924 / aspect) * 180) / pi);
+        indoor.updateProjectionMatrix();
+        if (sleep) {
+            indoor.position.set(5.33, 2.58, 2.91);
+            indoor.lookAt(4.95, 0.81, 1.31);
+        } else {
+            const balcony = doors.find((o) => o.name === "阳台");
+            balcony.open = true;
+            indoor.position.set(2.12, 1.83, 12.89);
+            indoor.lookAt(2.14, 0.91, 9.66);
+        }
+        indoor.updateMatrixWorld();
+        boy.visible = true;
+    }
+
     function bag() {
+        closeFamily();
         if (ui.pointerLockElement) document.exitPointerLock();
         $("list").hidden = true;
         let p = $("panel");
@@ -857,7 +1035,7 @@ export function createTreehouse(R, actor, exit) {
             $("use").hidden = true;
             return;
         }
-        if (seat) active = { text: "站起来", act: stand };
+        if (seat) active = { text: sleep ? "起床" : "站起来", act: stand };
         else {
             for (let o of doors)
                 near(
@@ -867,22 +1045,14 @@ export function createTreehouse(R, actor, exit) {
                     o.open ? 4 : 1,
                     (o.open ? "关门" : "开门") + " · " + o.name,
                     () => {
-                        if (o.open && inDoor(o, P.x, P.z)) return toast("稍微退后一点再关门");
+                        if (o.open && (inDoor(o, P.x, P.z) || family.atDoor(o))) return toast("稍微退后一点再关门");
                         o.open = !o.open;
                     },
                     o,
                 );
-            near(0.95, 9.87, 1.35, 2, "坐到沙发上", () => {
-                seat = P.clone();
-                P.set(0.95, 0, 9.87);
-                yaw = -pi / 2;
-                pitch = 0.06;
-                boy.rotation.y = pi / 2;
-            });
-            near(3.77, 9.93, 1.65, 2, watch ? "关闭电视" : "打开电视", () => {
-                watch = !watch;
-                tvSurface.material = watch ? scenery : mats[0x294247];
-            });
+            near(0.95, 9.52, 1.46, 2, "坐到沙发上", () => goRest("sit"));
+            near(4.94, 1.98, 1.29, 2, "上床睡觉", () => goRest("sleep"));
+            near(3.77, 9.93, 1.65, 2, watch ? "关闭电视" : "打开电视", () => television(!watch));
             near(1.16, 4.9, 1.2, 3, "返回乐园", exit);
         }
         $("use").hidden = !active;
@@ -892,12 +1062,20 @@ export function createTreehouse(R, actor, exit) {
         }
     }
     function stand() {
+        destination = null;
+        familyView = false;
         if (seat) {
             P.copy(seat);
+            boy.position.set(0, 0, 0);
+            boy.rotation.set(0, boy.rotation.y, 0);
+            sleep = null;
+            pitch = 0.22;
             seat = false;
         }
     }
     function interact() {
+        if (!$("members").hidden) return;
+        destination = null;
         if (!$("panel").hidden) return;
         path = [];
         decide();
@@ -920,7 +1098,6 @@ export function createTreehouse(R, actor, exit) {
     }
     $("go").onclick = () => ($("list").hidden = !$("list").hidden);
     $("all").onclick = () => {
-        stand();
         mode(false);
     };
     $("follow").onclick = () => {
@@ -955,6 +1132,9 @@ export function createTreehouse(R, actor, exit) {
     $("minus").onclick = () => scale(0.84);
 
     const keyDown = (e) => {
+        if (e.code === "KeyG" && !e.repeat && !e.ctrlKey && !e.metaKey) return showFamily();
+        if (e.code === "Escape") closeFamily();
+        if (!$("members").hidden) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.code === "Escape") {
             clearInput();
@@ -999,6 +1179,11 @@ export function createTreehouse(R, actor, exit) {
         scale(Math.exp(-e.deltaY * 0.0012));
     };
     cv.onpointerdown = (e) => {
+        if (!$("members").hidden) {
+            closeFamily();
+            return;
+        }
+        familyView = false;
         if (!$("panel").hidden) return;
         cv.setPointerCapture(e.pointerId);
         $("list").hidden = true;
@@ -1103,7 +1288,7 @@ export function createTreehouse(R, actor, exit) {
     }
     function doorsTick(dt) {
         for (let o of doors) {
-            if (!o.open && o.f >= 0.96 && inDoor(o, P.x, P.z)) o.open = true;
+            if (!o.open && o.f >= 0.96 && (inDoor(o, P.x, P.z) || family.atDoor(o))) o.open = true;
             o.f = clamp(o.f + dt * (o.open ? 3.8 : -3.8), 0, 1);
             o.p.scale.x = 1 - 0.99 * o.f;
             o.p.position.x = -o.w * 0.495 * o.f;
@@ -1144,19 +1329,39 @@ export function createTreehouse(R, actor, exit) {
         const steps = max(1, Math.ceil((dt * 3.3) / 0.04));
         for (let i = 0; i < steps; i++) moving = move(dt / steps) || moving;
 
-        actor.animate(elapsed, dt, moving ? (keys.ShiftLeft ? 1.48 : 1) : 0, !!seat, 0, null, 0, "walk");
+        if (!path.length && destination) settle();
+        actor.animate(
+            elapsed,
+            dt,
+            moving ? (keys.ShiftLeft ? 1.48 : 1) : 0,
+            !!seat && !sleep,
+            0,
+            null,
+            0,
+            sleep ? "sleep" : "home",
+        );
+        family.tick(dt, elapsed);
+        refreshFamily();
+        if (watch && tv?.video) {
+            movie.visible = tv.video.readyState >= 2;
+            tv.ensureVideoPlaying();
+        }
+
         let loc =
             roomName(P.x, P.z) +
             (path.length ? " · 行走中" : inside && !firstPerson && !boy.visible ? " · 近身视角" : "");
         if ($("loc").textContent !== loc) $("loc").textContent = loc;
-        if (inside) camera(dt);
-        else mapCamera();
+        if (!inside) mapCamera();
+        else if (sleep || familyView) restCamera();
+        else camera(dt);
+        family.unobstruct(indoor, new V(P.x, 1.16, P.z), inside && !sleep && !familyView);
 
         decide();
         R.render(S, inside ? indoor : C);
     }
     let saved = null;
     function clearInput() {
+        destination = null;
         keys = {};
         release();
         path = [];
@@ -1165,7 +1370,7 @@ export function createTreehouse(R, actor, exit) {
         pts.clear();
     }
     // Listeners and pointer lock belong to one visit, not the lifetime of the park.
-    function enter() {
+    function enter(following = []) {
         if (saved) return;
         const root = actor.root;
         const events = new AbortController();
@@ -1199,13 +1404,20 @@ export function createTreehouse(R, actor, exit) {
         $("panel").hidden = true;
         $("reset").onclick();
         $("hint").hidden = true;
+        for (const person of following) family.add(person);
+        if (tv?.video) tv.video.addEventListener("error", videoError, { signal: events.signal });
         sync();
+        if (following.length) toast(following.map((g) => g.name).join("、") + "一起进屋了");
         cv.focus({ preventScroll: true });
     }
     function leave() {
         if (!saved) return;
         if (ui.pointerLockElement) document.exitPointerLock();
         saved.events.abort();
+        closeFamily();
+        wantEveryone = false;
+        if (watch) television(false);
+        family.restore();
         clearInput();
         stand();
         clearTimeout(stamp);
@@ -1224,6 +1436,17 @@ export function createTreehouse(R, actor, exit) {
         enter,
         leave,
         tick,
+        familyArrived(person) {
+            if (!saved) return;
+            if (!$("members").hidden) {
+                closeFamily();
+                showFamily();
+            }
+            if (wantEveryone) {
+                family.add(person);
+                family.command(family.guests.get(person.id), wantEveryone);
+            }
+        },
         get active() {
             return !!saved;
         },

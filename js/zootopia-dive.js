@@ -1,4 +1,4 @@
-import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=2";
+import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=3";
 const T=window.THREE;
 const { cos,sin }=Math;
 const { clamp,lerp }=T.MathUtils;
@@ -203,7 +203,7 @@ function garden(scene,random,quality={}) {
 }
 
 function equipment(player) {
-    const head=player.getObjectByName("Head"), chest=player.getObjectByName("Chest");
+    const head=player.getObjectByName("Head"), chest=player.getObjectByName("Chest") || player.getObjectByName("Spine");
     const mask=group(head || player,0,head?.199:1.13,head?.032:.06);
     const navy=0x123953, gold=0xffb533, mint=0x53f3d1;
     mesh(mask,new T.TorusGeometry(.33,.034,8,32),navy,0,0,-.05,1.09,1,1.13).rotation.x=Math.PI/2;
@@ -221,7 +221,7 @@ function equipment(player) {
     tube(mask,navy,.031,[[0,-.156,.3],[.22,-.17,.323],[.386,-.18,.233],[.39,-.33,-.18],[.21,-.22,-.434]]);
     tube(mask,gold,.026,[[-.358,-.024,.032],[-.433,.015,.013],[-.445,.43,.018]]);
     bar(mask,0xff6737,.035,[-.445,.378,.018],[-.445,.456,.018]);
-    const pack=group(chest || player,0,chest?-.046:.68,-.245);
+    const pack=group(chest || player,0,chest?.102:.68,-.245);
     for (const s of [-1,1]) {
         const x=.103*s;
         ball(pack,navy,x,0,0,.109,.314,.106);
@@ -231,10 +231,18 @@ function equipment(player) {
         tube(pack,navy,.026,[[x,.14,0],[s*.16,.233,.194],[s*.172,.148,.383],[s*.173,-.13,.374],[x,-.15,.055]]);
     }
     const fins=[];
-    for(const side of ["LeftFoot","RightFoot"]) {
-        const foot=player.getObjectByName(side);
+    for(const side of ["L","R"]) {
+        const joint=player.getObjectByName("Foot."+side);
+        const foot=joint || player.getObjectByName(side==="L"?"LeftFoot":"RightFoot");
         if(!foot) continue;
-        const fin=group(foot,0,-.085,.13);
+        const pivot=group(foot);
+        if(joint) {
+            // Foot axes in these CharacterKit rigs point down the leg.
+            const bind = new T.Quaternion();
+            player.getWorldQuaternion(bind);
+            joint.getWorldQuaternion(pivot.quaternion).invert().multiply(bind);
+        }
+        const fin=group(pivot,0,-.085,.13);
         ball(fin,navy,0,0,0,.119,.063,.154);
         ball(fin,0x13d7c6,0,-.02,.163,.147,.035,.263);
         for(const s of [-1,1]) bar(fin,gold,.014,[s*.068,0,.016],[s*.121,0,.313]);

@@ -113,7 +113,7 @@ export function makeFish(parent,kind,quality={}) {
 
 export function createFishing(scene,player,play,quality={}) {
     const rig=group(scene);
-    const hand=player.getObjectByName("RightHand");
+    const hand=player.getObjectByName("Hand.R") || player.getObjectByName("RightHand");
     const pole=group(rig);
     // Local +X is the direction of the cast. Gold ferrules break up the dark silhouette.
     bar(pole,0x763c21,.049,[-.32,0,0],[.36,0,0]);
@@ -142,6 +142,7 @@ export function createFishing(scene,player,play,quality={}) {
     ball(bob,0xff2820,0,.06,0,.12,.11,.12);
     bar(bob,0x253347,.019,[0,.138,0],[0,.32,0]);
     ball(bob,0xffbd1f,0,.32,0,.041);
+    for(const y of [.17,.239]) bar(bob,0xfff6a0,.022,[0,y,0],[0,y+.035,0]);
     const rings=Array.from({length:3},()=>{
         const ring=mesh(rig,new T.RingGeometry(.94,1,48),new T.MeshBasicMaterial({
             color:0xbffff8,transparent:true,depthWrite:false,side:T.DoubleSide

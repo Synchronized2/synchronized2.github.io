@@ -1,5 +1,5 @@
 import { instanceParts } from "./zootopia-art.js?v=3";
-import { buildRailway } from "./zootopia-rail.js?v=2";
+import { buildRailway } from "./zootopia-rail.js?v=3";
 
 const T = window.THREE;
 const tau = Math.PI*2;
@@ -106,6 +106,11 @@ function teacups(root,kit,glow) {
         m.drum(0x8a4b3e,0,.394,0,.733,.193);
         m.part(new T.TorusGeometry(.312,.073,6,24),cream,1.12,.638,0,1,1,1);
         for(let j=0;j<14;j++)m.orb(cream,.982*Math.sin(j*tau/14),.711,.982*Math.cos(j*tau/14),.065);
+        for (let j=0;j<7;j++) {
+            const a=(j+.25)*tau/7;
+            m.orb(gold,.917*Math.sin(a),.531,.917*Math.cos(a),.048);
+            m.orb(cream,.994*Math.sin(a),.86,.994*Math.cos(a),.049,.073,.049);
+        }
         instanceParts(cup);
         cups.push(cup);
     }
@@ -127,12 +132,18 @@ function teacups(root,kit,glow) {
         orb(coral,x,h+.531,z,.61);
         rod([x,h+1,z],[x+.276,h+1.6,z],.075,0x49844c);
     }
-    const seatPositions = [[-.30,.51,-.26],[.30,.51,-.26],[-.30,.51,.26],[.30,.51,.26]];
-    const seats = seatPositions.map(([x,y,z]) => kit.group(cups[0],x,y,z));
-    const cupSeatMesh = craft(kit, cups[0]);
-    for (const [x,y,z] of seatPositions) {
-        cupSeatMesh.part("sphere", 0x8a4b3e, x, y + .05, z, .19, .08, .22);
+    const seats = [];
+    const bowl=craft(kit,cups[0]);
+    for (let i=0;i<4;i++) {
+        const a=tau*i/4, x=Math.sin(a), z=Math.cos(a);
+        const mount=bowl.group(x*.535,.704,z*.535);
+        mount.rotation.y=a+Math.PI;
+        seats.push(mount);
+        bowl.part("rounded",cream,x*.535,.592,z*.535,.54,.224,.38).rotation.y=a;
     }
+    bowl.drum(wood,0,.692,0,.054,.43);
+    bowl.rim(gold,0,.9,0,.17,.027);
+    instanceParts(cups[0]);
     return {seat:seats[0],seats,seconds:18, sample(t){
         turn.rotation.y=t*tau*2;
         cups.forEach((cup,i)=>cup.rotation.y=-t*tau*(i%2?2:3)+i*tau/6);
@@ -170,7 +181,14 @@ function rockets(root,kit,glow) {
             m.orb(gold,s*.523,.205,.27,.068,.184,.18);
         }
         m.orb(glow,0,.191,-1.44,.192,.194,.439);
-        const mountSeat = m.group(0,.68,-.205);
+        m.part("rounded",0x9f4936,0,.738,-.194,.545,.106,.56);
+        m.part("rounded",ink,0,.875,-.491,.552,.385,.115);
+        for(const s of [-1,1]){
+            m.orb(ink,s*.965,.136,-.717,.072,.082,.31);
+            m.orb(glow,s*.965,.136,-.977,.062,.059,.109);
+            for(let j=0;j<3;j++) m.orb(cream,s*.561,.227,.021-j*.161,.033);
+        }
+        const mountSeat = m.group(0,.791,-.194);
         seats.push(mountSeat);
         if(!i)seat=mountSeat;
         instanceParts(rocket);
@@ -223,7 +241,17 @@ function pirateShip(root,kit,glow) {
         b.box(coral,s*2.52,1.08,0,.13,1.11,2.23);
         b.orb(gold,s*4.32,1.36,0,.343);
     }
+    const seats=[];
     for(const x of [-1.88,-.56,.76,2.03]){
+        const seat=b.group(x+.026,1.168,0);
+        seat.rotation.y=Math.PI/2;
+        seats.push(seat);
+        b.part("rounded",cream,x+.034,1.118,0,.391,.104,2.26);
+        b.rod([x+.343,1.398,-1.134],[x+.343,1.398,1.134],.035,gold);
+        for(const s of [-1,1]) {
+            b.rod([x+.343,.78,s*1.134],[x+.343,1.398,s*1.134],.033,ink);
+            b.orb(gold,x+.343,1.398,s*1.134,.071);
+        }
         b.box(teal,x,.856,0,.486,.482,2.38);
         b.box(ink,x-.198,1.228,0,.125,.64,2.38);
     }
@@ -251,8 +279,6 @@ function pirateShip(root,kit,glow) {
         rod([4,5.61+3.6*i,-7],[10,5.61+3.6*i,-7],.087,wood);
     }
     part("sphere",wood,7,.88,-7,4.84,1.18,1.67);
-    const seats = [[-1.15, 1.10, .24], [-.38, 1.10, .24], [.38, 1.10, .24], [1.15, 1.10, .24]]
-        .map(([x,y,z]) => b.group(x,y,z));
     return {seat:seats[0],seats,seconds:22,sample(t){pivot.rotation.z=Math.sin(t*tau*4)*Math.sin(t*Math.PI)*1.02;}};
 }
 
@@ -276,6 +302,23 @@ function balloons(root,kit,glow) {
         const col=i%2?0xc6763c:0xe89d51;
         b.box(col,s*.91,.47+.098*i,0,.1,.098,1.8);
         b.box(col,0,.47+.098*i,s*.91,1.92,.098,.1);
+    }
+    const seats=[];
+    for(const s of [-1,1]){
+        b.part("rounded",wood,0,.605,s*.539,1.58,.262,.48);
+        b.part("rounded",cream,0,.759,s*.539,1.59,.102,.468);
+        b.part("rounded",teal,0,.919,s*.798,1.59,.418,.105);
+        for(const x of [-.368,.368]){
+            const mount=b.group(x,.81,s*.539);
+            mount.rotation.y=s===1?Math.PI:0;
+            seats.push(mount);
+        }
+        for(let i=-4;i<=4;i++){
+            b.box(wood,s*.969,.776,i*.197,.042,.696,.036);
+            b.box(wood,i*.197,.776,s*.969,.036,.696,.042);
+        }
+        b.part("rounded",ink,0,1.138,s*.911,1.944,.088,.134);
+        b.part("rounded",ink,s*.911,1.138,0,.134,.088,1.9);
     }
     instanceParts(basket);
     const vanes=[];
@@ -306,8 +349,6 @@ function balloons(root,kit,glow) {
         box(0x548135,x,y/2,z,.049,y,.046);
         orb([gold,coral,cream,violet][i%4],x,y,z,.205,.243,.219);
     }
-    const seats = [[-.42,.51,-.42],[.42,.51,-.42],[-.42,.51,.42],[.42,.51,.42]]
-        .map(([x,y,z]) => b.group(x,y,z));
     return {seat:seats[0],seats,seconds:25,balloon:true,
         idle(time){vanes.forEach((v,i)=>v.rotation.z=(.36+i*.09)*time);},
         sample(t){

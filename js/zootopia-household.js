@@ -1,0 +1,317 @@
+// Indoor positions are in apartment metres. Never store a room transform on an outdoor actor.
+const T = window.THREE;
+const halfPi = Math.PI / 2;
+const assignments = {
+    // Each sofa slot has its own walk-in point, foot anchor and seat-height correction.
+    father: { z: 8.82, x: 1.16, lift: 0.1, bed: [6.51, 9.3, -halfPi, 1.8, 0.955, 5.2, 9.2] },
+    boy: { z: 9.52, x: 1.12, lift: 0.29, bed: [4.94, 1.11, 0, 1.2, 0.91, 4.95, 2.56] },
+    sister: { z: 10.18, x: 1.12, lift: 0.37, bed: [2.51, 1.53, halfPi, 0.8, 0.885, 2.66, 2.64] },
+    mother: { z: 10.86, x: 1.16, lift: 0.14, bed: [6.6, 10.2, -halfPi, 1.6, 0.94, 5.2, 10.35] },
+};
+const doorSpots = [
+    [1.7, 4.98],
+    [2.58, 4.08],
+    [3.54, 5.6],
+    [2.18, 5.61],
+    [3.48, 6.37],
+];
+const stops = [
+    [3.27, 8.35],
+    [3.13, 11.23],
+    [6.06, 5.46],
+    [3.57, 2.57],
+    [5.05, 10.62],
+    [2.92, 12.45],
+    [5.32, 3.23],
+    [3.62, 6.36],
+    [1.72, 5.31],
+];
+const names = { roam: "自由活动", follow: "跟着六一", sit: "坐沙发", sleep: "睡觉", idle: "原地等候" };
+
+export function restSpot(id, activity) {
+    const slot = assignments[id];
+    if (activity === "sit")
+        return { kind: activity, walk: [1.56, slot.z], pos: [slot.x, slot.lift, slot.z], yaw: halfPi };
+    const [x, z, a, height, lift, wx, wz] = slot.bed;
+    // The model origin is between the feet. Rotate the back onto the mattress,
+    // keeping the head on the pillow even for the shorter children.
+    const offset = height - 0.91;
+    return {
+        kind: "sleep",
+        walk: [wx, wz],
+        pos: [x + Math.sin(a) * offset, lift, z + Math.cos(a) * offset],
+        yaw: a,
+    };
+}
+export function applyRest(node, spot) {
+    node.position.set(...spot.pos);
+    node.rotation.set(spot.kind === "sleep" ? -halfPi : 0, spot.yaw, 0, "YXZ");
+}
+
+export function createHousehold({ scene, residents, player, resting, route, valid, doors, inDoor, toast }) {
+    const guests = new Map();
+    const distance = (a, x, z) => Math.hypot(a.x - x, a.z - z);
+    function add(resident) {
+        if (!resident || guests.has(resident.id) || resident.attached) return;
+        const { actor, id } = resident,
+            root = actor.root;
+        const entrance = doorSpots.find(
+            ([x, z]) =>
+                valid(x, z) &&
+                distance(player, x, z) > 0.62 &&
+                ![...guests.values()].some((g) => distance(g.body.position, x, z) < 0.6),
+        );
+        if (!entrance) {
+            toast("请让出玄关，再邀请家人");
+            return;
+        }
+        const body = new T.Group();
+        const backup = {
+            parent: root.parent,
+            p: root.position.clone(),
+            q: root.quaternion.clone(),
+            scale: root.scale.clone(),
+            visible: root.visible,
+        };
+        scene.add(body);
+        body.position.set(entrance[0], 0, entrance[1]);
+        body.add(root);
+        root.position.set(0, 0, 0);
+        root.quaternion.identity();
+        root.visible = true;
+        const g = {
+            resident,
+            id,
+            actor,
+            body,
+            backup,
+            state: "roam",
+            wait: guests.size * 0.75 + 0.3,
+            index: guests.size * 3,
+            path: [],
+            rest: null,
+            goal: null,
+            blocked: 0,
+            yieldTime: 0,
+        };
+        guests.set(id, g);
+    }
+    function restore() {
+        for (const g of guests.values()) {
+            const root = g.actor.root,
+                { parent, p, q, scale, visible } = g.backup;
+            parent.add(root);
+            root.position.copy(p);
+            root.quaternion.copy(q);
+            root.scale.copy(scale);
+            root.visible = visible;
+            scene.remove(g.body);
+            g.actor.animate(0, 0.4, 0, false, 0, null, 0, "walk");
+        }
+        guests.clear();
+    }
+    function invite(id) {
+        for (const r of residents) if (!id || id === r.id) add(r);
+    }
+    function navigate(g, point, avoid = null) {
+        g.goal = point;
+        g.path = route(...point, g.body.position, avoid);
+        g.blocked = 0;
+    }
+    function command(g, state) {
+        if (!g) return;
+        if (g.rest) {
+            const [x, z] = g.stand;
+            g.body.position.set(x, 0, z);
+            g.body.rotation.set(0, g.rest.yaw, 0);
+            g.rest = null;
+        }
+        g.path = [];
+        g.state = state;
+        g.wait = 0;
+        g.goal = null;
+        g.blocked = 0;
+        g.yieldTime = 0;
+        if (state === "sleep" || state === "sit") navigate(g, restSpot(g.id, state).walk);
+    }
+    function occupied(x, z, ignore, radius = 0.51) {
+        for (const other of guests.values()) {
+            if (other === ignore || other.rest) continue;
+            if (distance(other.body.position, x, z) < radius) return true;
+        }
+        return false;
+    }
+    function choose(g) {
+        if (g.state === "roam") {
+            for (let i = 0; i < stops.length; i++) {
+                const goal = stops[g.index++ % stops.length];
+                if (
+                    distance(player, ...goal) < 0.73 ||
+                    occupied(...goal, g, 0.75) ||
+                    [...guests.values()].some((o) => o.goal === goal)
+                )
+                    continue;
+                navigate(g, goal);
+                return;
+            }
+            g.wait = 1;
+        } else if (g.state === "follow") {
+            const p = g.body.position;
+            g.wait = 0.58;
+            if (distance(p, player.x, player.z) < 1.15 && !doors.some((d) => inDoor(d, p.x, p.z))) {
+                g.path = [];
+                return;
+            }
+            const angle = Math.atan2(p.x - player.x, p.z - player.z);
+            for (let i of [0, 1, -1, 2, -2, 3, -3, 4]) {
+                const a = angle + i * 0.79;
+                const x = player.x + Math.sin(a) * 0.92,
+                    z = player.z + Math.cos(a) * 0.92;
+                if (valid(x, z, true) && !occupied(x, z, g, 0.65) && !doors.some((d) => inDoor(d, x, z))) {
+                    navigate(g, [x, z]);
+                    return;
+                }
+            }
+            // A narrow doorway has no safe place to stand. Wait for the leader to clear it.
+        }
+    }
+    function arrive(g) {
+        if (g.state === "sleep" || g.state === "sit") {
+            const spot = restSpot(g.id, g.state);
+            if (distance(g.body.position, ...spot.walk) > 0.18) {
+                navigate(g, spot.walk);
+                return;
+            }
+            g.stand = [g.body.position.x, g.body.position.z];
+            g.rest = spot;
+            applyRest(g.body, spot);
+        } else if (g.state === "roam") {
+            g.wait = 2.6 + (g.index % 4) * 0.65;
+            g.goal = null;
+        }
+    }
+    function step(g, dt) {
+        const pos = g.body.position;
+        const [x, z] = g.path[0];
+        const door = doors.find((d) => inDoor(d, x, z) && d.f < 0.96);
+        if (door) {
+            door.open = true;
+            return false;
+        }
+        const dx = x - pos.x,
+            dz = z - pos.z,
+            gap = Math.hypot(dx, dz);
+        const travel = Math.min(gap, dt * (g.id === "sister" ? 1.26 : 1.56));
+        let nx = pos.x + (dx * travel) / (gap || 1),
+            nz = pos.z + (dz * travel) / (gap || 1);
+        // Shorten the personal space of the leading walker at a tight turn.
+        // Different retry intervals prevent two people repeatedly choosing the same bypass.
+        const radius = g.yieldTime > 0 ? 0.414 : 0.51;
+        const crowded = (px, pz) => {
+            const close = (p, r) =>
+                distance(p, px, pz) < r && distance(p, px, pz) < distance(p, pos.x, pos.z) - 0.00001;
+            for (const other of guests.values())
+                if (other !== g && !other.rest && close(other.body.position, radius)) return true;
+            return !resting() && close(player, 0.48);
+        };
+        if (!valid(nx, nz) || crowded(nx, nz)) {
+            g.blocked += dt;
+            const priority = g.id === "father" ? 0 : g.id === "mother" ? 1 : 2;
+            if (g.blocked < 0.34 + priority * 0.19) return false;
+            if (priority === 0 || g.blocked > 0.84) g.yieldTime = 1.15;
+            if (g.blocked < 1.4) {
+                const detour = route(...g.goal, pos, crowded);
+                if (detour.length > 1) {
+                    g.path = detour.slice(1);
+                    g.blocked = 0;
+                    return false;
+                }
+                g.blocked = 1.4;
+            }
+            // Yield to a player in the one-person passages rather than pushing them
+            // or stepping through a wall. Rejoin the path once the passage clears.
+            if (g.state === "roam" && g.blocked > 1.85) {
+                g.path = [];
+                g.wait = 0.5;
+            }
+            if (g.blocked > 1.92) {
+                g.blocked = 0;
+            }
+            return false;
+        }
+        g.blocked = 0;
+        pos.set(nx, 0, nz);
+        if (gap > 0.001) {
+            const delta = Math.atan2(dx, dz) - g.body.rotation.y;
+            g.body.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 14));
+        }
+        if (gap <= travel) {
+            g.path.shift();
+            if (!g.path.length) arrive(g);
+        }
+        return gap > 0.001;
+    }
+    function tick(dt, time) {
+        for (const g of guests.values()) {
+            let moving = false;
+            if (!g.rest) {
+                g.wait -= dt;
+                g.yieldTime -= dt;
+                if (g.wait <= 0 && (!g.path.length || g.state === "follow")) choose(g);
+                const steps = Math.ceil(dt / 0.024);
+                for (let i = 0; i < steps && g.path.length; i++) moving = step(g, dt / steps) || moving;
+            }
+            g.actor.animate(
+                time,
+                dt,
+                moving ? 0.84 : 0,
+                g.rest?.kind === "sit",
+                0,
+                null,
+                0,
+                g.rest?.kind === "sleep" ? "sleep" : "home",
+            );
+        }
+    }
+    function unobstruct(camera, focus, inside) {
+        const eye = camera.position,
+            ray = focus.clone().sub(eye),
+            length = ray.length();
+        ray.normalize();
+        for (const { body, resident, rest } of guests.values()) {
+            body.visible = true;
+            if (!inside || rest?.kind === "sleep") continue;
+            const p = body.position.clone().sub(eye);
+            const d = Math.max(0, Math.min(length, p.dot(ray)));
+            p.addScaledVector(ray, -d);
+            const bottom = body.position.y;
+            if (Math.hypot(p.x, p.z) < 0.31 && -p.y > -0.08 && -p.y < resident.targetHeight + 0.08)
+                body.visible = false;
+        }
+    }
+    function atDoor(door) {
+        return [...guests.values()].some((g) => !g.rest && inDoor(door, g.body.position.x, g.body.position.z));
+    }
+    return {
+        guests,
+        add,
+        invite,
+        command,
+        tick,
+        restore,
+        atDoor,
+        unobstruct,
+        status(id) {
+            const g = guests.get(id);
+            return !g
+                ? "园内"
+                : g.rest
+                  ? g.state === "sleep"
+                      ? "睡梦中"
+                      : "沙发上"
+                  : g.path.length
+                    ? "走动中"
+                    : names[g.state];
+        },
+    };
+}

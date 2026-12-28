@@ -1,10 +1,10 @@
-import { createTreehouse } from "./zootopia-home.js?v=1";
-import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
-import { createFishing } from "./zootopia-lake.js?v=2";
-import { createDive } from "./zootopia-dive.js?v=2";
+import { createTreehouse } from "./zootopia-home.js?v=2";
+import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=7";
+import { createFishing } from "./zootopia-lake.js?v=3";
+import { createDive } from "./zootopia-dive.js?v=3";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=25";
-import { airfield, createFlight } from "./zootopia-flight.js?v=5";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=26";
+import { airfield, createFlight } from "./zootopia-flight.js?v=6";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
 import { createZootopiaMusic } from "./zootopia-music.js?v=3";
@@ -89,7 +89,7 @@ async function begin() {
     const sun = new T.DirectionalLight(weather[0].color, weather[0].sun);
     sun.position.set(-23, 28, 14);
     sun.castShadow = true;
-    const shadowSize = limitedDevice ? 512 : mobileDevice ? 768 : 2048;
+    const shadowSize = limitedDevice ? 512 : mobileDevice ? 768 : 1536;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.radius = 2.1;
     Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 29, bottom: -29, near: 1, far: 72 });
@@ -107,12 +107,19 @@ async function begin() {
         return lamp;
     });
 
-    const boy = await loadBoy().catch(error => {
+    const progress = async label => {
+        startButton.textContent = label;
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    };
+    performance.mark("park-start");
+    const boy = loadBoy().catch(error => {
         console.warn("男孩模型暂时无法加载，本次使用小兔。", error);
         return null;
     });
-    const familyLoad = await loadFamilyNPCs();
-    const world = createWorld(scene, boy, familyLoad.models);
+    const failedModels = new Set();
+    const world = await createWorld(scene, boy, progress);
+    performance.mark("park-built");
+    await progress("正在点亮小镇…");
     const seasonEffects = world.seasons;
     const player = world.player.root;
     // A pair of low-poly wings gives the trip down from the 98F deck a
@@ -178,7 +185,7 @@ async function begin() {
     let room = null;
     let treehouse = null;
     let hint = null;
-    let passenger = false;
+    let passenger = false, rideViewYaw = 0;
     let cameraYaw = .015;
     let tilt = .285;
     let zoom = 1;
@@ -195,7 +202,7 @@ async function begin() {
     let nextCarouselPhrase = 0;
     let carouselPhrase = 0;
     let boatYaw = Math.PI / 2;
-    let boatSpeed = 0;
+    let boatSpeed = 0, returningToDock = false;
     let boatTravel = 0;
     let boatRoll = 0;
     let boatPitch = 0;
@@ -288,7 +295,12 @@ async function begin() {
     function updateCompanionButton() {
         companionButton.hidden = true;
     }
+    let lastPanelState;
     function updateFamilyButtons() {
+        let state = mode + ":" + room + ":" + failedModels.size;
+        for (const r of world.residents) state += r.id + Number(followers.has(r)) + Number(r.attached) + Number(r.pendingRest);
+        if (state === lastPanelState) return;
+        lastPanelState = state;
         familyPanel.hidden = mode === "intro" || mode === "fishing" || mode === "dive" ||
             mode === "tower" || mode === "towerDeck" || !!room;
         const residentById = new Map(world.residents.map(resident => [resident.id, resident]));
@@ -296,13 +308,14 @@ async function begin() {
             const resident = residentById.get(button.dataset.resident);
             const small = button.querySelector("small");
             if (!resident) {
-                button.disabled = true;
+                const failed = failedModels.has(button.dataset.resident);
+                button.disabled = !failed || mode !== "walk";
                 button.classList.remove("is-following", "is-riding");
                 button.setAttribute("aria-pressed", "false");
-                if (small) small.textContent = "模型未加载";
+                if (small) small.textContent = failed ? "点击重试" : "准备中";
                 return;
             }
-            button.disabled = false;
+            button.disabled = mode !== "walk" || resident.attached;
             const following = followers.has(resident) && !resident.pendingRest;
             button.classList.toggle("is-following", following);
             button.classList.toggle("is-riding", resident.attached);
@@ -311,7 +324,21 @@ async function begin() {
                 (resident.pendingRest ? "结束后休息" : "游玩中") : following ? "跟随中" : "休息";
         });
     }
+    function familyReady(id, model) {
+        const resident = world.addFamily(id, model);
+        if (resident) treehouse?.familyArrived(resident);
+        updateFamilyButtons();
+    }
+    function familyFailed(id) {
+        failedModels.add(id);
+        updateFamilyButtons();
+    }
     function toggleFamilyResident(id) {
+        if (failedModels.delete(id)) {
+            updateFamilyButtons();
+            loadCharacter(id).then(model => familyReady(id, model), () => familyFailed(id));
+            return;
+        }
         const resident = world.residents.find(item => item.id === id);
         if (!resident) {
             notice("这位家人的模型还没有加载好。", 3.5);
@@ -348,7 +375,26 @@ async function begin() {
         resident.safeGroundPosition = { x: point.x, z: point.z };
         resident.followState = keepFollowing ? "following" : "resting";
     }
-    function boardFollowersToRide(ride, seatSlots, rideScale = .53) {
+    // Seat origins are at cushion level. The GLBs pivot between the feet, with
+    // different hip offsets in the last frame of their seated animations.
+    const seatedRig = {
+        boy: [.747, .162, .20], father: [.60, .362, .30],
+        mother: [.62, .326, .27], sister: [.89, .095, .115]
+    };
+    function mountPassenger(root, seat, id, rideId) {
+        seat.add(root);
+        root.rotation.set(0, 0, 0);
+        if (root.userData.baseScale == null) {
+            root.position.set(0,0,0);
+            root.scale.setScalar(.6);
+            return;
+        }
+        const [size, drop, forward] = seatedRig[id];
+        const factor = size * (rideId === "wheel" ? .78 : rideId === "flight" ? .91 : 1);
+        root.position.set(0, -drop * factor, forward * factor);
+        root.scale.setScalar((root.userData.baseScale ?? 1) * factor);
+    }
+    function boardFollowersToRide(ride, seatSlots) {
         const slots = (seatSlots || []).filter(Boolean);
         const list = followedResidents();
         if (!list.length || !slots.length) return { boarded: [], waiting: list };
@@ -359,10 +405,7 @@ async function begin() {
             const root = resident.actor.root;
             resident.safeGroundPosition = { x: root.position.x, z: root.position.z };
             resident.previousParent = root.parent || world.outside;
-            slots[i].add(root);
-            root.position.set(0, 0, 0);
-            root.rotation.set(0, 0, 0);
-            root.scale.setScalar(rideScale);
+            mountPassenger(root, slots[i], resident.id, rideInfo.rideId);
             resident.attached = true;
             resident.attachedRide = rideInfo.rideId;
             resident.seatIndex = i;
@@ -407,6 +450,19 @@ async function begin() {
         }
         activeRide = null;
         notice(reason ? "" + reason + "，家人已经安全下车。" : "家人已经安全下车。", 3.4);
+    }
+    // Long transfers (map travel, returning from a ride or joining the group)
+    // must never interpolate a person across a lake or through a building.
+    function moveResidentTo(actor, x, z, speed, dt) {
+        if (!canWalk(x,z)) return false;
+        const p = actor.position;
+        const amount = 1 - Math.exp(-speed*dt);
+        const dx = x-p.x, dz = z-p.z;
+        const travel = Math.hypot(dx,dz);
+        const nx = p.x + dx*amount, nz = p.z + dz*amount;
+        if (travel > 5 || !canWalk(nx,nz)) p.set(x,walkHeight(x,z),z);
+        else p.set(nx,walkHeight(nx,nz),nz);
+        return travel > .42;
     }
     function requestResidentRest(resident) {
         if (!resident) return;
@@ -470,10 +526,12 @@ async function begin() {
         tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
-        player.visible = true;
+        player.visible = mode !== "tower";
     }
     function start() {
+        if (startButton.disabled) return;
         mode = "walk";
+        resize();
         clearInput();
         startButton.closest("section").hidden = true;
         get("landmarks").hidden = true;
@@ -534,8 +592,8 @@ async function begin() {
     function enterTreehouse() {
         if (treehouse?.active || room || mode !== "walk") return;
         clearInput();
-        treehouse ??= createTreehouse(renderer, world.player, returnToPark);
-        treehouse.enter();
+        treehouse ??= createTreehouse(renderer, world.player, returnToPark, world.residents, world.rooms.castle.interactive);
+        treehouse.enter(followedResidents());
         music.setContext("room", seasonEffects.index);
         stamp("treehouse");
     }
@@ -569,6 +627,7 @@ async function begin() {
         roomLight.visible = true;
         if (id === "castle" && world.rooms[id].interactive.video) {
             world.rooms[id].interactive.tvOn = true;
+            world.rooms[id].interactive.tvScreen.color.set(0xffffff);
             world.rooms[id].interactive.startVideo();
             world.rooms[id].interactive.tvScreen.emissiveIntensity = .72;
             world.rooms[id].interactive.tvGlow.material.emissiveIntensity = 1.2;
@@ -611,7 +670,6 @@ async function begin() {
         towerStart = elapsed;
         towerArrived = false;
         mode = "tower";
-        player.visible = false;
         setAmbientMode("tower");
         clearInput();
         orientCamera("tower");
@@ -949,9 +1007,12 @@ async function begin() {
             notice("飞机将自动对准跑道，减速降落。", 4);
         } else if (mode === "boat") {
             if (!canMoor(distanceToDock())) {
-                notice("开到码头边，减速后就能系缆。");
+                returningToDock = !returningToDock;
+                clearInput();
+                notice(returningToDock ? "正在自动返航，靠岸后全家一起下船。" : "已切换为手动驾驶。");
                 return;
             }
+            returningToDock = false;
             world.boat.position.set(dockPoint.x, -.06, dockPoint.z);
             boatYaw = Math.PI / 2;
             boatSpeed = 0;
@@ -967,18 +1028,11 @@ async function begin() {
             notice("炉火把房间照暖了。");
         } else if (room && hint === "tv") {
             const interactive = world.rooms[room].interactive;
-            if (interactive.video) {
-                interactive.startVideo();
-                interactive.tvOn = true;
-                interactive.tvScreen.emissiveIntensity = .72;
-                interactive.tvGlow.material.emissiveIntensity = 1.2;
-                notice("电视正在静音循环播放。", 3.5);
-            } else {
-                interactive.tvOn = !interactive.tvOn;
-                interactive.tvScreen.emissiveIntensity = interactive.tvOn ? .72 : 0;
-                interactive.tvGlow.material.emissiveIntensity = interactive.tvOn ? 1.2 : 0;
-                notice(interactive.tvOn ? "电视打开了，正在播放《云上小镇》！" : "电视关掉了，房间安静下来。", 3.5);
-            }
+            interactive.tvOn = !interactive.tvOn;
+            if (interactive.tvOn) interactive.startVideo();
+            else interactive.stopVideo();
+            interactive.tvScreen.color.set(interactive.tvOn ? 0xffffff : 0x080c10);
+            notice(interactive.tvOn ? "电视已打开，静音播放中。" : "电视已关闭。", 3);
         } else if (room && hint === "sofa") {
             const roomOrigin = world.rooms[room].room.position.x;
             if (!roomSeated) {
@@ -1011,11 +1065,8 @@ async function begin() {
             mode = "wheel";
             setAmbientMode("park");
             const cabin = world.wheel.cabins[0];
-            cabin.seats[0].add(player);
+            mountPassenger(player, cabin.seats[0], "boy", "wheel");
             boardFollowersToRide({ rideId: "wheel", rideName: "星愿摩天轮" }, cabin.seats.slice(1));
-            player.position.set(0, 0, 0);
-            player.rotation.set(0, 0, 0);
-            player.scale.setScalar(.68);
             clearInput();
             orientCamera();
             updateCamera(1, true);
@@ -1024,11 +1075,8 @@ async function begin() {
             mode = "carousel";
             setAmbientMode("park");
             const carouselSeats = world.carousel.seats || [world.carousel.rider.seat];
-            carouselSeats[0].add(player);
+            mountPassenger(player, carouselSeats[0], "boy", "carousel");
             boardFollowersToRide({ rideId: "carousel", rideName: "云朵木马" }, carouselSeats.slice(1));
-            player.position.set(0, 0, 0);
-            player.rotation.set(0, 0, 0);
-            player.scale.setScalar(.73);
             clearInput();
             orientCamera();
             enableSound();
@@ -1039,11 +1087,8 @@ async function begin() {
             mode = "flight";
             setAmbientMode("flight");
             const aircraftSeats = world.aircraft.seats || [world.aircraft.seat];
-            aircraftSeats[0].add(player);
+            mountPassenger(player, aircraftSeats[0], "boy", "flight");
             boardFollowersToRide({ rideId: "flight", rideName: "风铃飞行站" }, aircraftSeats.slice(1));
-            player.position.set(0, 0, 0);
-            player.rotation.set(0, 0, 0);
-            player.scale.setScalar(.63);
             clearInput();
             orientCamera();
             setFlightControls(true);
@@ -1053,15 +1098,8 @@ async function begin() {
             mode = "boat";
             world.mooring.visible = false;
             const boatSeats = world.boatSeats || world.seats || [world.boatSeat || world.seat];
-            const driverSeat = boatSeats[0];
-            if (driverSeat) {
-                driverSeat.add(player);
-                player.position.set(0, 0, 0);
-                player.rotation.set(0, 0, 0);
-            }
+            mountPassenger(player, boatSeats[0], "boy", "boat");
             boardFollowersToRide({ rideId: "boat", rideName: "云湾小船" }, boatSeats.slice(1));
-            player.position.set(0, 0, 0);
-            player.rotation.set(0, 0, 0);
             clearInput();
             orientCamera();
             notice("前进和后退控制速度，左右转向。");
@@ -1075,11 +1113,8 @@ async function begin() {
             setAmbientMode("park");
             const seat = world.park.board(hint);
             const parkSeats = world.park.current?.seats || [seat];
-            parkSeats[0].add(player);
-            player.position.set(0, 0, 0);
-            player.rotation.set(0, 0, 0);
-            player.scale.setScalar(.66);
-            boardFollowersToRide({ rideId: hint, rideName: places[hint].name }, parkSeats.slice(1), .53);
+            mountPassenger(player, parkSeats[0], "boy", "park");
+            boardFollowersToRide({ rideId: hint, rideName: places[hint].name }, parkSeats.slice(1));
             clearInput();
             updateCamera(1, true);
             notice("出发啦，沿途看看风景。");
@@ -1089,6 +1124,7 @@ async function begin() {
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
         passenger = !passenger;
+        if (passenger && mode === "park") rideViewYaw = cameraYaw;
         player.visible = !passenger;
         updateCamera(1, true);
         updateInterface();
@@ -1135,11 +1171,6 @@ async function begin() {
             return nearChime ? "chime" : null;
         }
         const { x, z } = player.position;
-        // A family member standing beside a facility must remain clickable.
-        // Check the closest resident first so the airfield and dock zones do
-        // not swallow their interaction target.
-        nearbyResident = nearestResidentAt(x, z);
-        if (nearbyResident) return "resident";
         if (atBerth(x, z)) return "dock";
         if (Math.abs(x - airfield.parkX) < 2.75 && Math.abs(z - airfield.runwayZ) < 2.60) return "airfield";
         let best = 1.78, id = null;
@@ -1148,7 +1179,9 @@ async function begin() {
             const distance = Math.hypot(player.position.x - place.x, player.position.z - place.z);
             if (distance < best) { best = distance; id = key; }
         }
-        return id;
+        if (id) return id;
+        nearbyResident = nearestResidentAt(x, z);
+        return nearbyResident ? "resident" : null;
     }
     function updateInterface() {
         hint = mode === "walk" && jump.progress === 1 ? nearestPlace() : null;
@@ -1174,10 +1207,9 @@ async function begin() {
             mode === "towerDeck" ? "离开 98 层观景台" : mode === "flight" ? flightActions[flight.phase] :
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
-            mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (moored ? "系缆上岸" : "返回码头") :
+            mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (returningToDock ? "取消返航" : moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "tv" ?
-                (world.rooms[room]?.interactive?.video ? "电视静音播放中" :
-                    (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视")) : hint === "sofa" ?
+                (world.rooms[room]?.interactive?.tvOn ? "关闭电视" : "打开电视") : hint === "sofa" ?
                 (roomSeated ? "站起来" : "坐到沙发上") : hint === "chime" ? "听风铃" :
                 hint === "resident" ? (followers.has(nearbyResident) ?
                     "让" + nearbyResident.name + "休息" : "让" + nearbyResident.name + "跟着我") : places[hint]?.action || "";
@@ -1453,9 +1485,23 @@ async function begin() {
         // self-heal also covers a stale parent after a previous interaction.
         const driverSeat = world.boatSeats?.[0] || world.seats?.[0] || world.boatSeat || world.seat;
         if (driverSeat && player.parent !== driverSeat) {
-            driverSeat.add(player);
-            player.position.set(0, 0, 0);
-            player.rotation.set(0, 0, 0);
+            mountPassenger(player, driverSeat, "boy", "boat");
+        }
+        if (returningToDock) {
+            const p = world.boat.position;
+            const distance = distanceToDock();
+            const delta = Math.atan2(dockPoint.x-p.x, dockPoint.z-p.z) - boatYaw;
+            const turn = T.MathUtils.clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt*2, dt*2);
+            cameraYaw += turn;
+            boatYaw += turn;
+            // The lake is convex. Stay on the segment to the berth, braking on approach.
+            boatSpeed = Math.max(0, Math.cos(delta)) * Math.min(4.2, distance * 1.9);
+            boatTravel = boatSpeed;
+            const t = Math.min(1, boatSpeed * dt / Math.max(.001,distance));
+            p.x += (dockPoint.x-p.x)*t;
+            p.z += (dockPoint.z-p.z)*t;
+            if (distance < .16) interact();
+            return;
         }
         boatSpeed = T.MathUtils.damp(boatSpeed, forward > 0 ? 4.7 : forward < 0 ? -2 : 0, 2.8, dt);
         const turn = horizontal * dt * (Math.abs(boatSpeed) > .12 ? 1.16 : .66);
@@ -1601,6 +1647,14 @@ async function begin() {
             const pitch = .125 + .19 * narrow - .08 * portrait + T.MathUtils.clamp(tilt, .08, .36);
             wanted.set(Math.sin(azimuth) * Math.cos(pitch), Math.sin(pitch),
                 Math.cos(azimuth) * Math.cos(pitch)).multiplyScalar(distance).add(look);
+        } else if (mode === "park" && passenger) {
+            // Use each carriage's local forward vector, including banked track sections.
+            const seat = player.parent;
+            wanted.set(0,.49,.06);
+            seat.localToWorld(wanted);
+            const azimuth = cameraYaw - rideViewYaw;
+            look.set(Math.sin(azimuth)*5, (.06-tilt)*5+.49, Math.cos(azimuth)*5);
+            seat.localToWorld(look);
         } else if (passenger) {
             const azimuth = cameraYaw - Math.PI;
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
@@ -1632,7 +1686,7 @@ async function begin() {
             wanted.z = T.MathUtils.clamp(wanted.z, skyTower.z + bounds.minZ + .18, skyTower.z + bounds.maxZ - .18);
             wanted.y = T.MathUtils.clamp(wanted.y, world.tower.deckY + .72, world.tower.deckY + 3.55);
         }
-        const blend = snap || mode === "tower" || ((mode === "flight" || mode === "carousel") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
+        const blend = snap || mode === "tower" || ((mode === "flight" || mode === "carousel" || mode === "park") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
@@ -1702,8 +1756,8 @@ async function begin() {
         const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
         camera.aspect = width / height;
         updateFieldOfView();
-        const pixelCap = quality.low ? 1.05 : quality.mobile ? 1.3 : 1.55;
-        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt(2300000 / (width * height))));
+        const pixelCap = mode === "intro" ? 1 : quality.low ? 1.05 : quality.mobile ? 1.3 : 1.55;
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt((mode === "intro" ? 1100000 : pixelBudget) / (width * height))));
         renderer.setSize(width, height, false);
         if (mode === "intro") {
             introControls = [get("weather").parentElement, startButton, get("overview"), get("hint")]
@@ -1712,10 +1766,25 @@ async function begin() {
     }
     new ResizeObserver(resize).observe(canvas);
 
+    let lastShadow = -Infinity, slowTime = 0, pixelBudget = 2300000;
+    function adjustResolution(frameTime) {
+        // Ignore isolated pauses (shader compilation, visibility changes, menu transitions).
+        if (mode === "intro" || frameTime > .25 || pixelBudget <= 850000) return;
+        slowTime = Math.max(0, slowTime + (frameTime > .045 ? frameTime : -frameTime));
+        if (slowTime < 2.5) return;
+        pixelBudget = Math.max(850000, Math.floor(renderer.domElement.width * renderer.domElement.height * .72));
+        slowTime = 0;
+        resize();
+    }
     function frame(now) {
         const frameTime = Math.max(0, (now - clock) * .001);
-        const dt = Math.min(.048, frameTime);
+        if (mode === "intro" && frameTime < .032 && !startButton.disabled) {
+            frameRequested = requestAnimationFrame(frame);
+            return;
+        }
+        const dt = Math.min(.048, Math.max(.0001, frameTime));
         clock = now;
+        adjustResolution(frameTime);
         if (treehouse?.active) {
             treehouse.tick(Math.min(.12, frameTime));
             frameRequested = requestAnimationFrame(frame);
@@ -1732,7 +1801,7 @@ async function begin() {
         if (mode === "dive") {
             const rise = Number(isDown("rise")) - Number(isDown("sink"));
             const pace = dive.update(activeDt, horizontal, forward, rise, cameraYaw);
-            world.player.animate(elapsed, activeDt, pace, true, 0, null, 0, mode);
+            world.player.animate(elapsed, activeDt, pace, false, 0, null, 0, mode);
             finishFrame(activeDt);
             return;
         }
@@ -1824,7 +1893,7 @@ async function begin() {
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
         world.player.animate(elapsed, dt, sway,
-            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing",
+            room ? roomSeated : mode !== "walk" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, mode);
         if (!room) {
@@ -1853,15 +1922,11 @@ async function begin() {
                     const targetX = player.position.x - Math.sin(walkYaw) * (1.55 + row * .82) + Math.cos(walkYaw) * side * (.58 + row * .12);
                     const targetZ = player.position.z - Math.cos(walkYaw) * (1.55 + row * .82) - Math.sin(walkYaw) * side * (.58 + row * .12);
                     const gap = Math.hypot(targetX - actor.position.x, targetZ - actor.position.z);
-                    if (gap > .38 && canWalk(targetX, targetZ)) {
-                        actor.position.x = T.MathUtils.damp(actor.position.x, targetX, 4.2, dt);
-                        actor.position.z = T.MathUtils.damp(actor.position.z, targetZ, 4.2, dt);
-                        actor.position.y = walkHeight(actor.position.x, actor.position.z);
-                    }
+                    const moved = gap > .38 && moveResidentTo(actor, targetX, targetZ, 4.2, dt);
                     const face = Math.atan2(player.position.x - actor.position.x, player.position.z - actor.position.z);
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
-                    resident.actor.animate(elapsed, dt, gap > .42 ? .64 : .08, false, 0, null, 0);
+                    resident.actor.animate(elapsed, dt, moved ? .64 : .08, false, 0, null, 0);
                     continue;
                 }
                 if (resident.returning) {
@@ -1871,9 +1936,7 @@ async function begin() {
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
                     if (gap > .10) {
-                        actor.position.x = T.MathUtils.damp(actor.position.x, target.x, 3.4, dt);
-                        actor.position.z = T.MathUtils.damp(actor.position.z, target.z, 3.4, dt);
-                        actor.position.y = walkHeight(actor.position.x, actor.position.z);
+                        moveResidentTo(actor,target.x,target.z,3.4,dt);
                         resident.actor.animate(elapsed, dt, .52, false, 0, null, 0);
                     } else {
                         actor.position.set(target.x, walkHeight(target.x, target.z), target.z);
@@ -1893,8 +1956,7 @@ async function begin() {
                 const turn = yaw - actor.rotation.y;
                 actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 6));
                 if (!close) {
-                    actor.position.x = T.MathUtils.damp(actor.position.x, resident.x + Math.sin(pace) * .46, 1.9, dt);
-                    actor.position.z = T.MathUtils.damp(actor.position.z, resident.z + Math.cos(pace) * .31, 1.9, dt);
+                    moveResidentTo(actor, resident.x + Math.sin(pace) * .46, resident.z + Math.cos(pace) * .31, 1.9, dt);
                 }
                 resident.wave = T.MathUtils.damp(resident.wave, close ? 1 : 0, 7, dt);
                 resident.actor.animate(elapsed, dt, .28 * (1 - resident.wave), false, 0, null, resident.wave);
@@ -1930,7 +1992,11 @@ async function begin() {
         fill.color.lerp(desiredColor.setHex(room ? weather[0].fill : light.fill), fade);
         sun.intensity = T.MathUtils.lerp(sun.intensity, room ? .22 : light.sun, fade);
         sun.color.lerp(desiredColor.setHex(room ? weather[0].color : light.color), fade);
-        sun.shadow.autoUpdate = !room;
+        sun.shadow.autoUpdate = false;
+        if (!room && now - lastShadow >= (mode === "intro" ? 120 : mobileDevice ? 66 : 40)) {
+            lastShadow = now;
+            sun.shadow.needsUpdate = true;
+        }
         for (const lantern of lanterns) {
             lantern.intensity = T.MathUtils.lerp(lantern.intensity, room ? 0 : light.lamps, fade);
         }
@@ -2017,15 +2083,17 @@ async function begin() {
             stamp("photo");
         }, "image/png");
     });
-    if (familyLoad.failures.length) {
-        const names = familyLoad.failures.map(({ id }) => ({ father: "爸爸", mother: "妈妈", sister: "妹妹" }[id] || id));
-        get("hint").textContent = "家庭角色未加载：" + names.join("、") + "。请刷新后重试。";
-    }
-    startButton.textContent = "从石桥出发";
-    startButton.disabled = false;
     resize();
     updateCamera(1, true);
     schedule();
+    requestAnimationFrame(() => {
+        performance.mark("park-first-frame");
+        performance.measure("park-build", "park-start", "park-built");
+        performance.measure("park-ready", "park-start", "park-first-frame");
+        startButton.textContent = "从石桥出发";
+        startButton.disabled = false;
+        loadFamilyNPCs(familyReady, familyFailed);
+    });
 }
 
 begin().catch(error => {
