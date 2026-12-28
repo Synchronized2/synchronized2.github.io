@@ -223,10 +223,18 @@ const actors=models.map((id,i)=>{
 });
 const mock={castle:new THREE.Group()};
 for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,ice:.295,kart:.636,bump:.645,moon:.295,city:.295,parade:.89})){
-    const activity=id==="parade"?festival(mock):buildAdventure(id);
-    activity.start(actors);
-    stepAdventure(activity,actors,camera,.02,0,0,0,.33,1,.02,0);
-    activity.scene.updateMatrixWorld(true);
+    if(id==="parade"){
+        const street=new THREE.Group();
+        const parade=festival(street);
+        parade.board(parade.floats[0],actors);
+        actors.forEach(({actor},i)=>actor.animate(.2,.08,0,true,0,null,0,parade.pose(i,.2)));
+        street.updateMatrixWorld(true);
+    }else{
+        const activity=buildAdventure(id);
+        activity.start(actors);
+        stepAdventure(activity,actors,camera,.02,0,0,0,.33,1,.02,0);
+        activity.scene.updateMatrixWorld(true);
+    }
     for(const {actor:{root},id:person} of actors){
         const local=root.parent.matrixWorld.clone().invert();
         let low=Infinity;
@@ -267,24 +275,59 @@ trip.leave(true);
 assert.ok(lead.position.x<0);
 console.log("Family route from town to safari, cove, future city, valley and home passed.");
 
-const showTrip=createTrip({scene:town,camera,world:{...mock,player:boy.actor},notice(){},reset(){},stamp(){},exit(){showTrip.leave();}});
-for(const id of ["parade"]){
-    const before=boy.actor.root.position.clone();
-    showTrip.enter(id,family);
-    for(let n=0;n<180;n++){
-        showTrip.tick(.2,0,0,.2,.33,1);
-        if(n===65)click("look");
-        assert.ok(Number.isFinite(camera.position.length()));
-        for(const r of [boy,...family])assert.ok(showTrip.rideScene.getObjectById(r.actor.root.id));
+// Verify all riders use the original scene and return to their own parents.
+// Sweep deck corners on both lanes, including when a parked car shortens it.
+const parade=festival(outside);
+const {highway,townClear,linkZ}=await import("../js/zootopia-roads.js");
+const clearExit=(x,z)=>canWalk(x,z)&&townClear(x,z,.38);
+const facing=new THREE.Vector3(),eye=new THREE.Vector3();
+for(const car of [null,{x:0,z:linkZ},{x:1,z:linkZ},{x:22,z:linkZ}]){
+    parade.route(car);
+    for(let n=0;n<900;n++){
+        parade.tick(.05,[],clearExit);
+        for(const f of parade.floats){
+            for(const x of [-2.51,2.51])for(const z of [-1.69,1.69]){
+                const v=pos.set(x,0,z).applyQuaternion(f.quaternion).add(f.position);
+                assert.ok(highway(v.x,v.z),"deck off road "+v.toArray());
+                if(car)assert.ok(Math.hypot(car.x-v.x,car.z-v.z)>3.4);
+            }
+        }
     }
-    assert.equal(element("trip-again").hidden,false);
-    click("again");showTrip.tick(.1,0,0,0,.33,1);
-    assert.equal(element("trip-again").hidden,true);
-    go();
-    assert.equal(boy.actor.root.parent,outside);
-    assert.ok(before.equals(boy.actor.root.position));
+    for(let mask=0;mask<8;mask++){
+        const q=parade.watch();
+        const f=parade.nearby(q);
+        assert.ok(f&&canWalk(q.x,q.z)&&!parade.blocked(q.x,q.z),"unsafe curb");
+        const team=[boy,...family.filter((r,i)=>mask&(1<<i))];
+        const parents=team.map(r=>r.actor.root.parent);
+        assert.ok(parade.board(f,team));
+        assert.ok(!parade.board(f,team));
+        for(let n=0;n<110;n++){
+            parade.tick(.3,[],clearExit);
+            parade.camera(eye,facing,n%2?.52:1.66,Math.sin(n),.31,1,n%3===0);
+            assert.ok(eye.distanceTo(facing)>3);
+            for(const r of team){
+                assert.equal(r.actor.root.parent,f);
+                assert.ok(town.getObjectById(r.actor.root.id));
+            }
+        }
+        parade.requestExit();
+        let end;
+        for(let n=0;n<120&&!end;n++)end=parade.tick(.2,[],clearExit);
+        assert.ok(end&&parade.curb(end)&&clearExit(end.x,end.z)&&!parade.blocked(end.x,end.z));
+        team.forEach((r,i)=>assert.equal(r.actor.root.parent,parents[i]));
+    }
 }
-console.log("Family portrait, float parade, replay and exit passed.");
+parade.route(null);
+for(let n=0;n<6;n++)parade.tick(.5,[],clearExit);
+const f=parade.floats.find(f=>Math.abs(f.position.x)<21);
+const walker=f.position.clone().add(new THREE.Vector3(4*Math.cos(f.rotation.y),0,0));
+for(let i=0;i<5;i++)parade.tick(.8,[walker],clearExit);
+assert.ok(!parade.blocked(walker.x,walker.z),"pedestrian collision");
+assert.ok(f.position.distanceTo(walker)<3.6);
+const stopped=f.position.clone();
+parade.tick(.6,[],clearExit);
+assert.ok(f.position.distanceTo(stopped)>1,"convoy did not resume");
+console.log("Town parade: shared street, four floats, parked cars, pedestrian yield and 8 family combinations passed.");
 const {castleNight}=await import("../js/zootopia-sky.js");
 const display=castleNight(mock.castle);
 display.update(false,true,.2,true);

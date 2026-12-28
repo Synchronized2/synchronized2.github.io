@@ -435,15 +435,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo #shows button,.zoo #zoo-burst{background:#614184;color:#fff2ca;flex:1}
 .zoo #zoo-burst{flex:initial}
 .zoo #quick-trails button{background:#ffebc1;color:#613e20}
-.zoo.in-show :is(#zoo-travel,#zoo-map,#zoo-joystick,#zoo-pad),.zoo.in-adventure #zoo-weather{display:none!important}
+.zoo.on-float :is(#zoo-map,#zoo-book,#zoo-family){display:none!important}
+.zoo.on-float #zoo-action{background:#933d58}
+.zoo.in-adventure #zoo-weather{display:none!important}
 #zoo-map-panel :is(#trip-routes,#quick-trails)::before{width:100%;font-size:12px;font-weight:bold;padding:3px 0}
 #trip-routes::before{content:"全家自驾"}
 #quick-trails::before{content:"直接游玩"}
 #zoo-map-panel .trip-links button{flex:auto;min-height:35px;padding-inline:9px}
 @media(max-width:580px){
     .zoo.in-adventure #zoo-place{max-width:46vw;white-space:normal;font-size:11px}
-    .zoo.in-show #trip-controls{left:8px}
-    .zoo.in-show #trip-controls>div{justify-content:center}
 }
 .zoo .zoo-panel h2 {
     display:block;

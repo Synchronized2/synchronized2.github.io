@@ -1,3 +1,4 @@
+import { linkZ, townClear } from "./zootopia-roads.js?v=2";
 import { group, box, ball, cone, drum, rod, sit, seat, tau, row, support, clearSteps } from "./zootopia-isles.js?v=5";
 import { instanceParts } from "./zootopia-art.js?v=3";
 const T = window.THREE;
@@ -47,12 +48,21 @@ function float(parent, i) {
             drum(f,blue,x,.35,b*1.502,.092,.039).rotation.x=PI/2;
         }
     }
-    if (i === 0) {
+    {
         for (let j = 0; j < 4; j++) {
             const [x, z] = seat(j);
             box(f, blue, x, 1.145 + (j > 1 ? 0.195 : 0), z - 0.142, 0.82, j > 1 ? 0.9 : 0.51, 0.423);
-            box(f, blue, x, 1.41 + (j > 1 ? 0.39 : 0), z - 0.4, 0.84, 0.96, 0.14);
+            const back=1.41+(j>1?.39:0);
+            box(f,blue,x,back,z-.4,.84,.96,.14);
+            box(f,cream,x,back+.48,z-.4,.87,.061,.15);
+            box(f,c,x,back,z-.482,.69,.79,.043);
+            partStar(f,x,back+.09,z-.52,.16);
+            box(f,c,x,back+.11,z-.317,.69,.61,.049);
         }
+    }
+    // The four floats share a real tiered seating deck. The themed pieces
+    // live outside the seats, so there is no prop swap when someone boards.
+    if(i===0){
         for (const side of [-1, 1])
             for (let j = 0; j < 3; j++) {
                 const x = side * (1.6 + 0.41 * j),
@@ -60,160 +70,217 @@ function float(parent, i) {
                 rod(f, cream, [side * 1.68, 0.88, -1], [x, y, -1], 0.022);
                 ball(f, paint[(j + 2) % 5], x, y, -1, 0.384, 0.53, 0.384);
             }
-    } else if (i === 1) {
-        for(let j=-1;j<=1;j++){
-            rod(f,0x338756,[0,.82,0],[j*1.57,j?2:3.7,0],.106);
-            ball(f,0x59bb52,j*.714,1.621,0,.298,.64,.149).rotation.z=-j*.72;
-        }
-        for (let j = -1; j <= 1; j++) flower(f, j * 1.57, j ? 2 : 3.7, 0, paint[j + 2], j ? 0.68 : 1.05);
-    } else if (i === 2) {
-        drum(f, cream, 0, 2.44, 0, 0.92, 3.1);
-        cone(f, paint[0], 0, 4.94, 0, 0.96, 2);
-        ball(f, blue, 0, 3, 0.9, 0.45, 0.45, 0.12);
-        for (const b of [-1, 1]) cone(f, paint[0], b * 1.07, 1.79, 0, 0.6, 1.87);
     } else {
-        ball(f, cream, 0, 2.22, 0, 1.25, 1.46, 1.03);
-        ball(f, cream, 0, 3.6, 0.21, 1.2, 1.12, 1.03);
-        for (const b of [-1, 1]) {
-            ball(f, cream, b * 0.56, 5, 0, 0.35, 1.12, 0.291).rotation.z = -b * 0.22;
-            ball(f, paint[0], b * 0.56, 5, 0.18, 0.2, 0.84, 0.155).rotation.z = -b * 0.22;
-            ball(f, 0x272336, b * 0.45, 3.6, 1.16, 0.135);
+        for(const side of [-1,1]){
+            const ornament=group(f,side*1.79,.62,-.59);
+            ornament.scale.set(i===1?.249:.45,.54,.46);
+            if (i === 1) {
+                for(let j=-1;j<=1;j++){
+                    rod(ornament,0x338756,[0,.82,0],[j*1.57,j?2:3.7,0],.106);
+                    ball(ornament,0x59bb52,j*.714,1.621,0,.298,.64,.149).rotation.z=-j*.72;
+                }
+                for (let j = -1; j <= 1; j++) flower(ornament, j * 1.57, j ? 2 : 3.7, 0, paint[j + 2], j ? 0.68 : 1.05);
+            } else if (i === 2) {
+                drum(ornament, cream, 0, 2.44, 0, 0.92, 3.1);
+                cone(ornament, paint[0], 0, 4.94, 0, 0.96, 2);
+                ball(ornament, blue, 0, 3, 0.9, 0.45, 0.45, 0.12);
+                for (const b of [-1, 1]) cone(ornament, paint[0], b * 1.07, 1.79, 0, 0.6, 1.87);
+            } else {
+                ball(ornament, cream, 0, 2.22, 0, 1.25, 1.46, 1.03);
+                ball(ornament, cream, 0, 3.6, 0.21, 1.2, 1.12, 1.03);
+                for (const b of [-1, 1]) {
+                    ball(ornament, cream, b * 0.56, 5, 0, 0.35, 1.12, 0.291).rotation.z = -b * 0.22;
+                    ball(ornament, paint[0], b * 0.56, 5, 0.18, 0.2, 0.84, 0.155).rotation.z = -b * 0.22;
+                    ball(ornament, 0x272336, b * 0.45, 3.6, 1.16, 0.135);
+                }
+                ball(ornament, paint[0], 0, 3.26, 1.21, 0.153);
+                for(const b of [-1,1]){
+                    ball(ornament,0xff948c,b*.667,3.347,1.034,.196,.115,.094);
+                    ball(ornament,0xffffff,b*.473,3.651,1.29,.039);
+                    ball(ornament,paint[0],b*.253,2.634,1.046,.304,.202,.12);
+                    ball(ornament,cream,b*.882,2.18,.568,.346,.59,.394).rotation.z=-b*.521;
+                }
+                ball(ornament,blue,0,2.621,1.145,.144);
+            }
+            instanceParts(ornament);
         }
-        ball(f, paint[0], 0, 3.26, 1.21, 0.153);
-        for(const b of [-1,1]){
-            ball(f,0xff948c,b*.667,3.347,1.034,.196,.115,.094);
-            ball(f,0xffffff,b*.473,3.651,1.29,.039);
-            ball(f,paint[0],b*.253,2.634,1.046,.304,.202,.12);
-            ball(f,cream,b*.882,2.18,.568,.346,.59,.394).rotation.z=-b*.521;
-        }
-        ball(f,blue,0,2.621,1.145,.144);
     }
+    for(let k=-3;k<=3;k++) {
+        const x=k*.66;
+        rod(f,cream,[x-.33,1.16,1.57],[x+.33,1.16,1.57],.021);
+        cone(f,paint[(k+4+i)%5],x,1.045,1.57,.125,.25).rotation.x=PI;
+    }
+    for(const x of [-1.98,1.98])rod(f,cream,[x,.85,1.57],[x,1.23,1.57],.046);
+    // A single instanced strip of marquee bulbs stays readable at night.
+    const bulbs=new T.InstancedMesh(new T.SphereGeometry(.063,6,4),
+        new T.MeshBasicMaterial({color:0xffef9e}),28);
+    const matrix=new T.Matrix4();
+    for(let j=0;j<28;j++)bulbs.setMatrixAt(j,matrix.makeTranslation(
+        (j%14-6.5)*.36,1.022,j<14?1.68:-1.68));
+    f.add(bulbs);
     instanceParts(f);
     return f;
 }
-export function festival(world) {
-    const scene = new T.Scene(),
-        land = group(scene),
-        rig = group(scene);
-    scene.background = new T.Color(0xffc99b);
-    scene.fog = new T.FogExp2(scene.background, 0.006);
-    const light = new T.DirectionalLight(0xffdfc0, 1.75);
-    light.position.set(8, 17, 13);
-    const lamp = new T.PointLight(0xff9664, 2.8, 26);
-    lamp.position.set(0, 5, 7);
-    scene.add(light, lamp, new T.HemisphereLight(0xffedd3, 0xae556c, 1.13));
-    const castle = world.castle.clone();
-    castle.getObjectByName("城堡夜空")?.removeFromParent();
-    castle.position.set(0, 0, 0);
-    scene.add(castle);
-    box(land, 0x82b969, 0, -0.33, 0, 210, 0.6, 190);
-    box(land, 0xf9c795, 0, 0, 13, 94, 0.05, 11.24);
-    box(land, 0xf9c795, 0, 0.01, 7, 6, 0.05, 6);
-    for (const b of [-1, 1]) {
-        for (let j = 0; j < 17; j++) {
-            const x = b * (5 + j * 2.4);
-            for (const z of [6, 20]) {
-                ball(land, 0x147465, x, 0.66, z, 1.27, 0.98, 0.98);
-                for (let h = -2; h <= 2; h++) ball(land, paint[(j + h + 2) % 5], x + h * 0.37, 1.31, z + 0.58, 0.229);
-            }
-            cone(land, 0x185e62, x, 2.5, -4 + sin(j * 2) * 3, 2, 5 + 5 * sin(j * 5) ** 2);
-            if (j % 2 === 1) {
-                drum(land, blue, x, 2, 8, 0.088, 4);
-                ball(land, cream, x, 4, 8, 0.473);
-            }
-        }
-        box(land, cream, 0, 0.045, 13 + 5.39 * b, 94, 0.041, 0.15);
+
+// Two lanes of the existing 9.9 m carriageway north of the castle. Distance
+// along the centreline, rather than a frame counter, keeps the convoy spaced.
+const radius=2.21, bend=PI*radius, speed=3.9;
+const names=["彩虹气球","向日葵","小火箭","棉花兔"];
+const clamp=T.MathUtils.clamp;
+function onRoad(f,d,west,east){
+    const length=east-west;
+    let x,z,yaw;
+    if(d<length){
+        x=east-d;z=-radius;yaw=PI;
+    }else if((d-=length)<bend){
+        yaw=PI+d/radius;x=west+radius*sin(yaw);z=radius*cos(yaw);
+    }else if((d-=bend)<length){
+        x=west+d;z=radius;yaw=0;
+    }else{
+        yaw=(d-length)/radius;x=east+radius*sin(yaw);z=radius*cos(yaw);
     }
-    for (let side of [-1, 1]) {
-        // Scalloped ribbons, frosted lanterns and pennants along the avenue.
-        for (let j = 0; j < 7; j++) {
-            const x = side * (7.4 + j * 4.8);
-            if (j > 0) {
-                for (let k = 0; k < 9; k++) {
-                    const u = k / 9,
-                        dx = x - side * 4.8 * u,
-                        h = 4.04 - 0.68 * sin(PI * u);
-                    rod(land, 0xb47943, [dx, h, 8], [dx - side * 0.534, 4.04 - 0.68 * sin((PI * (k + 1)) / 9), 8], 0.029);
-                    ball(land, k % 2 ? 0xffb537 : cream, dx, h - 0.12, 8, 0.128);
-                }
-            }
-            for (const y of [0.16, 1.43, 3.58, 4.49]) drum(land, cream, x, y, 8, 0.177, 0.14);
-            cone(land, blue, x, 4.64, 8, 0.46, 0.38);
-            ball(land, cream, x, 4.86, 8, 0.108);
-            box(land, blue, x + 0.62, 2.49, 8, 0.86, 1.69, 0.07);
-            partStar(land, x + 0.62, 2.64, 8.06, 0.22);
-        }
-        for (let j = 0; j < 36; j++) {
-            const a = (tau * j) / 36;
-            ball(land, 0xffc752, side * 16 + 6 * sin(a), 10 + 3 * cos(a), -12, 0.104);
-        }
-        for (let j = 0; j < 26; j++) {
-            const x = side * (5.71 + j * 0.89);
-            box(land, j % 2 ? 0xce8f70 : cream, x, 0.17, 7.09, 0.87, 0.31, 0.43);
-            box(land, j % 2 ? 0xce8f70 : cream, x, 0.17, 18.97, 0.87, 0.31, 0.43);
-        }
-        for (let j = 0; j < 9; j++) {
-            const x = side * (7 + j * 2.84),
-                z = -6 - Math.abs(sin(j)) * 6;
-            for (let k = 0; k < 3; k++)
-                cone(land, [0x15505b, 0x236b62, 0x368668][k], x, 3 + k * 1.73, z, 2.28 - 0.41 * k, 5.05);
+    f.rotation.y=yaw;
+    f.position.set(x,.104,linkZ+z);
+}
+function touches(f,x,z,pad){
+    const u=x-f.position.x,v=z-f.position.z,a=f.rotation.y;
+    return Math.abs(u*cos(a)-v*sin(a))<2.78+pad &&
+        Math.abs(u*sin(a)+v*cos(a))<1.82+pad;
+}
+
+export function festival(outside){
+    const root=group(outside);
+    root.name="风铃公路 · 花车巡游";
+    const floats=names.map((name,i)=>{
+        const f=float(root,i);
+        f.name=name;
+        return f;
+    });
+    // Mark the north pavement without adding posts to the crossing.
+    const verge=group(root);
+    for(let i=-21;i<=21;i++){
+        box(verge, i%2?0xffdda4:0xffecc2,i,.012,linkZ-6.21,.998,.047,2.53);
+        box(verge,paint[(i+21)%5],i,.05,linkZ-5.02,.98,.087,.145);
+        if(i%4===0){
+            const tile=group(verge,i,.04,linkZ-7.08);
+            tile.rotation.x=-PI/2;tile.scale.z=.064;
+            flower(tile,0,0,0,paint[(i+21)%5],.22);
+            instanceParts(tile);
         }
     }
-    for (let j = 0; j < 60; j++) {
-            const z = 10 + (j % 5) * 1.52;
-            box(land, paint[j % 5], ((j * 11) % 47) - 23, 0.059, z, 0.19, 0.014, 0.108).rotation.y = j * 3;
-        }
-    const floats=Array.from({length:4},(_,i)=>float(scene,i));
-    for(let i=0;i<54;i++){
-        const a=i*tau/54;
-        // Rosette paving and small lamps at the foot of the castle.
-        box(land,i%2?cream:paint[2],3.53*sin(a),.052,12.9+3.53*cos(a),.254,.023,.57).rotation.y=a;
-        if(i%3===0)ball(land,paint[i%5],4.144*sin(a),.064,12.9+4.144*cos(a),.12,.025,.12);
+    instanceParts(verge);
+    let west=-23,east=23,lap=0,phase=0,hold=0,riding=null,leaving=false;
+    let team=[],stop=null,brake=0;
+    function place(){
+        floats.forEach((f,i)=>onRoad(f,(phase+i*lap/4)%lap,west,east));
     }
-    for(const b of [-1,1]){
-        for(let i=0;i<11;i++){
-            const x=b*(5.3+2.4*i);
-            for(let j=0;j<3;j++){
-                const y=1.36+.38*cos(i*1.3+j);
-                drum(land,blue,x+j*.339,y*.5,5.112,.061,y);
-                ball(land,cream,x+j*.339,y,5.112,.141);
+    // A car left in the avenue keeps its parking place. Turn back before it.
+    function route(car){
+        const occupied=car && Math.abs(car.z-linkZ)<9 && Math.abs(car.x)<32;
+        const l=occupied&&car.x<=0?Math.max(-23,car.x+9):-23;
+        const r=occupied&&car.x>0?Math.min(23,car.x-9):23;
+        if(l===west&&r===east&&lap)return;
+        west=l;east=r;
+        lap=2*(east-west+bend);
+        phase=(east-west)*.56;
+        place();
+    }
+    route(null);
+    function blocked(x,z,pad=.4){
+        return root.visible && Math.abs(z-linkZ)<6 && floats.some(f=>touches(f,x,z,pad));
+    }
+    function curb(p){
+        return p.x>=west+1 && p.x<=east-1 && Math.abs(p.x)<=21 &&
+            Math.abs(p.z-linkZ)>=5 && Math.abs(p.z-linkZ)<=8.5;
+    }
+    function nearby(p){
+        if(!curb(p))return null;
+        return floats.find(f=>Math.abs(f.position.x-p.x)<3.25 &&
+            Math.sign(f.position.z-linkZ)===Math.sign(p.z-linkZ) && Math.abs(sin(f.rotation.y))<.04);
+    }
+    function watch(){
+        // Meet a passing float on the pavement, never move the convoy.
+        const candidates=floats.filter(f=>f.position.z<linkZ&&Math.abs(sin(f.rotation.y))<.04);
+        const f=candidates.sort((a,b)=>Math.abs(a.position.x+5)-Math.abs(b.position.x+5))[0];
+        const x=clamp(f.position.x-1.45,Math.max(-20,west+1),Math.min(20,east-1));
+        hold=2.8;
+        return {x,z:linkZ-6.05};
+    }
+    function board(f,people){
+        if(riding||!floats.includes(f))return false;
+        riding=f;hold=.85;leaving=false;
+        clearSteps(f);
+        team=people.map(({actor,id},i)=>{
+            const parent=actor.root.parent,slot=row(people,i);
+            const [x,z]=seat(slot),y=slot>1?1.79:1.4;
+            support(f,i,id,x,y,z,.89);
+            sit(actor,id,f,x,y,z);
+            actor.root.visible=true;
+            return {actor,id,parent};
+        });
+        return true;
+    }
+    function release(){
+        const q=stop;
+        for(const {actor,parent} of team)parent.add(actor.root);
+        clearSteps(riding);
+        riding=null;team=[];leaving=false;hold=2.5;stop=null;
+        return q;
+    }
+    // Reserve a straight, walkable stretch of verge before braking. The exit
+    // point is ahead of the current wheelbase, never on the inside of a bend.
+    function planExit(clear){
+        const side=cos(riding.rotation.y);
+        if(Math.abs(side)<.99999)return;
+        const x=riding.position.x+side*1.6,z=linkZ+side*6.05;
+        if(x<west+1||x>east-1||Math.abs(x)>20)return;
+        // Behind the castle only a few gaps between the gardens can fit
+        // the entire party and a spectator camera.
+        if(side>0&&(x<7||x>15))return;
+        for(const dx of [-1.6,-.8,0,.8,1.6])for(const dz of [0,.95,1.86])
+            if(!clear(x+dx,z+side*dz)||!townClear(x+dx,z+side*dz,.38))return;
+        stop={x,z};brake=1.6;
+    }
+    function tick(dt,walkers,clear){
+        // Give spectators a broad boarding window even on slower devices.
+        const passing=walkers.length&&nearby(walkers[0]);
+        if(hold>0){hold=Math.max(0,hold-dt);return;}
+        // Small sweeps prevent a slow frame tunnelling through a pedestrian.
+        while(dt>1e-6){
+            if(leaving&&!stop)planExit(clear);
+            const h=Math.min(.05,dt),old=phase;
+            const turn=Math.abs(sin((riding||floats[0]).rotation.y));
+            const step=stop?Math.min(brake,h*Math.sqrt(9*brake)):h*(passing?1.04:speed)/(1+.84*turn);
+            phase=(phase+step)%lap;
+            place();
+            if(walkers.some(p=>blocked(p.x,p.z,.51))){
+                phase=old;place();return;
             }
+            if(stop && (brake-=step)<.0001)return release();
+            dt-=h;
         }
     }
-    instanceParts(land);
-    return {
-        scene, land, rig, kind:"parade",
-        start(team) {
-            clearSteps(floats[0]);
-            team.forEach(({actor,id},i)=>{
-                const slot=row(team,i),[x,z]=seat(slot),y=slot>1?1.79:1.4;
-                support(floats[0],i,id,x,y,z,.89);
-                sit(actor,id,floats[0],x,y,z);
-            });
-        },
-        frame(o) {
-            const {camera:cam,t}=o,tall=cam.aspect<.84;
-            floats.forEach((f, i) => {
-                const a = ((t - 1.7) * tau) / 27 + (i * PI) / 2;
-                f.position.set(14.6 * sin(a), 0.027, 13 + 3.25 * cos(a));
-                f.rotation.y = 0.16 * cos(a);
-            });
-            const { x, z } = floats[0].position;
-            // Avoid other floats crossing the portrait camera.
-            for (const f of floats) f.visible = !o.view || f === floats[0];
-            const j = o.view ? x : tall ? x * 0.79 : x*.59;
-            cam.position.set(
-                j + Math.sin(o.yaw) * 4,
-                o.view ? 4.46 : 6.91,
-                (o.view ? z : 13) + (o.view ? 7.97 : tall ? 20.3 : 18) * T.MathUtils.clamp(o.zoom, 0.93, 1.37),
-            );
-            cam.lookAt(j, o.view ? 2.12 : 4.24, o.view ? z : 13);
-            cam.updateMatrixWorld();
-            return [
-                "切换镜头跟随六一的花车",
-                "鲜花与气球",
-                t >= 34,
-            ];
-        },
+    function camera(eye,aim,aspect,yaw,tilt,zoom,close){
+        const p=riding.position,a=riding.rotation.y;
+        const d=(close?(aspect<.85?8.25:6.4):(aspect<.85?11.9:10.8))*clamp(zoom,.84,1.32);
+        const angle=a+clamp(yaw,-1.19,1.19)+(close?0:.49);
+        const lift=clamp(tilt+(close?.045:.26),.22,1.1);
+        aim.set(p.x,close?2.13:1.86,p.z);
+        eye.set(p.x+d*sin(angle)*cos(lift),aim.y+d*sin(lift),p.z+d*cos(angle)*cos(lift));
+        // The south lane is tight against the castle, houses and trees.
+        // Raise the camera instead of passing through the skyline.
+        const tree=Math.min(Math.abs(eye.x+14),Math.abs(eye.x-2),Math.abs(eye.x+19));
+        const edge=linkZ+5.16-1.8*(1-T.MathUtils.smoothstep(tree,1.7,5.3));
+        if(eye.z>edge){
+            const over=eye.z-edge;
+            eye.y=Math.hypot(eye.y,over+2);
+            eye.z=edge;
+            eye.x+=cos(angle)*over*.52;
+        }
+    }
+    return {root,floats,route,blocked,curb,nearby,watch,board,tick,camera,
+        get riding(){return riding;},get leaving(){return leaving;},
+        requestExit(){if(riding){leaving=true;hold=0;}},
+        pose(i,t){return {outing:true,wave:sin(t*2+i*1.8)>.03,look:.35*sin(t*1.2+i*1.35)};}
     };
 }

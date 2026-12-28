@@ -588,6 +588,21 @@ function buildBuildings(outside, kit, glowing, planks) {
     door(castle,0,.13,4.51,1.67,2.72);
     mesh(castle,heart(.251),gilt,0,3.36,4.578,1,1,1);
     for(let i=0;i<3;i++)stone(i%2?0xd9a58a:ivory,0,.057+i*.048,5.14-i*.21,2.71-i*.24,.117,.39);
+    // The rear facade is seen from the north pavement and the passing floats.
+    const gallery=group(castle,0,0,-4.26);
+    gallery.rotation.y=Math.PI;
+    for(const x of [-3,-1.5,0,1.5,3]){
+        archWindow(gallery,x,1.29,0,.91,1.95);
+        mesh(gallery, "box", ivory,x,1.04,.03,1.32,.19,.26);
+        for(let i=-2;i<=2;i++)mesh(gallery,"sphere",i%2?0xe75779:0xffbc48,
+            x+i*.22,1.225,.151,.144,.132,.135);
+    }
+    for(const x of [-1.52,0,1.52])heartWindow(gallery,x,7,-1.16,.55);
+    for(let i=-5;i<=5;i++){
+        stone(ivory,i*.738,5.53,-4.07,.41,.47,.43);
+        stone(gilt,i*.738,5.8,-4.07,.45,.09,.46);
+    }
+    instanceParts(gallery);
     instanceParts(castle);
     const tree = group(outside, treehouse.x, 0, treehouse.z);
     const bark = paperTexture(random, "#785c48");

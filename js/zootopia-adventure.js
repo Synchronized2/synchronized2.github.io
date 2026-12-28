@@ -1500,7 +1500,6 @@ export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t,
             ride.walk ? "walk" : {
                 outing:true, still:ride.standing,
                 driver:ride.kind==="kart" || ride.kind==="bump" || (ride.kind==="safari"&&i===0),
-                wave:ride.kind==="parade" && sin(t*1.9+i*1.7)>.04,
                 turning:ride.kind==="kart"||ride.kind==="bump" ? (i?.36*sin(t*2+i):x) : x*.52,
                 look:ride.kind==="safari" ? -.75*cos(PI*(t*2.35-5)/10) : .26*sin(t*.83+i*2),
                 brace:Math.max(0,ride.rig.rotation.x)

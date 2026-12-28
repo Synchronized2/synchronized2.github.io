@@ -7,7 +7,7 @@ import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=13";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=38";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=39";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -172,7 +172,9 @@ async function begin() {
         // The game still runs in a browsing session without persistent storage.
     }
 
-    const formation = createFormation((x,z)=>canWalk(x,z)&&!trip?.aroundCar(x,z),walkHeight);
+    let parade, paradeLoad, paradeRetry=0, waiting=false, watchingStreet=false, familyCamera=false;
+    const pavementClear=(x,z)=>canWalk(x,z)&&!trip?.aroundCar(x,z)&&!parade?.blocked(x,z);
+    const formation = createFormation(pavementClear,walkHeight);
     let mode = "intro";
     let drag = null;
     let wideOverview = false;
@@ -455,13 +457,13 @@ async function begin() {
     // Long transfers (map travel, returning from a ride or joining the group)
     // must never interpolate a person across a lake or through a building.
     function moveResidentTo(actor, x, z, speed, dt) {
-        if (!canWalk(x,z)) return false;
+        if (!pavementClear(x,z)) return false;
         const p = actor.position;
         const amount = 1 - Math.exp(-speed*dt);
         const dx = x-p.x, dz = z-p.z;
         const travel = Math.hypot(dx,dz);
         const nx = p.x + dx*amount, nz = p.z + dz*amount;
-        if (travel > 5 || !canWalk(nx,nz)) p.set(x,walkHeight(x,z),z);
+        if (travel > 5 || !pavementClear(nx,nz)) p.set(x,walkHeight(x,z),z);
         else p.set(nx,walkHeight(nx,nz),nz);
         return travel > .42;
     }
@@ -521,7 +523,7 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
-    const warmTravel=()=>import("./zootopia-trip.js?v=7");
+    const warmTravel=()=>import("./zootopia-trip.js?v=8");
     function prepareRoads(){
         return preparing??=warmTravel().then(({createTrip})=>{
             trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -555,7 +557,8 @@ async function begin() {
         world.outside.visible=true;
         walkYaw=player.rotation.y;
         jump.height=perch=sway=turning=0;
-        mode="walk";park.classList.remove("on-trip","in-show","in-adventure");
+        mode="walk";park.classList.remove("on-trip","in-adventure");
+        parade?.route(trip.parkedAt);
         get("map").textContent="地图";
         get("travel").textContent="家庭汽车";
         clearInput();orientCamera();
@@ -575,7 +578,7 @@ async function begin() {
         }
         loadingTrip=true;
         openPanel(null);
-        if(!trip)notice(id==="parade"?"正在布置城堡舞台…":"正在准备旅行…",12);
+        if(!trip)notice("正在准备旅行…",12);
         try {
             await prepareRoads();
             if(mode!=="walk"||room||jump.progress<1||treehouse?.active)return;
@@ -587,7 +590,8 @@ async function begin() {
             get("travel").textContent="开回树屋";
             get("status").hidden=true;
             if(!trip.enter(id,followedResidents())){returnFromTrip();return;}
-            park.classList.toggle("in-show",trip.performance);
+            watchingStreet=waiting=false;
+            if(parade)parade.root.visible=false;
             updateInterface();resize();
         } catch(error) {
             console.error(error);
@@ -602,7 +606,83 @@ async function begin() {
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
+    function prepareParade(){
+        return paradeLoad??=import("./zootopia-festival.js?v=4").then(({festival})=>{
+            parade=festival(world.outside);
+            parade.route(trip?.parkedAt);
+            parade.root.visible=mode!=="trip";
+            return parade;
+        }).catch(error=>{paradeLoad=null;paradeRetry=activeTime+12;throw error;});
+    }
+    function paradeStop(q){
+        clearInput();
+        mode="walk";
+        park.classList.remove("on-float");
+        for(const r of world.residents)if(r.attachedRide==="parade"){
+            r.attached=false;r.attachedRide=null;r.seatIndex=null;r.followState="following";
+        }
+        jump.progress=1;
+        treeJump=null;
+        jump.height=jump.landing=perch=sway=turning=0;
+        player.position.set(q.x,walkHeight(q.x,q.z),q.z);
+        orientCamera();
+        cameraYaw=q.z<-19.5?Math.PI-.105:0;
+        walkYaw=q.z<-19.5?0:Math.PI;
+        player.rotation.set(0,walkYaw,0);
+        tilt=.235;watchingStreet=true;
+        regroup();
+        for(const r of followedResidents())r.actor.root.rotation.y=walkYaw;
+        updateFieldOfView();updateCamera(1,true);updateInterface();
+    }
+    get("parade").onclick=async()=>{
+        if(startButton.disabled||loadingTrip)return;
+        if(mode==="intro")start();
+        if(mode!=="walk"||room){notice("先回到小镇再去看花车吧。");return;}
+        const button=get("parade");
+        button.disabled=true;
+        try{
+            await prepareParade();
+            if(mapPanel.hidden||mode!=="walk"||room)return;
+            openPanel(null);
+            parade.root.visible=true;
+            paradeStop(parade.watch());
+            notice("可以在路边看，也可以上车一起巡游。",2.2);
+        }catch(e){console.error(e);openPanel(null);notice("花车加载失败，请再试一次。");}
+        finally{button.disabled=false;}
+    };
+    function boardFloat(f){
+        const guests=followedResidents();
+        if(!parade.board(f,[{id:"boy",actor:world.player},...guests]))return;
+        guests.forEach((r,i)=>{
+            r.attached=true;r.attachedRide="parade";r.followState="riding";r.seatIndex=i+1;
+        });
+        clearInput();mode="parade";park.classList.add("on-float");
+        orientCamera();cameraYaw=0;tilt=.31;familyCamera=false;
+        sway=turning=0;
+        get("status").hidden=true;
+        updateFieldOfView();updateCamera(1,true);updateInterface();
+    }
+    function streetTick(dt){
+        if(!parade||room)return;
+        const p=player.position;
+        parade.root.visible=mode!=="walk"||Math.abs(p.x)<68&&Math.abs(p.z+19.5)<56;
+        if(!parade.root.visible)return;
+        const walkers=mode==="walk"?[p,...world.residents.map(r=>r.actor.root.position)]:[];
+        const step=watchingStreet&&!waiting?Math.min(.32,dt):dt;
+        const q=parade.tick(step,walkers,pavementClear);
+        if(q){
+            paradeStop(q);
+            notice("花车停稳了，继续逛小镇吧！");
+        }else if(waiting){
+            if(mode!=="walk"||!parade.curb(p)||jump.progress<1)waiting=false;
+            else {
+                const f=parade.nearby(p);
+                if(f&&Math.abs(f.position.x-p.x)<1.28)boardFloat(f);
+            }
+        }
+    }
     function orientCamera(destination) {
+        watchingStreet=waiting=false;
         castlePortrait=false;
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
             mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? (outing.guests.length ? 0 : -.19) : arrivalYaw[destination] ?? .045;
@@ -641,7 +721,7 @@ async function begin() {
         orientCamera();
         notice("点家庭汽车，可以带家人开车去露营和恐龙岛。", 4);
         if(!navigator.connection?.saveData){
-            const warm=()=>warmTravel().catch(()=>{});
+            const warm=()=>warmTravel().then(()=>prepareParade()).catch(()=>{});
             if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:4000});
             else setTimeout(warm,1800);
         }
@@ -666,6 +746,8 @@ async function begin() {
     });
     familyButtons.forEach(button => button.addEventListener("click", () => toggleFamilyResident(button.dataset.resident)));
     get("center").addEventListener("click", () => {
+        if(mode==="parade"){cameraYaw=0;tilt=.31;zoom=1;return;}
+        if(watchingStreet){cameraYaw=player.position.z<-19.5?Math.PI-.105:0;tilt=.235;zoom=1;return;}
         if (mode==="towerDeck") setPlan(false);
         if (mode==="glide") frontView=false;
         orientCamera();
@@ -1173,6 +1255,14 @@ async function begin() {
     function interact() {
         if(mode==="trip"){trip.action();return;}
         if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
+        if(mode==="parade"){parade.requestExit();updateInterface();return;}
+        if(mode==="walk"&&!room&&jump.progress===1&&parade?.curb(player.position)){
+            const f=parade.nearby(player.position);
+            if(waiting){waiting=false;updateInterface();}
+            else if(f)boardFloat(f);
+            else{waiting=true;updateInterface();}
+            return;
+        }
         if (mode === "fishing") { fishing.action(); return; }
         if (mode === "dive") { leaveLake(); return; }
         if (mode === "tower") {
@@ -1307,6 +1397,9 @@ async function begin() {
     }
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
+        if(mode==="parade"){
+            familyCamera=!familyCamera;tilt=.31;cameraYaw=0;zoom=1;updateInterface();return;
+        }
         if(mode==="walk" && hint==="castle") {
             castlePortrait=!castlePortrait;
             zoom=1;cameraYaw=castlePortrait?(weatherIndex===2?0:.22):.045;tilt=castlePortrait?.26:.094;
@@ -1378,6 +1471,7 @@ async function begin() {
             return nearChime ? "chime" : null;
         }
         const { x, z } = player.position;
+        if(parade?.curb(player.position))return "parade";
         if (atBerth(x, z)) return "dock";
         if (Math.abs(x - airfield.parkX) < 2.75 && Math.abs(z - airfield.runwayZ) < 2.60) return "airfield";
         let best = 1.78, id = null;
@@ -1415,7 +1509,9 @@ async function begin() {
         if (nearLake && !hint) hint = "fishing";
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
-        const action = mode === "glide" ? "★ 星环 "+glide.score+" / "+glide.total : mode === "tower" ? (towerProgress < 1 ?
+        const action = mode==="parade" ? (parade.leaving?"正在靠边…":"停车下车") :
+            hint==="parade" ? (waiting?"取消候车":parade.nearby(player.position)?(followers.size?"一起上花车":"上花车"):"招手上车") :
+            mode === "glide" ? "★ 星环 "+glide.score+" / "+glide.total : mode === "tower" ? (towerProgress < 1 ?
             "电梯上行 · 第 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" : "离开 98 层观景台") :
             mode === "towerDeck" ? (outing.guests.length ? "一起滑翔" : "展开滑翔翼") : mode === "flight" ? flightActions[flight.phase] :
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
@@ -1429,14 +1525,14 @@ async function begin() {
         if (action !== lastAction) {
             actionButton.textContent = action;
             actionButton.hidden = !action || hint === "fishing" || hint === "dive" || hint === "resident";
-            actionButton.disabled = mode === "glide" || (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
+            actionButton.disabled = mode==="parade"&&parade.leaving || mode === "glide" || (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
         get("burst").hidden=mode!=="walk"||!!room||weatherIndex!==2||hint!=="castle"||sky.night<.65;
         viewButton.hidden = (mode === "intro" || (mode === "walk" && hint!=="castle") || mode === "fishing" || (mode === "tower" && !outing.guests.length));
         get("pack").hidden = mode !== "fishing";
-        const viewText = mode==="walk" && hint==="castle" ? (castlePortrait?"回到六一":weatherIndex===2?"看烟花":"城堡全景") : mode==="towerDeck" ? (overview ? "回到六一" : "户型全景") :
+        const viewText = mode==="parade" ? (familyCamera?"看街景":"看家人") : mode==="walk" && hint==="castle" ? (castlePortrait?"回到六一":weatherIndex===2?"看烟花":"城堡全景") : mode==="towerDeck" ? (overview ? "回到六一" : "户型全景") :
             mode==="glide" ? (frontView ? "看前方" : outing.guests.length ? "看家人" : "看六一") : mode === "tower" ? (passenger ? "看家人" : "看风景") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
@@ -1458,8 +1554,10 @@ async function begin() {
         jumpButton.hidden = panelOpen || mode !== "walk" || roomSeated;
         get("keys").hidden = mode === "intro";
         if (mode === "walk") {
-            const text = nearLake ? "F 钓鱼　·　V 水下探险　·　E 互动　·　拖动观察" : walkKeys;
+            const text = hint==="parade" ? "E 上花车　·　走动继续逛小镇" : nearLake ? "F 钓鱼　·　V 水下探险　·　E 互动　·　拖动观察" : walkKeys;
             if (get("keys").textContent !== text) get("keys").textContent = text;
+        } else if(mode==="parade"){
+            get("keys").textContent="拖动观察街景　·　E 靠边下车";
         } else if (mode === "tower") {
             get("keys").textContent = "电梯上行中　·　拖动观察园区　·　到达后可自由行走";
         } else if (mode === "towerDeck") {
@@ -1471,7 +1569,8 @@ async function begin() {
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
             mode === "tower" || mode === "towerDeck" ? places.tower.name : mode === "glide" ? "中央天际塔 · 滑翔下降" :
             places[room || hint || mode]?.name ?? (mode === "boat" ? places.dock.name : "石桥小镇");
-        const location = mode === "dive" ? "水深 " + dive.depth + " 米" : mode === "fishing" ? fishing.status :
+        const location = mode==="parade"?parade.riding.name+" · "+(followers.size+1)+" 人巡游":
+            hint==="parade"?(waiting?"花车巡游 · 等候下一辆":"花车巡游 · 观赏区"):mode === "dive" ? "水深 " + dive.depth + " 米" : mode === "fishing" ? fishing.status :
             mode === "intro" && wideOverview ? "游乐岛全景" :
             mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
             mode === "tower" ? "电梯高度 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" :
@@ -1512,7 +1611,8 @@ async function begin() {
         if (event.key === "Escape") {
             if(mode==="trip"){trip.panel();return;}
             if (mapPanel.hidden && guide.hidden) {
-                if (overview) setPlan(false);
+                if(mode==="parade")parade.requestExit();
+                else if (overview) setPlan(false);
                 else if (mode === "towerDeck") leaveTower();
                 else if (mode === "glide") notice("滑翔翼正在下降，请先安全落地。", 2.4);
                 else if (mode === "tower") notice("电梯正在上行，到达 98 层后按 E 滑翔。", 3);
@@ -1650,7 +1750,7 @@ async function begin() {
             const local = x - roomData.room.position.x;
             return castleClear(local,z) ? .045 : null;
         } : (x, z, height) => {
-            if(trip?.aroundCar(x,z))return null;
+            if(trip?.aroundCar(x,z)||parade?.blocked(x,z))return null;
             if (treeJump) {
                 if (!canWalk(x, z)) return null;
                 if (treeJump.clearedRail || height >= treeJump.startHeight + .91) return height;
@@ -1838,7 +1938,18 @@ async function begin() {
         }
         player.getWorldPosition(anchor);
         if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
-        if(castlePortrait && mode==="walk" && !room && Math.hypot(anchor.x+5,anchor.z+2.6)<1.78) {
+        if(mode==="parade"){
+            parade.camera(wanted,look,camera.aspect,cameraYaw,tilt,zoom,familyCamera);
+        }else if(watchingStreet&&mode==="walk"&&!room){
+            const d=(camera.aspect<.85?10.35:8.35)*zoom;
+            const side=anchor.z<-19.5?-1:1;
+            look.set(anchor.x,1.67,anchor.z-side*2.77);
+            wanted.set(look.x+d*Math.sin(cameraYaw),look.y+d*(Math.sin(tilt)+.15),look.z+d*Math.cos(cameraYaw));
+            if(side>0&&wanted.z>-9.85){
+                wanted.y+=wanted.z+9.85;
+                wanted.z=-9.85;
+            }
+        }else if(castlePortrait && mode==="walk" && !room && Math.hypot(anchor.x+5,anchor.z+2.6)<1.78) {
             const night=weatherIndex===2;
             const d=Math.max(21,(night?camera.aspect<.85?40:46:34)*zoom);
             look.set(-5,night?13.85:9.42,-8);
@@ -1996,7 +2107,7 @@ async function begin() {
                 }
             }
         }
-        const blend = snap || mode==="tower" || mode==="glide" || overview || passenger || mode==="park" ? 1 : 1-Math.exp(-dt*12);
+        const blend = snap || mode==="parade" || mode==="tower" || mode==="glide" || overview || passenger || mode==="park" ? 1 : 1-Math.exp(-dt*12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
@@ -2090,7 +2201,7 @@ async function begin() {
         const portrait = camera.aspect < .85;
         const rideView = passenger && ["park", "wheel", "flight", "carousel"].includes(mode);
         const groupView = outing.guests.length && (mode==="glide" || mode==="towerDeck" || mode==="dive" || mode==="fishing" || room);
-        camera.fov = mode==="trip" ? (portrait?72:55) : groupView ? (portrait ? 75 : 59) : rideView ? (portrait ? 82 : 69) : portrait ? (room ? 71 : 58) : (room ? 61 : 47);
+        camera.fov = mode==="trip"||mode==="parade" ? (portrait?72:55) : groupView ? (portrait ? 75 : 59) : rideView ? (portrait ? 82 : 69) : portrait ? (room ? 71 : 58) : (room ? 61 : 47);
         camera.updateProjectionMatrix();
     }
     let introControls = [];
@@ -2263,10 +2374,14 @@ async function begin() {
             finishFrame(activeDt);
             return;
         }
+        if(!parade&&!paradeLoad&&!room&&mode==="walk"&&Math.abs(player.position.z+19.5)<19&&activeTime>paradeRetry)
+            prepareParade().catch(()=>{});
+        streetTick(rideDt);
         if (mode === "walk") {
             const moveX = horizontal || stick.horizontal;
             const moveZ = forward || stick.forward;
             if(castlePortrait && (moveX||moveZ||jump.progress<1))orientCamera("castle");
+            if(watchingStreet&&(moveX||moveZ||jump.progress<1))watchingStreet=false;
             if (treeJump) updateTreeJump(dt, moveX, moveZ);
             else updateWalking(dt, moveX, moveZ);
             if(!room && player.position.x>45&&!preparing)prepareRoads().catch(()=>{});
@@ -2365,7 +2480,7 @@ async function begin() {
             room ? roomSeated : mode !== "walk" && mode !== "tower" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, room ? "indoors" :
-                castlePortrait&&weatherIndex===2?{outing:true,still:true}:mode);
+                mode==="parade"?parade.pose(0,elapsed):watchingStreet||castlePortrait&&weatherIndex===2?{outing:true,still:true}:mode);
         if (household.active) household.tick(Math.min(2,frameTime),elapsed);
         else if (room || mode==="towerDeck") outing.indoors(!!room,roomSeated,walkYaw,elapsed,dt);
         if (!room) {
@@ -2388,7 +2503,8 @@ async function begin() {
                     continue;
                 }
                 if (mode !== "walk") {
-                    resident.actor.animate(elapsed, dt, 0, resident.attached, 0, null, 0, resident.attachedRide);
+                    resident.actor.animate(elapsed,dt,0,resident.attached,0,null,0,
+                        resident.attachedRide==="parade"?parade.pose(i+1,elapsed):resident.attachedRide);
                     continue;
                 }
                 if (!resident.attached) resident.safeGroundPosition = { x: actor.position.x, z: actor.position.z };
@@ -2396,8 +2512,8 @@ async function begin() {
                     resident.returning = false;
                     resident.followState = "following";
                     const moved = formation.follow(resident,party,player.position,dt);
-                    const watching=castlePortrait&&weatherIndex===2;
-                    const face=watching?Math.PI:Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
+                    const watching=watchingStreet||castlePortrait&&weatherIndex===2;
+                    const face=watchingStreet?walkYaw:watching?Math.PI:Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
                     resident.actor.animate(elapsed,dt,moved?.64:.08,false,0,null,0,

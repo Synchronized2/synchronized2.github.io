@@ -3,9 +3,7 @@ import {createFormation} from "./zootopia-party.js?v=3";
 import {instanceParts} from "./zootopia-art.js?v=3";
 import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=5";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=6";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=4";
-import {festival} from "./zootopia-festival.js?v=3";
-const shows={parade:["castle","花车巡游"]};
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=5";
 const trails={...activities,...gates};
 const T=window.THREE;
 const {PI,sin,cos,hypot,abs}=Math;
@@ -87,7 +85,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(id==="dino")dino??=buildDino(pads.dino);
     }
     function startRide(id){
-        if(!rides.has(id))rides.set(id,shows[id]?festival(world):buildAdventure(id));
+        if(!rides.has(id))rides.set(id,buildAdventure(id));
         ride=rides.get(id);
         focus=id;done=false;rideTime=0;
         phase="adventure";poseReset();
@@ -159,7 +157,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         get("pack").hidden=!!ride||rafting;
         get("solar").hidden=!ride||!["moon","city"].includes(focus);
         if(ride){
-            write(get("go"),shows[focus]?"回到小镇":done?"回到步道":"结束游玩");
+            write(get("go"),done?"回到步道":"结束游玩");
             get("go").disabled=false;
             for(const key of ["swap","awning","dest","cancel","pins"])get(key).hidden=true;
             get("look").hidden=!!ride.walk;
@@ -378,7 +376,6 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     }
     function action() {
         if(!active||!get("panel").hidden)return;
-        if(ride&&shows[focus]){exit?.();return;}
         if(phase==="drive")disembark();
         else if(phase==="picnic")board();
         else if(ride||phase==="river"||job?.finished)back();
@@ -493,7 +490,6 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         active=true;get("ui").hidden=false;land.visible=true;
         if(river)river.g.visible=false;
         phase="foot";zone=locate(root.position);
-        if(shows[id]){startRide(id);return true;}
         if(gates[id]||id==="raft"){visit(id);beginTask(id);return true;}
         if(id==="walk"){scatter(root.position.x,root.position.z,root.rotation.y+PI);return true;}
         if(!board()){leave();return false;}
@@ -515,7 +511,6 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         get("ui").hidden=get("panel").hidden=true;
     }
     function panel() {
-        if(ride&&shows[focus]){action();return;}
         const pos=ride?spots[focus]:phase==="river"?pads.dino:phase==="foot"||phase==="task"?root.position:car.root.position;
         get("marker").setAttribute("cx",clamp(54+pos.x*.463,9,311));
         get("marker").setAttribute("cy",clamp(75+pos.z*.43,8,143));
@@ -617,7 +612,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
                 state=stepAdventure(ride,people,camera,done?0:dt/steps,x,y,yaw,pitch,zoom,rideTime,view);
                 done=done||state[2];
             }
-            write(document.getElementById("zoo-place"),(shows[focus]||trails[focus])[1]+" · "+(done?"结束啦":state[1]));
+            write(document.getElementById("zoo-place"),trails[focus][1]+" · "+(done?"结束啦":state[1]));
             write(document.getElementById("zoo-keys"),done?"全家游玩完成！":state[0]);
             hud();return;
         }
@@ -682,10 +677,9 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         for(const prop of gear)prop.g.visible=false;
     }
     return {scene,enter,leave,tick,action,panel,routeTo,outside,aroundCar,
-        get performance(){return !!ride&&!!shows[focus];},
         get rideScene(){return ride?.scene;},
         get position(){return phase==="drive"||phase==="picnic"?car.root.position:root.position;},
-        get car(){return car.root;},get phase(){return phase;},
+        get parkedAt(){return parked?car.root.position:null;},get car(){return car.root;},get phase(){return phase;},
         get onRiver(){return phase==="river";},
         get auto(){return target;},drivable,pass,get paused(){return !get("panel").hidden;}};
 }
