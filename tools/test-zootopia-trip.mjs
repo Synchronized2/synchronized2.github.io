@@ -85,3 +85,46 @@ for(let mask=0;mask<8;mask++){
 const bag=loadPack();
 assert.equal(bag.meals,8);assert.equal(bag.babies,8);assert.equal(bag.wood,35);
 console.log("Twin islands: 6144 road samples, 8 family combinations, 10 activities, backpack and return passed.");
+
+// Transform the production GLB vertices with the actual seated skeleton.
+// The cabin floor and the front edge of a bench must not cut into shoes.
+const {readFileSync}=await import("node:fs");
+const {parseBoy,boyAnimator}=await import("../js/zootopia-boy.js");
+const {sit,seat,vehicle}=await import("../js/zootopia-isles.js");
+const {buildRiver}=await import("../js/zootopia-trails.js");
+const scene=new THREE.Scene();
+const car=vehicle(scene,false),raft=buildRiver(scene);
+const pos=new THREE.Vector3();
+const models=["boy","father","mother","sister"];
+for(const [i,id] of models.entries()){
+    const bytes=readFileSync(new URL("../models/characterkit-"+id+".glb",import.meta.url));
+    const model=parseBoy(new Uint8Array(bytes).buffer);
+    const pose=boyAnimator(model);
+    const actor={root:new THREE.Group()};
+    actor.root.add(model.root);
+    actor.root.scale.setScalar([1.2,1.8,1.6,.8][i]/model.height);
+    const [x,z]=seat(i);
+    for(const afloat of [true,false]){
+        const base=afloat?raft.boat:car.root;
+        const height=afloat?.542:.996+(i>=2?.18:0)+(id==="sister"?.29:id==="boy"?.085:0);
+        sit(actor,id,base,x,height,z);
+        pose(.1,.1,0,true,0,null,"trip");
+        scene.updateMatrixWorld(true);
+        const local=base.matrixWorld.clone().invert();
+        let lowest=Infinity,front=Infinity;
+        actor.root.traverse(o=>{
+            if(!o.isSkinnedMesh)return;
+            o.skeleton.update();
+            for(let j=0;j<o.geometry.attributes.position.count;j++){
+                pos.fromBufferAttribute(o.geometry.attributes.position,j);
+                o.boneTransform(j,pos);
+                pos.applyMatrix4(o.matrixWorld).applyMatrix4(local);
+                lowest=Math.min(lowest,pos.y);
+                if(pos.y<height-.018)front=Math.min(front,pos.z-z);
+            }
+        });
+        assert.ok(Number.isFinite(lowest)&&lowest>(afloat?.122:.585),id+" shoes below floor "+lowest);
+        assert.ok(front>.09,id+" shins cut through seat "+front);
+    }
+}
+console.log("All four seated GLBs clear vehicle and raft footwells.");

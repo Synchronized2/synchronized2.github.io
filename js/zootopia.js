@@ -526,7 +526,7 @@ async function begin() {
         openPanel(null);
         notice("正在准备双岛自驾游…",12);
         try {
-            const {createTrip}=await import("./zootopia-trip.js?v=1");
+            const {createTrip}=await import("./zootopia-trip.js?v=2");
             if(mode!=="walk"||room||jump.progress<1||treehouse?.active)return;
             openPanel(null);
             trip??=createTrip({camera,world,notice,stamp,reset:tripView,exit:returnFromTrip});

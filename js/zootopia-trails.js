@@ -1,4 +1,4 @@
-import {group,part,box,ball,cone,drum,rod,pine,tau} from "./zootopia-isles.js?v=1";
+import {group,part,box,ball,cone,drum,rod,pine,tau} from "./zootopia-isles.js?v=2";
 import {instanceParts} from "./zootopia-art.js?v=3";
 const T=window.THREE;
 const {sin,cos,PI}=Math;
@@ -314,8 +314,11 @@ export function buildRiver(scene) {
         const a=tau*j/16;
         ball(boat,j%4?0xf6892f:cream,sin(a)*1.72,.4,cos(a)*1.72,.467,.36,.467);
     }
-    drum(boat,0x673f2c,0,.14,0,1.74,.22);
-    for(const z of [-.77,.51])box(boat,0xf1c18c,0,.458,z,2.4,.16,.64);
+    drum(boat,0x673f2c,0,.061,0,1.74,.121);
+    for(const z of [-.77,.51]) {
+        box(boat,0xf1c18c,0,.458,z-.105,2.4,.16,.387);
+        for(const x of [-.79,.79])box(boat,wood,x,.253,z-.129,.148,.28,.135);
+    }
     for(let j=0;j<160;j++){
         const f=j/160,{p,yaw,slope}=sample(f);
         const band=box(land,j%7?0x38b7c1:0x50cace,p.x,p.y-.252,p.z,10.9,.444,2.3);

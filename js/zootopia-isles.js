@@ -190,13 +190,14 @@ export function sit(actor,id,parent,x,y,z,yaw=0) {
     root.position.set(x+Math.sin(yaw)*front,y+lift-.54,z+Math.cos(yaw)*front);
 }
 export function seat(i) {return [i%2 ? -.57:.57,i<2?.51:-.77];}
+export const picnicSeats=[[3.19,.53],[2.02,.53],[2.02,-1.58],[3.19,-1.58]];
 export function vehicle(scene,rv) {
     const root=group(scene),g=group(root),wheels=[],awning=group(root),boosters=[];
     const paint=rv?0x3eaaa5:0xff9941, cream=0xffefcb, tire=0x253545;
     const back=rv?-2.66:-1.95;
     drum(g,0x434f58,0,.067,0,1.48,.009,2.43);
-    box(g,tire,0,.48,0,2.14,.31,3.99);
-    box(g,paint,0,.66,0,2.27,.23,4.28);
+    box(g,tire,0,.385,0,2.14,.192,3.99);
+    box(g,paint,0,.52,0,2.27,.13,4.28);
     box(g,paint,0,1,1.71,2.31,.65,.97);
     box(g,cream,0,1.34,1.72,2.29,.06,.95);
     box(g,tire,0,.92,2.21,1.22,.41,.055);
@@ -205,7 +206,7 @@ export function vehicle(scene,rv) {
     box(g,paint,0,1,(back-1.32)/2,2.3,.72,-back-1.32);
     box(g,cream,0,1.39,(back-1.32)/2,2.35,.10,-back-1.33);
     for(const side of [-1,1]) {
-        box(g,paint,side*1.106,.927,-.06,.13,.52,3.07);
+        box(g,paint,side*1.106,.867,-.06,.13,.64,3.07);
         box(g,cream,side*1.11,1.21,-.09,.14,.08,3.06);
         box(g,tire,side*1.125,.49,-.08,.25,.1,1.94);
         for(const z of [-1.42,1.38]) {
@@ -228,12 +229,15 @@ export function vehicle(scene,rv) {
     for(let i=0;i<4;i++) {
         const [x,z]=seat(i);
         const bench=group(root,x,i>=2?.18:0,z);
-        const booster=box(root,0xf9ba49,x,1,z,.64,.17,.54);
+        // The seat reference is under the pelvis. Even the smallest rider's
+        // shins start 11 cm forward of it. Keep that volume open to the floor.
+        box(g,tire,x,i>=2?.775:.68,z-.13,.52,i>=2?.42:.22,.241);
+        const booster=box(root,0xf9ba49,x,1,z-.105,.64,.17,.39);
         booster.visible=false;boosters.push(booster);
-        box(bench,0x783d2c,0,.84,0,.85,.17,.71);
-        box(bench,0xf5cb85,0,.94,0,.82,.11,.68);
-        box(bench,0xb45b3d,0,1.246,-.343,.82,.62,.112);
-        box(bench,0x96452e,0,1.59,-.36,.46,.16,.12);
+        box(bench,0x783d2c,0,.84,-.13,.85,.17,.415);
+        box(bench,0xf5cb85,0,.94,-.115,.82,.11,.41);
+        box(bench,0xb45b3d,0,1.246,-.359,.82,.62,.112);
+        box(bench,0x96452e,0,1.59,-.385,.46,.16,.12);
         instanceParts(bench);
     }
     const steering=new T.Mesh(new T.TorusGeometry(.175,.025,6,16),materials.get(tire));
@@ -247,6 +251,15 @@ export function vehicle(scene,rv) {
         for(const z of [-2.3,1.3])drum(awning,cream,3.89,1.07,z,.041,2.12);
         box(awning,0xd97442,2.63,.057,-.6,2.51,.028,3.7);
         for(let i=-2;i<3;i++)box(awning,cream,2.63,.074,-.6+i*.7,2.45,.01,.074);
+        box(awning,0xf8c56e,2.6,.716,-.53,1.98,.092,1);
+        for(const [x,z] of picnicSeats) {
+            const s=z>0?1:-1;
+            box(awning,cream,x,.451,z+s*.101,.67,.108,.374);
+            drum(awning,tire,x,.235,z+s*.101,.112,.341);
+            drum(awning,cream,x,.778,-.53+s*.265,.172,.029);
+            ball(awning,s===1?0xed703a:0x78b74c,x,.854,-.53+s*.265,.101);
+        }
+        for(const x of [1.88,3.28])box(awning,0x985437,x,.373,-.53,.096,.621,.64);
         instanceParts(awning);
     } else {
         drum(g,tire,0,1.15,back-.08,.42,.26).rotation.x=Math.PI/2;

@@ -1,7 +1,7 @@
 import {createFormation} from "./zootopia-party.js?v=3";
 import {instanceParts} from "./zootopia-art.js?v=3";
-import {group,box,ball,drum,buildIsles,road,relative,tau,stops,vehicle,seat,sit} from "./zootopia-isles.js?v=1";
-import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=1";
+import {group,box,ball,drum,buildIsles,road,picnicSeats,tau,stops,vehicle,seat,sit} from "./zootopia-isles.js?v=2";
+import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=2";
 const T=window.THREE;
 const {PI,sin,cos,hypot,abs}=Math;
 const clamp=T.MathUtils.clamp;
@@ -80,6 +80,8 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
             label="停车下车";
             place=(rv?"家庭房车":"家庭越野车")+" · "+Math.round(abs(speed)*3.6)+" km/h";
             keys="↑↓ 前进倒车　·　←→ 转向　·　选目的地自动驾驶";
+        }else if(phase==="picnic") {
+            place="房车野餐 · "+people.length+" 人";label="收棚上车";keys="拖动看家人　·　E 收棚上车";
         }else if(rafting) {
             label="返回码头";place="峡谷漂流 · 晶石 "+score+" / 8";
             keys="左右划桨，收集金色晶石";
@@ -96,7 +98,7 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
         get("swap").hidden=!foot;
         write(get("swap"),rv?"换越野车":"换房车");
         get("awning").hidden=!foot||!rv;
-        write(get("awning"),rvPicnic?"收遮阳棚":"展开遮阳棚");
+        write(get("awning"),"展开棚子野餐");
         get("dest").hidden=!drive;
         get("look").hidden=!(drive||rafting);
         write(get("look"),view?"看前方":"看家人");
@@ -105,6 +107,7 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
     }
     function poseReset() {view=0;reset();get("panel").hidden=true;}
     function scatter(x,z,yaw) {
+        if(rvPicnic){rvPicnic=false;car.awning.visible=false;}
         phase="foot";job=null;speed=0;target=null;heading=yaw;
         for(const {actor} of people) {
             scene.add(actor.root);
@@ -250,6 +253,7 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
     function action() {
         if(!active||!get("panel").hidden)return;
         if(phase==="drive")disembark();
+        else if(phase==="picnic")board();
         else if(phase==="river"||job?.finished)back();
         else if(job)hit();
         else if(focus)beginTask(focus);
@@ -280,8 +284,17 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
             else rvPicnic=!rvPicnic;
             const nearest=Object.keys(stops).reduce((a,b)=>gap(root.position,pads[a])<gap(root.position,pads[b])?a:b);
             zone=nearest;theta=stops[zone];lane=0;placeCar();
-            const p=road(theta,-5.28);
-            scatter(p.x,p.z,p.yaw+.88);
+            if(rvPicnic) {
+                phase="picnic";
+                people.forEach(({actor,id},i)=>{
+                    const [x,z]=picnicSeats[i];
+                    sit(actor,id,car.root,x,.505,z,z>0?PI:0);
+                });
+                poseReset();
+            }else{
+                const p=road(theta,-5.28);
+                scatter(p.x,p.z,p.yaw+.88);
+            }
         }
         hud();
     }
@@ -313,7 +326,7 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
         get("ui").hidden=get("panel").hidden=true;
     }
     function panel() {
-        const pos=phase==="river"?pads.dino:phase==="drive"?car.root.position:root.position;
+        const pos=phase==="river"?pads.dino:phase==="foot"||phase==="task"?root.position:car.root.position;
         get("marker").setAttribute("cx",clamp(160+pos.x*107/122,9,311));
         get("marker").setAttribute("cy",clamp(64+pos.z*40/83,8,120));
         reset();
@@ -324,10 +337,14 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
         const ride=phase==="drive"||phase==="river",rafting=phase==="river";
         const m=rafting?river.boat:car.root;
         let dist=ride?8.2:job?8:6.4,tilt=.34,base=root.rotation.y+PI;
-        if(ride) {
+        if(phase==="picnic"){
+            car.root.localToWorld(targetPos.set(2.6,.89,-.53));
+            base=car.root.rotation.y+PI/2+.095;dist=5.02;tilt=.229;
+        }else if(ride) {
             m.getWorldPosition(targetPos);
             base=m.rotation.y+(view?.32:PI+.13);
             tilt=view?.59:rv&&!rafting?.53:.445;
+            if(rafting)tilt+=Math.max(0,m.rotation.x*(view?-.82:.82));
             targetPos.y+=.94;
             if(view)dist=6.46;
         }else if(job){
@@ -339,12 +356,17 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
         }else{
             targetPos.copy(root.position);targetPos.y+=1.16;base=0;
         }
-        if(!ride&&!job)base=heading;
+        if(phase==="foot")base=heading;
         const az=base+yaw;
         let el=clamp(tilt+pitch-.33,.13,1.19);
         dist*=zoom*(camera.aspect<.85?1.24:1);
+        if(rafting) {
+            // At side angles lift over the canyon wall and keep the boom above the water.
+            el=Math.max(el,.38+Math.max(0,m.rotation.x*(view?-1:1))+.49*Math.abs(sin(yaw)));
+            dist=Math.min(dist,8.8);
+        }
         const dir=three(sin(az)*cos(el),sin(el),cos(az)*cos(el));
-        if(!ride&&!job) {
+        if(phase==="foot") {
             for(let d=.8;d<dist;d+=.19){
                 const x=targetPos.x+dir.x*d,z=targetPos.z+dir.z*d;
                 if(!pass(x,z)&&targetPos.y+d*dir.y<4.65){
@@ -362,7 +384,7 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
         for(const r of people) {
             const p=r.actor.root.getWorldPosition(point);p.y+=.83;
             const u=p.sub(targetPos).dot(dir);
-            r.actor.root.visible=ride||!!job||r===people[0]||u<.1||u>dist||p.addScaledVector(dir,-u).lengthSq()>.32;
+            r.actor.root.visible=phase!=="foot"||r===people[0]||u<.1||u>dist||p.addScaledVector(dir,-u).lengthSq()>.32;
         }
         const occupied=[];
         for(const {label,p} of pins) {
@@ -405,18 +427,18 @@ export function createTrip({camera,world,notice,stamp,reset,exit}) {
                 if(age>=26)back();
             }
         }
-        const p=phase==="drive"?car.root.position:root.position;
+        const p=phase==="drive"||phase==="picnic"?car.root.position:root.position;
         if(phase!=="river"){
             near(p.x,p.z);
             if(pads.camp.node.visible){camp??=buildCamp(pads.camp);camp(bag,job?.id,t,job?.f||0);}
             if(pads.dino.node.visible){dino??=buildDino(pads.dino);dino(bag,job?.id,t,job?.f||0);}
         }
-        const seated=phase==="drive"||phase==="river";
+        const seated=phase==="drive"||phase==="river"||phase==="picnic";
         for(const prop of gear)prop.g.visible=false;
         people.forEach(({actor,id,moving,hand},i)=>{
             const k=job?.id,tool=k==="fish"?"fish":k==="chop"&&id==="sister"?"feed":
                 k==="tent"||k==="cabin"?(job.reward.wood?"build":"snack"):k==="plant"?"feed":k;
-            const pose=!job||job.finished?"trip":k==="fish"?"fishing":k==="chop"||k==="dig"?"play":"cook";
+            const pose=phase==="picnic"?"eat":!job||job.finished?"trip":k==="fish"?"fishing":k==="chop"||k==="dig"?"play":"cook";
             actor.animate(t+i*.13,Math.min(.1,dt),phase==="foot"?moving||0:0,seated,0,null,0,pose);
             if(job&&hand&&!job.finished) {
                 const prop=gear[i];
