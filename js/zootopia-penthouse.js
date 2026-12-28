@@ -1,4 +1,4 @@
-import { createDailyLife, createHousehold } from "./zootopia-household.js?v=3";
+import { createDailyLife, createHousehold } from "./zootopia-household.js?v=4";
 import { instanceParts } from "./zootopia-art.js?v=3";
 
 const T = window.THREE;
@@ -232,14 +232,16 @@ export function buildPenthouse(scene, {mesh,group}, tower) {
         // Kitchen island, cooktop, six places around an oak table.
         for (const [z,w,d] of [[-7.95,5.15,1.42],[-4.95,4.68,1.38],[-.22,4.6,2.06]]) {
             block(5.58,z,w,d);
-            box(z> -1 ? walnut : jade,5.58,.48,z,w-.23,.92,d-.26);
+            if (z> -1) {
+                for (const x of [4.7,6.46]) box(walnut,x,.45,z,.35,.9,1.12);
+            } else box(jade,5.58,.48,z,w-.23,.92,d-.26);
             soft(z> -1 ? oak : cream,5.58,.97,z,w,.15,d);
-            for(let i=0;i<4;i++) box(brass,5.58+(i-1.5)*w/4,.76,z+d/2-.1,.42,.05,.09);
+            if(z< -1) for(let i=0;i<4;i++) box(brass,5.58+(i-1.5)*w/4,.76,z+d/2-.1,.42,.05,.09);
         }
         box(ink,4.56,1.06,-7.95,1.74,.04,.97);
         for(let i of [-1,1]) drum(0x9a9990,4.56+i*.39,1.09,-7.95,.32,.026);
         for(const s of [-1,1]) for(let i=-1;i<=1;i++) {
-            const x=5.58+1.52*i,z=-.22+s*1.53;
+            const x=5.58+1.52*i,z=-.22+s*1.66;
             block(x,z,.86,.88);
             box(walnut,x,.27,z,.52,.5,.5);
             soft(jade,x,.57,z,.87,.17,.84);
@@ -366,7 +368,7 @@ export function deckRoutes(valid) {
     };
 }
 
-export function createDeckFamily(suite,tower,player,tv) {
+export function createDeckFamily(suite,tower,player,tv,random=Math.random) {
     const local=new T.Vector3();
     let family,movie,watch=false;
     function sync() { local.copy(player.position).sub(suite.lounge.position); }
@@ -376,7 +378,7 @@ export function createDeckFamily(suite,tower,player,tv) {
         if (!family) {
             const valid=(x,z)=>suite.clearDeck(x+tower.x,z+tower.z);
             family=createHousehold({scene,player:local,resting:()=>false,doors:[],valid,
-                route:deckRoutes(valid),daily:createDailyLife(scene,true)});
+                route:deckRoutes(valid),daily:createDailyLife(scene,true,random)});
             movie=new T.Mesh(new T.PlaneGeometry(2.68,2.01),
                 new T.MeshBasicMaterial({map:tv.videoTexture,toneMapped:false}));
             movie.position.set(-5.59,1.97,-7.31);
@@ -388,8 +390,7 @@ export function createDeckFamily(suite,tower,player,tv) {
             family.add(guest,[p.x-tower.x,p.z-tower.z]);
             family.command(family.guests.get(guest.id),"daily");
         }
-        watch=family.guests.has("father") && !!tv.video;
-        if(watch) tv.startVideo();
+
     }
     function stop() {
         if (!family?.guests.size) return;
@@ -400,6 +401,12 @@ export function createDeckFamily(suite,tower,player,tv) {
     function tick(dt,t) {
         sync();
         family.tick(dt,t);
+        const next=family.watching && !!tv.video;
+        if (watch!==next) {
+            watch=next;
+            if(watch) tv.startVideo();
+            else { tv.stopVideo(); movie.visible=false; }
+        }
         if(watch) {
             tv.ensureVideoPlaying();
             movie.visible=tv.video.readyState>=2;
@@ -408,5 +415,5 @@ export function createDeckFamily(suite,tower,player,tv) {
     function clear(x,z) {
         return !family?.guests.size || family.clearOfFamily(x-tower.x,z-tower.z);
     }
-    return {start,stop,tick,clear,get active(){return !!family?.guests.size;}};
+    return {start,stop,tick,clear,get summary(){return family?.summary || "";},get active(){return !!family?.guests.size;}};
 }

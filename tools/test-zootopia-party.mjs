@@ -147,9 +147,17 @@ for(const [label,,,x,z] of rooms) {
 }
 assert.ok(!clear(-16.65,-6.61) && !clear(5.58,-4.95) && !clear(22,0));
 const glide=createGlide(scene,skyTower,walkHeight);
-let watching=false;
+let watching=false, seed=735;
+const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+const {activitySpots,createHousehold,createDailyLife}=await import("../js/zootopia-household.js");
+for(const {id} of group) {
+    for(const {walk} of activitySpots(id,true)) {
+        assert.ok(clear(...walk),id+" blocked approach "+walk);
+        assert.ok(path(...walk,{x:0,z:6.5}).length,id+" no route "+walk);
+    }
+}
 const family=createDeckFamily(suite,skyTower,player,{video:{readyState:4},videoTexture:null,
-    startVideo(){watching=true;},stopVideo(){watching=false;},ensureVideoPlaying(){}});
+    startVideo(){watching=true;},stopVideo(){watching=false;},ensureVideoPlaying(){}},random);
 
 const world = {
     player:{root:player}, outside, rooms:{castle:{room}},
@@ -159,6 +167,7 @@ for (const [i,r] of group.entries()) {
     r.targetHeight = [1.8,1.6,.8][i];
     r.baseScale = 1;
     r.safeGroundPosition = {x:i,z:0};
+    r.name=r.id;
     r.actor.animate = ()=>{};
     outside.add(r.actor.root);
 }
@@ -203,13 +212,25 @@ for (let mask=7;mask>=0;mask--) {
         separated(bodies,.68);
         if(!guests.length) continue;
         family.start(guests);
-        assert.equal(watching,guests.some(r=>r.id==="father"));
-        for(let i=0;i<320;i++) family.tick(.08,i*.08);
-        for(const r of guests) {
-            const p=r.actor.root.parent.position;
-            const [tx,tz]={father:[-5.55,-1.08],mother:[4.95,-6.66],sister:[6.13,11.73]}[r.id];
-            assert.ok(Math.hypot(p.x-tx,p.z-tz)<.01,label+" failed "+r.id);
+        assert.ok(!watching);
+        const visited=new Map(guests.map(r=>[r.id, new Set()]));
+        for(let i=0;i<420;i++) {
+            family.tick(.2,i*.2);
+            separated(bodies,.47);
+            const status=family.summary;
+            for(const r of guests) {
+                const p=r.actor.root.parent.position;
+                if (p.y===0) assert.ok(clear(p.x,p.z),label+" invalid floor "+r.id);
+                for(const spot of activitySpots(r.id,true)) {
+                    if (status.includes(r.name+spot.label)) {
+                        visited.get(r.id).add(spot.activity);
+                        assert.ok(p.distanceTo(new THREE.Vector3(...spot.pos))<.001);
+                    }
+                }
+            }
+            assert.equal(watching,guests.some(r=>status.includes(r.name+"看电视")));
         }
+        for(const [id,stations] of visited) assert.ok(stations.size>=2,label+" stuck "+id);
         family.stop();
         assert.ok(!watching && !family.active && bodies.every(body=>body.parent===scene));
     }
@@ -253,3 +274,41 @@ for (let mask=7;mask>=0;mask--) {
     finish();
 }
 console.log("Castle, elevator, penthouse, daily activities, glide, family catch and dive passed with all 8 follower combinations.");
+
+// Isolate the treehouse scheduler from the grid, then check simultaneous
+// reservations, individual recall and restoration of outdoor transforms.
+const home=node(scene);
+const daily=createDailyLife(home,false,random);
+const leader=new THREE.Vector3(2.89,0,5.02);
+const residents=createHousehold({scene:home,player:leader,daily,doors:[],resting:()=>false,
+    valid:()=>true,route:(x,z)=>[[x,z]]});
+for(const r of group) {
+    residents.add(r);
+    residents.command(residents.guests.get(r.id),"daily");
+}
+const histories=group.map(()=>[]);
+const active=new Map();
+for(let i=0;i<2600;i++) {
+    residents.tick(.2,i*.2);
+    const reserved=new Set();
+    for(const [j,r] of group.entries()) {
+        const g=residents.guests.get(r.id);
+        if(g.task) {
+            assert.ok(!reserved.has(g.task.activity));
+            reserved.add(g.task.activity);
+        }
+        if(g.rest && !active.get(r)) {
+            assert.notEqual(histories[j].at(-1),g.rest.activity);
+            histories[j].push(g.rest.activity);
+        }
+        active.set(r,!!g.rest);
+    }
+}
+for(const [i,r] of group.entries()) {
+    assert.equal(new Set(histories[i]).size, r.id==="sister" ? 5:6);
+    residents.command(residents.guests.get(r.id),"follow");
+}
+assert.ok(!residents.watching && !residents.summary);
+residents.restore();
+assert.ok(group.every(r=>r.actor.root.parent===outside));
+console.log("Random activities, reservations and recall passed in both homes.");

@@ -1,5 +1,5 @@
-import { buildPenthouse } from "./zootopia-penthouse.js?v=1";
-import { boyAnimator } from "./zootopia-boy.js?v=10";
+import { buildPenthouse } from "./zootopia-penthouse.js?v=2";
+import { boyAnimator } from "./zootopia-boy.js?v=11";
 import { parks, buildParks } from "./zootopia-parks.js?v=8";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=7";
 import { createSeasons } from "./zootopia-seasons.js?v=4";

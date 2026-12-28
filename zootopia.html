@@ -11,7 +11,7 @@
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=34"></script>
+    <script type="module" src="js/zootopia.js?v=35"></script>
 </head>
 <body>
     <main class="zoo">
@@ -55,6 +55,7 @@
             <button id="zoo-fish" type="button" aria-keyshortcuts="F"><span aria-hidden="true">🎣</span> 钓鱼</button>
             <button id="zoo-dive" type="button" aria-keyshortcuts="V"><span aria-hidden="true">🤿</span> 水下探险</button>
         </div>
+        <div id="zoo-life" hidden style="position:absolute;left:50%;transform:translateX(-50%);bottom:24%;padding:6px 10px;border-radius:18px;background:#183d37da;color:#fff7df;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;pointer-events:none"></div>
         <nav id="zoo-plan" aria-label="98 层户型，点房间直达" hidden></nav>
         <div id="zoo-actions" class="zoo-actions" hidden>
             <button id="zoo-action" type="button" hidden></button>
@@ -546,6 +547,13 @@
             }
         #family,#remote {position:fixed;left:30px;z-index:3;background:#fffaf1;color:#31574b;}
         #family {top:166px} #remote {top:222px}
+        #life {
+            position:fixed; top:110px; left:50%; transform:translateX(-50%); z-index:2;
+            pointer-events:none; padding:6px 10px; white-space:nowrap; border-radius:18px;
+            font-size:clamp(10px,2.9vw,13px); color:#fff7df; background:#183d37da;
+        }
+        @media(max-width:700px) { #life{top:252px} }
+        @media(max-height:510px) { #life{top:124px;font-size:11px} }
         #daily {position:fixed;left:30px;top:277px;z-index:3;background:#c9f6d9;color:#174537}
         @media(max-width:700px),(max-height:510px) {#daily{left:12px;top:208px;padding:8px 12px;font-size:13px}}
         @media(max-height:420px) {#daily{top:80px;left:284px}}
@@ -593,6 +601,7 @@
         <button id="bag"></button>
         <button id="family" aria-keyshortcuts="G">家人</button>
         <button id="remote">开电视</button>
+        <div id="life" hidden></div>
         <button id="daily" hidden>家人自由活动</button>
         <section id="members" hidden aria-label="家人活动">
             <div class="member-title"><strong>一家人在家</strong><button id="close-family">收起</button></div>

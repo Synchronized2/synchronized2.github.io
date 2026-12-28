@@ -1,4 +1,4 @@
-import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=3";
+import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=4";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
 export function createTreehouse(R, actor, exit, residents = [], tv = null) {
@@ -312,12 +312,12 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     soft(0x302d2c, 3.86, 1.03, 9.91, 0.09, 1.04, 1.83);
     b(0x182328, 3.802, 1.03, 9.91, 0.03, 0.95, 1.73);
     pot(3.72, 10.96, 0.48, 0.43);
-    desk(2.34, 6.8, 1.37, 0.79, 0.76);
-    pot(2.34, 6.8, 0.81, 0.55);
+    desk(2.06, 6.8, 1.37, 0.79, 0.76);
+    pot(2.06, 6.8, 0.81, 0.55);
     for (let i of [-1, 1])
         for (let j of [-1, 1]) {
-            let x = 2.34 + i * 0.34,
-                z = 6.8 + j * 0.57;
+            let x = 2.06 + i * 0.34,
+                z = 6.8 + j * 0.88;
             desk(x, z, 0.46, 0.46, 0.43, cream);
             soft(oak, x, 0.64, z + j * 0.2, 0.45, 0.58, 0.08);
             t(x, 0.82, 6.8 + j * 0.2, 0.28, 0.028, white);
@@ -798,7 +798,9 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     movie.position.set(3.781, 1.03, 9.91);
     S.add(movie);
     movie.visible = false;
-    function television(on) {
+    let automaticTV=false, lastWatcher=false;
+    function television(on,automatic=false) {
+        automaticTV=automatic && on;
         if (!tv?.video) return;
         watch = on;
         $("remote").textContent = watch ? "关电视" : "开电视";
@@ -853,10 +855,10 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         wantEveryone = false;
         const running = [...family.guests.values()].some(g=>g.state==="daily");
         for (const g of family.guests.values()) family.command(g,running ? "follow":"daily");
-        if (family.guests.has("father")) television(!running);
+        refreshFamily();
         closeFamily();
         toast(running ? "大家跟着六一啦！" :
-            [...family.guests.values()].map(g=>g.resident.name+daily.spots[g.id].label).join("，"));
+            "家人会自己换活动，点「叫回家人」就能集合。");
     }
     $("daily").onclick = toggleDaily;
     function sendAll(what) {
@@ -892,7 +894,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
             status.id = "status-" + r.id;
             line.append(status);
             for (const [action, label] of [
-                ["roam", "自由"],
+                ["daily", "自由"],
                 ["follow", "跟随"],
                 ["sit", "坐下"],
                 ["sleep", "睡觉"],
@@ -918,6 +920,9 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         refreshFamily();
     }
     function refreshFamily() {
+        const summary=family.summary;
+        $("life").hidden=!summary;
+        if ($("life").textContent!==summary) $("life").textContent=summary;
         $("daily").hidden = !family.guests.size;
         const label = [...family.guests.values()].some(g=>g.state==="daily") ? "叫回家人" : "家人自由活动";
         if ($("daily").textContent!==label) $("daily").textContent=label;
@@ -1336,7 +1341,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
                         : "玄关";
     }
 
-    function tick(dt) {
+    function tick(dt, familyTime=dt) {
         W = R.domElement.clientWidth || innerWidth;
         H = R.domElement.clientHeight || innerHeight;
         let moving = false;
@@ -1361,7 +1366,12 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
             0,
             sleep ? "sleep" : "home",
         );
-        family.tick(dt, elapsed);
+        family.tick(familyTime, elapsed);
+        if (family.watching!==lastWatcher) {
+            lastWatcher=family.watching;
+            if (lastWatcher && !watch) television(true,true);
+            else if (!lastWatcher && automaticTV) television(false);
+        }
         refreshFamily();
         if (watch && tv?.video) {
             movie.visible = tv.video.readyState >= 2;
@@ -1442,6 +1452,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         closeFamily();
         wantEveryone = false;
         if (watch) television(false);
+        lastWatcher=automaticTV=false;
         family.restore();
         clearInput();
         stand();

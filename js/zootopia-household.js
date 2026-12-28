@@ -45,7 +45,7 @@ export function restSpot(id, activity) {
 }
 export function applyRest(node, spot) {
     node.position.set(...spot.pos);
-    node.rotation.set(spot.kind === "sleep" ? -halfPi : 0, spot.yaw, 0, "YXZ");
+    node.rotation.set(spot.kind === "sleep" ? -halfPi+(spot.incline||0) : 0, spot.yaw, 0, "YXZ");
 }
 
 export function createHousehold({ scene, residents, player, resting, route, valid, doors, inDoor, toast, daily=null }) {
@@ -86,6 +86,11 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             body,
             backup,
             state: "roam",
+            choices: daily ? activitySpots(id,daily.deck) : [],
+            recent: [],
+            task: null,
+            remaining: 0,
+            stalled: 0,
             wait: guests.size * 0.75 + 0.3,
             index: guests.size * 3,
             path: [],
@@ -122,8 +127,12 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         if (!g.path.length && !avoid && g.state==="daily") g.path=route(...point,g.body.position);
         g.blocked = 0;
     }
-    function command(g, state) {
-        if (!g || (g.rest && g.state===state)) return;
+    // A task owns its station from dispatch until the actor stands up.
+    // Releasing it only at the end also protects the approach to a chair.
+    function release(g) {
+        g.task = null;
+        g.stalled = 0;
+        g.remaining = 0;
         if (g.rest) {
             const [x, z] = g.stand;
             g.body.position.set(x, 0, z);
@@ -131,12 +140,17 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             g.rest = null;
         }
         g.path = [];
+        g.goal = null;
+    }
+    function command(g, state) {
+        if (!g || (g.rest && g.state===state)) return;
+        release(g);
         g.state = state;
         g.wait = 0;
         g.goal = null;
         g.blocked = 0;
         g.yieldTime = 0;
-        if (state==="daily") navigate(g,daily.spots[g.id].walk);
+        if (state==="daily") chooseDaily(g);
         else if (state === "sleep" || state === "sit") navigate(g, restSpot(g.id, state).walk);
     }
     function occupied(x, z, ignore, radius = 0.51) {
@@ -146,10 +160,40 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         }
         return false;
     }
+    function freeApproach(g,x,z) {
+        if (!resting() && distance(player,x,z)<.56) return false;
+        for (const other of guests.values()) {
+            if (other!==g && distance(other.body.position,x,z)<.56) return false;
+        }
+        return true;
+    }
+    function chooseDaily(g) {
+        const reserved = new Set([...guests.values()].map(o=>o.task?.activity));
+        // Shuffle unused activities first, then prefer the least recently
+        // completed ones. A blocked station never makes the whole group wait.
+        const pool = g.choices.filter(s=>s.activity!==g.recent.at(-1) && s.activity!==g.skip &&
+            !reserved.has(s.activity) && freeApproach(g,...s.walk));
+        g.skip=null;
+        const rank = s => g.recent.indexOf(s.activity);
+        while (pool.length) {
+            const oldest = Math.min(...pool.map(rank));
+            const choices = pool.filter(s=>rank(s)<=(oldest<0 ? -1 : oldest+1));
+            const task = choices[Math.floor(daily.random()*choices.length)];
+            pool.splice(pool.indexOf(task),1);
+            navigate(g,task.walk);
+            if (!g.path.length || Math.hypot(g.path.at(-1)[0]-task.walk[0],g.path.at(-1)[1]-task.walk[1])>.26) {
+                g.path=[];
+                continue;
+            }
+            g.task = task;
+            g.stalled = 0;
+            return;
+        }
+        g.wait = .65+daily.random()*.5;
+    }
     function choose(g) {
         if (g.state==="daily") {
-            navigate(g,daily.spots[g.id].walk);
-            if (!g.path.length) g.wait=.65;
+            chooseDaily(g);
         } else if (g.state === "roam") {
             for (let i = 0; i < stops.length; i++) {
                 const goal = stops[g.index++ % stops.length];
@@ -185,7 +229,12 @@ export function createHousehold({ scene, residents, player, resting, route, vali
     }
     function arrive(g) {
         if (g.state==="daily" || g.state === "sleep" || g.state === "sit") {
-            const spot = g.state==="daily" ? daily.spots[g.id] : restSpot(g.id, g.state);
+            const spot = g.state==="daily" ? g.task : restSpot(g.id, g.state);
+            if (g.task && !freeApproach(g,...spot.walk)) {
+                release(g);
+                g.wait=.35;
+                return;
+            }
             if (distance(g.body.position, ...spot.walk) > (g.state==="daily" ? .32:.18)) {
                 navigate(g, spot.walk);
                 return;
@@ -193,6 +242,11 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             g.stand = [g.body.position.x, g.body.position.z];
             g.rest = spot;
             applyRest(g.body, spot);
+            if (g.task) {
+                g.recent = g.recent.filter(key=>key!==spot.activity);
+                g.recent.push(spot.activity);
+                g.remaining = (spot.kind==="sleep" ? 17 : 9) + daily.random()*8;
+            }
         } else if (g.state === "roam") {
             g.wait = 2.6 + (g.index % 4) * 0.65;
             g.goal = null;
@@ -214,13 +268,13 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             nz = pos.z + (dz * travel) / (gap || 1);
         // Shorten the personal space of the leading walker at a tight turn.
         // Different retry intervals prevent two people repeatedly choosing the same bypass.
-        const radius = g.yieldTime > 0 ? 0.414 : 0.51;
+        const radius = g.task ? .56 : g.yieldTime > 0 ? 0.414 : 0.51;
         const crowded = (px, pz) => {
             const close = (p, r) =>
                 distance(p, px, pz) < r && distance(p, px, pz) < distance(p, pos.x, pos.z) - 0.00001;
             for (const other of guests.values())
-                if (other !== g && (!other.rest || other.state==="daily") && close(other.body.position, radius)) return true;
-            return !resting() && close(player, 0.48);
+                if (other !== g && (g.task || !other.rest || other.state==="daily") && close(other.body.position, radius)) return true;
+            return !resting() && close(player, g.task ? .54:.48);
         };
         if (!valid(nx, nz) || crowded(nx, nz)) {
             g.blocked += dt;
@@ -259,15 +313,39 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         }
         return gap > 0.001;
     }
-    function tick(dt, time) {
+    function tick(dt,time) {
+        while (dt>.10) {
+            advance(.10,time-dt+.1);
+            dt-=.10;
+        }
+        advance(dt,time);
+        daily?.update(guests,time);
+    }
+    function advance(dt, time) {
         for (const g of guests.values()) {
             let moving = false;
+            if (g.rest && g.task) {
+                g.remaining -= dt;
+                // Never stand up inside someone passing the bed or sofa.
+                if (g.remaining<=0 && freeApproach(g,...g.stand) && valid(...g.stand)) {
+                    release(g);
+                    g.wait = .35 + daily.random()*.5;
+                }
+            }
             if (!g.rest) {
                 g.wait -= dt;
                 g.yieldTime -= dt;
                 if (g.wait <= 0 && (!g.path.length || g.state === "follow")) choose(g);
                 const steps = Math.ceil(dt / 0.024);
                 for (let i = 0; i < steps && g.path.length; i++) moving = step(g, dt / steps) || moving;
+                if (g.task && !g.rest) {
+                    g.stalled = moving ? 0 : g.stalled+dt;
+                    if (g.stalled>2.6) {
+                        g.skip=g.task.activity;
+                        release(g);
+                        g.wait=.25+daily.random();
+                    }
+                }
             }
             g.actor.animate(
                 time,
@@ -277,11 +355,10 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                 0,
                 null,
                 0,
-                g.rest && g.state==="daily" ? daily.spots[g.id].pose :
+                g.rest && g.task ? g.task.pose :
                     g.rest?.kind === "sleep" ? "sleep" : "home",
             );
         }
-        daily?.update(guests,time);
     }
     function unobstruct(camera, focus, inside) {
         const eye = camera.position;
@@ -302,10 +379,12 @@ export function createHousehold({ scene, residents, player, resting, route, vali
     }
     function clearOfFamily(x,z) {
         for (const g of guests.values()) {
-            if (g.state!=="daily" || !g.rest) continue;
+            if (g.state!=="daily") continue;
+            if (g.rest && Math.hypot(x-g.stand[0],z-g.stand[1])<.4 &&
+                Math.hypot(x-g.stand[0],z-g.stand[1])<distance(player,...g.stand)) return false;
             const p=g.body.position;
             const gap=distance(p,x,z);
-            if (gap<.51 && gap<distance(p,player.x,player.z)) return false;
+            if (gap<.54 && gap<distance(p,player.x,player.z)) return false;
         }
         return true;
     }
@@ -321,10 +400,15 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         restore,
         atDoor,
         clearOfFamily,
+        get watching() { return [...guests.values()].some(g=>g.rest?.activity==="tv"); },
+        get summary() {
+            return [...guests.values()].filter(g=>g.state==="daily")
+                .map(g=>g.resident.name+activityLabel(g)).join(" · ");
+        },
         unobstruct,
         status(id) {
             const g = guests.get(id);
-            if (g?.state==="daily") return g.rest ? daily.spots[id].label : "走动中";
+            if (g?.state==="daily") return activityLabel(g);
             return !g
                 ? "园内"
                 : g.rest
@@ -338,23 +422,53 @@ export function createHousehold({ scene, residents, player, resting, route, vali
     };
 }
 
-// Both homes share the same three activities. Each room supplies its own
-// approach points, stove height and cushion positions in local coordinates.
-export function createDailyLife(scene,deck) {
-    const cook = deck ? [4.95,-6.66] : [6.8,5.36];
-    const spots = {
-        father:{...(deck ? {walk:[-5.55,-1.77],pos:[-5.55,.19,-1.08],yaw:Math.PI} :
-            restSpot("father","sit")),kind:"sit",label:"看电视",pose:"home"},
-        mother:{kind:"cook",walk:cook,pos:[cook[0],0,cook[1]],yaw:Math.PI,label:"做饭",pose:"cook"},
-        sister:{...(deck ? {walk:[6.13,10.96],pos:[6.13,.48,11.73],yaw:Math.PI} :
-            restSpot("sister","sit")),kind:"sit",label:"看书",pose:"read"}
-    };
-    const book=new T.Group(), stove=new T.Group();
-    scene.add(book,stove);
-    book.visible=stove.visible=false;
-    book.position.set(...spots.sister.pos);
-    book.rotation.y=spots.sister.yaw;
-    stove.position.set(cook[0],deck ? 1.11:1.005,deck ? -7.78:4.65);
+
+function activityLabel(g) {
+    return g.rest ? g.rest.label : g.task ? "去"+g.task.label : "休息";
+}
+
+// The actor origin is between the feet. Use the measured offset from the
+// front of each seat, including a booster so the little one's chin clears the table.
+export function activitySpots(id,deck) {
+    const {lift,x:foot,bed}=assignments[id];
+    const child=id==="sister";
+    const sofa=(x,z)=>deck
+        ? {kind:"sit",walk:[x,z-1.18],pos:[x,lift+.06,z-.64-(foot-1.166)],yaw:Math.PI}
+        : restSpot(id,"sit");
+    const mealZ=deck ? 1.44:7.68;
+    const mealX=deck ? 4.06:2.40;
+    const booster=child ? (deck ? .23 : .17) : 0;
+    const seatY=(deck ? .655 : .475)+booster;
+    const bedX=child ? 16.14 : id==="father" ? -17.55:-15.75;
+    const bedZ=child ? 1.81 : -6.61;
+    const nap=deck ? {
+        kind:"sleep", walk:[bedX,bedZ+2.77], yaw:0,
+        incline:child ? .24:.128,
+        pos:[bedX,child ? 1.066:1.074,bedZ-(child ? 1.24:1.46)+bed[3]]
+    } : restSpot(id,"sleep");
+    const play=deck ? [15.28,11.78] : [2.94,12.29];
+    const cook=deck ? [4.95,-6.82] : [6.8,5.33];
+    const tasks=[
+        {...sofa(-5.55,-.45), activity:"tv",label:"看电视",pose:"home"},
+        {...sofa(5.62,12.28), activity:"read",label:"看书",pose:"read"},
+        {...nap,activity:"sleep",label:"睡觉",pose:"sleep"},
+        {activity:"eat",label:"吃饭",pose:"eat",kind:"sit",yaw:Math.PI,
+            walk:deck ? [3.04,mealZ] : [3.13,mealZ],
+            pos:[mealX,seatY+lift-.54,mealZ-(deck ? (child ? .41:.515) : .294+(foot-1.166))],
+            booster,mealX,mealZ,seatY},
+        {activity:"play",label:"玩玩具",pose:"play",kind:"stand",yaw:deck ? .68 : Math.PI,
+            walk:play,pos:[play[0],0,play[1]]}
+    ];
+    if (!child) tasks.push({activity:"cook",label:"做饭",pose:"cook",kind:"stand",
+        walk:cook,pos:[cook[0],0,cook[1]],yaw:Math.PI});
+    return tasks;
+}
+
+export function createDailyLife(scene,deck,random=Math.random) {
+    const book=new T.Group(), stove=new T.Group(), toy=new T.Group(), meal=new T.Group();
+    scene.add(book,stove,toy,meal);
+    book.visible=stove.visible=toy.visible=meal.visible=false;
+    stove.position.set(deck?4.95:6.8,deck ? 1.11:1.005,deck ? -7.61:4.73);
     function part(parent,geo,col,x,y,z) {
         const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col}));
         m.position.set(x,y,z);
@@ -373,22 +487,73 @@ export function createDailyLife(scene,deck) {
     }
     part(stove,new T.CylinderGeometry(.2,.16,.17,20),0xe4764d,0,.09,0);
     part(stove,new T.CylinderGeometry(.18,.18,.012,20),0xf3b844,0,.18,0);
-    const spoon=part(stove,new T.CylinderGeometry(.018,.019,.55,9),0x8b5533,0,.32,.17);
-    spoon.rotation.x=.83;
+    const spoon=part(stove,new T.CylinderGeometry(.018,.019,1,9),0x8b5533,0,.32,.17);
+    const up=new T.Vector3(0,1,0),tip=new T.Vector3(),shaft=new T.Vector3();
     const steam=[0,1,2].map(()=>part(stove,new T.SphereGeometry(.041,8,6),0xfffaec,0,0,0));
+
+    // A handheld biplane, fruit plate and a detachable child's cushion.
+    const box=(w,h,d)=>new T.BoxGeometry(w,h,d);
+    part(toy,new T.SphereGeometry(1,12,8),0xf35d35,0,0,0).scale.set(.066,.069,.235);
+    for(const y of [-.038,.071]) part(toy,box(.53,.022,.117),0xffce52,0,y,.04);
+    part(toy,box(.18,.02,.072),0x4eb6c6,0,.015,-.165);
+    part(toy,box(.025,.115,.087),0x3683ab,0,.045,-.15);
+    const blade=part(toy,box(.22,.028,.02),0x4c5049,0,0,.239);
+    const cushion=part(meal,box(.38,1,.35),0xf7b743,0,0,0);
+    for(let i=0;i<5;i++) {
+        const a=i*2.4;
+        part(meal,new T.SphereGeometry(.045,8,6),[0xeb7837,0x82ba48,0xffca57][i%3],
+            .068*Math.cos(a),.04+i*.007,.068*Math.sin(a));
+    }
+    const hand=new T.Vector3(), forward=new T.Vector3();
+    const bite=part(meal,new T.SphereGeometry(.046,10,8),0xff9b3c,0,0,0);
     function update(guests,t) {
-        const busy=id=>guests.get(id)?.state==="daily" && !!guests.get(id).rest;
-        book.visible=busy("sister");
-        stove.visible=busy("mother");
-        if (book.visible) book.rotation.x=.058*Math.sin(t*2.4);
+        book.visible=stove.visible=toy.visible=meal.visible=false;
+        for(const g of guests.values()) {
+            const s=g.rest;
+            if (!s?.activity || !g.body.visible) continue;
+            const h=g.resident.targetHeight, small=g.id==="sister";
+            const bone=g.actor.root.getObjectByName("Hand.R");
+            if (bone) scene.worldToLocal(bone.getWorldPosition(hand));
+            else hand.copy(g.body.position).addScalar(.15);
+            if (s.activity==="read") {
+                book.visible=true;
+                book.position.copy(g.body.position);
+                book.rotation.set(.052*Math.sin(t*2.4),s.yaw,0,"YXZ");
+                book.scale.setScalar(small ? .92:1.23);
+                book.position.y+=small ? .035 : h*.41-.33;
+            } else if (s.activity==="play") {
+                toy.visible=true;
+                forward.set(Math.sin(s.yaw),0,Math.cos(s.yaw));
+                toy.position.copy(hand).addScaledVector(forward,small ? .076:.108);
+                toy.position.y+=small ? .025:.043;
+                toy.scale.setScalar(small ? .59:.86);
+                toy.rotation.set(.17*Math.cos(4*t),s.yaw+.34*Math.sin(2*t),.33*Math.cos(3*t),"YXZ");
+                blade.rotation.z=t*21;
+            } else if (s.activity==="eat") {
+                meal.visible=true;
+                meal.position.set(s.mealX,deck?1.095:.838,deck ? .38:7);
+                cushion.visible=!!s.booster;
+                cushion.scale.y=s.booster||1;
+                cushion.position.set(0,s.seatY-s.booster/2-meal.position.y,s.mealZ-meal.position.z-(deck ? .205:.102));
+                bite.position.copy(hand).sub(meal.position);
+                bite.position.y+=.03;
+                bite.position.z-=.034;
+                bite.visible=Math.cos(t*2.85)<.89;
+            } else if (s.activity==="cook") {
+                stove.visible=true;
+                tip.set(.084*Math.sin(4*t),.19,.023*Math.cos(4*t));
+                shaft.copy(hand).sub(stove.position).sub(tip);
+                spoon.position.copy(tip).addScaledVector(shaft,.53);
+                spoon.scale.y=shaft.length()*1.06;
+                spoon.quaternion.setFromUnitVectors(up,shaft.normalize());
+            }
+        }
         if (!stove.visible) return;
-        spoon.position.x=Math.sin(t*4)*.085;
-        spoon.rotation.z=.29*Math.sin(t*4);
         steam.forEach((m,i)=>{
             const u=(t*.67+i/3)%1;
             m.position.set(.085*Math.sin(i*3+u*6),.22+.42*u,-.04);
             m.scale.setScalar(Math.sin(u*Math.PI));
         });
     }
-    return {spots,update,speed:deck ? 1.95:1};
+    return {deck,random,update,speed:deck ? 1.95:1};
 }

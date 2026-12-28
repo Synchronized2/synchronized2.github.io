@@ -1,13 +1,13 @@
 import { createGlide } from "./zootopia-glide.js?v=1";
-import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=1";
+import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=2";
 import { createFormation, sail } from "./zootopia-party.js?v=3";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
-import { createTreehouse } from "./zootopia-home.js?v=4";
-import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=10";
+import { createTreehouse } from "./zootopia-home.js?v=5";
+import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=11";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=30";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=31";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -703,7 +703,17 @@ async function begin() {
         button.type = "button";
         button.onclick = () => {
             if (mode!=="towerDeck" || !overview) return;
-            player.position.set(skyTower.x+px,world.tower.deckY+.255,skyTower.z+pz);
+            // Don't put the child on a passing guest when using the floor plan.
+            let safe=false;
+            for (let n=0;n<=24;n++) {
+                const d=Math.ceil(n/8)*.62;
+                const x=skyTower.x+px+d*Math.cos(n*Math.PI/4), z=skyTower.z+pz+d*Math.sin(n*Math.PI/4);
+                if (!world.tower.clearDeck(x,z) || !household.clear(x,z)) continue;
+                player.position.set(x,world.tower.deckY+.255,z);
+                safe=true;
+                break;
+            }
+            if (!safe) return;
             cameraYaw = yaw;
             tilt = .37;
             zoom = 1;
@@ -1299,6 +1309,9 @@ async function begin() {
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
         get("free").hidden = mode!=="towerDeck" || !outing.guests.length || overview || panelOpen;
+        const life = get("life");
+        life.hidden = !household.active || panelOpen;
+        if (!life.hidden && life.textContent!==household.summary) life.textContent=household.summary;
         const freeText = household.active ? "叫回家人" : "家人自由活动";
         if (get("free").textContent!==freeText) get("free").textContent=freeText;
         plan.hidden = panelOpen || !overview;
@@ -2034,7 +2047,7 @@ async function begin() {
         clock = now;
         adjustResolution(frameTime);
         if (treehouse?.active) {
-            treehouse.tick(Math.min(.12, frameTime));
+            treehouse.tick(Math.min(.12, frameTime), Math.min(2, frameTime));
             frameRequested = requestAnimationFrame(frame);
             return;
         }
@@ -2155,7 +2168,7 @@ async function begin() {
             room ? roomSeated : mode !== "walk" && mode !== "tower" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, room ? "indoors" : mode);
-        if (household.active) household.tick(dt,elapsed);
+        if (household.active) household.tick(Math.min(2,frameTime),elapsed);
         else if (room || mode==="towerDeck") outing.indoors(!!room,roomSeated,walkYaw,elapsed,dt);
         if (!room) {
             const sinceChime = elapsed - chimeAt;
