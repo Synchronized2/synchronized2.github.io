@@ -63,7 +63,7 @@ function makeHorse(kit, horse, coat, mane, blanket, goldMaterial) {
     mesh(horse, new T.TubeGeometry(tailCurve, 11, .076, 8), mane, 0, 0, 0, 1, 1, 1);
     mesh(horse, "rounded", blanket, 0, 1.125, -.19, .541, .188, .58);
     mesh(horse, "rounded", goldMaterial, 0, 1.183, -.19, .555, .072, .571);
-    mesh(horse, "rounded", 0x805447, 0, 1.28, -.19, .352, .143, .45);
+    mesh(horse, "rounded", 0x805447, 0, 1.28, -.19, .236, .143, .41);
 }
 
 export function buildCarousel(outside, kit, glowing, planks) {
@@ -150,7 +150,7 @@ export function buildCarousel(outside, kit, glowing, planks) {
         const horse = group(station, 0, .40, 0);
         makeHorse(kit, horse, coat, mane, saddle, trim);
         instanceParts(horse);
-        return { horse, seat: group(horse, 0, 1.37, -.185), view: group(horse, .091, 2.14, .32) };
+        return { horse, seat: group(horse, 0, 1.34, -.185), view: group(horse, .125, 2.02, .31) };
     });
 
     instanceParts(root);

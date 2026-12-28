@@ -1,4 +1,4 @@
-import { parks, trails } from "./zootopia-parks.js?v=7";
+import { parks, trails } from "./zootopia-parks.js?v=8";
 
 const T = window.THREE;
 const tau = Math.PI*2;
@@ -110,10 +110,14 @@ export function buildIsland(outside,kit,glowing,water) {
             const p=curve.getPointAt(i/steps), d=curve.getTangentAt(i/steps);
             const {x,z}=p, yaw=Math.atan2(d.x,d.z);
             if(Math.abs(x+16)<2.5 && z<6) continue;
+            // Planks, lamps and hedges along the extended paths must not
+            // grow through the station, the basket or the boarding party.
+            if (!insidePark(x,z)) continue;
             const g=patch(x,z);
             batch(g,"box",i%3?0xe2b77c:0xe7bd88,x,-.032,z,2.71,.084,1.39,yaw);
             for(const s of [-1,1]){
                 const u=x+s*d.z*1.47,v=z-s*d.x*1.47;
+                if (!insidePark(u,v) || sites.some(p=>Math.hypot(u-p.x,v-p.z)<3.8)) continue;
                 batch(g,"box",i%2?0xc78f55:0xb88353,u,.018,v,.21,.125,1.156,yaw);
                 if(i%8===2) {
                     batch(g,"rod",0x25635c,u,.707,v,.064,1.46,.064);

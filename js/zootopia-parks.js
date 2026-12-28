@@ -1,5 +1,5 @@
 import { instanceParts } from "./zootopia-art.js?v=3";
-import { buildRailway } from "./zootopia-rail.js?v=3";
+import { buildRailway } from "./zootopia-rail.js?v=4";
 
 const T = window.THREE;
 const tau = Math.PI*2;
@@ -103,7 +103,7 @@ function teacups(root,kit,glow) {
         m.drum(cream,0,.147,0,1.18,.069);
         m.lathe(sweets[i],[[.02,.15],[.61,.18],[.93,.43],[1,.84],[1.01,.978],[.91,.98],[.80,.45],[.45,.31],[0,.31]],0,0,0);
         m.rim(gold,0,.974,0,.979,.056);
-        m.drum(0x8a4b3e,0,.394,0,.733,.193);
+        m.drum(0x8a4b3e,0,.368,0,.733,.141);
         m.part(new T.TorusGeometry(.312,.073,6,24),cream,1.12,.638,0,1,1,1);
         for(let j=0;j<14;j++)m.orb(cream,.982*Math.sin(j*tau/14),.711,.982*Math.cos(j*tau/14),.065);
         for (let j=0;j<7;j++) {
@@ -139,7 +139,7 @@ function teacups(root,kit,glow) {
         const mount=bowl.group(x*.535,.704,z*.535);
         mount.rotation.y=a+Math.PI;
         seats.push(mount);
-        bowl.part("rounded",cream,x*.535,.592,z*.535,.54,.224,.38).rotation.y=a;
+        bowl.part("rounded",cream,x*.601,.592,z*.601,.54,.224,.262).rotation.y=a;
     }
     bowl.drum(wood,0,.692,0,.054,.43);
     bowl.rim(gold,0,.9,0,.17,.027);
@@ -173,7 +173,7 @@ function rockets(root,kit,glow) {
         const color=sweets[i];
         m.orb(cream,0,.182,0,.575,.555,1.367);
         m.orb(color,0,.173,.917,.469,.456,.791);
-        m.orb(ink,0,.577,-.15,.419,.164,.568);
+        m.orb(ink,0,.57,-.18,.419,.157,.53);
         m.orb(teal,0,.57,.433,.451,.274,.278);
         m.orb(color,0,.603,-1.047,.096,.61,.393);
         for(const s of [-1,1]){
@@ -181,14 +181,14 @@ function rockets(root,kit,glow) {
             m.orb(gold,s*.523,.205,.27,.068,.184,.18);
         }
         m.orb(glow,0,.191,-1.44,.192,.194,.439);
-        m.part("rounded",0x9f4936,0,.738,-.194,.545,.106,.56);
-        m.part("rounded",ink,0,.875,-.491,.552,.385,.115);
+        m.part("rounded",0x9f4936,0,.866,-.27,.545,.156,.316);
+        m.part("rounded",ink,0,1.02,-.491,.552,.385,.115);
         for(const s of [-1,1]){
             m.orb(ink,s*.965,.136,-.717,.072,.082,.31);
             m.orb(glow,s*.965,.136,-.977,.062,.059,.109);
             for(let j=0;j<3;j++) m.orb(cream,s*.561,.227,.021-j*.161,.033);
         }
-        const mountSeat = m.group(0,.791,-.194);
+        const mountSeat = m.group(0,.944,-.194);
         seats.push(mountSeat);
         if(!i)seat=mountSeat;
         instanceParts(rocket);
@@ -216,12 +216,17 @@ function pirateShip(root,kit,glow) {
         part("pebble",i%2?0x806e61:0xbbaa8c,15*Math.sin(a),.28,11*Math.cos(a)-3,1.17,.51+i%4*.2,1.11);
     }
     for(let i=0;i<15;i++)part("box",i%2?0xc48b53:0xaf7644,0,.072,2.29+i*.47,4,.14,.452);
+    const braces = [];
     for(const z of [-2.32,2.32]){
+        const frame = group();
+        const support = craft(kit,frame);
+        braces.push({frame,z});
         for(const s of [-1,1]) {
-            rod([s*5,.14,z],[0,8.15,z],.186,teal);
-            drum(wood,s*5,.35,z,.425,.72);
+            support.rod([s*5,.14,z],[0,8.15,z],.186,teal);
+            support.drum(wood,s*5,.35,z,.425,.72);
         }
-        orb(gold,0,8.15,z,.437);
+        support.orb(gold,0,8.15,z,.437);
+        instanceParts(frame);
     }
     rod([0,8.15,-2.35],[0,8.15,2.35],.24,ink);
     const pivot=group(0,8.15,0), m=craft(kit,pivot);
@@ -246,13 +251,13 @@ function pirateShip(root,kit,glow) {
         const seat=b.group(x+.026,1.168,0);
         seat.rotation.y=Math.PI/2;
         seats.push(seat);
-        b.part("rounded",cream,x+.034,1.118,0,.391,.104,2.26);
+        b.part("rounded",cream,x-.013,1.118,0,.238,.104,2.26);
         b.rod([x+.343,1.398,-1.134],[x+.343,1.398,1.134],.035,gold);
         for(const s of [-1,1]) {
             b.rod([x+.343,.78,s*1.134],[x+.343,1.398,s*1.134],.033,ink);
             b.orb(gold,x+.343,1.398,s*1.134,.071);
         }
-        b.box(teal,x,.856,0,.486,.482,2.38);
+        b.box(teal,x-.028,.856,0,.271,.45,2.38);
         b.box(ink,x-.198,1.228,0,.125,.64,2.38);
     }
     instanceParts(boat);
@@ -279,7 +284,14 @@ function pirateShip(root,kit,glow) {
         rod([4,5.61+3.6*i,-7],[10,5.61+3.6*i,-7],.087,wood);
     }
     part("sphere",wood,7,.88,-7,4.84,1.18,1.67);
-    return {seat:seats[0],seats,seconds:22,sample(t){pivot.rotation.z=Math.sin(t*tau*4)*Math.sin(t*Math.PI)*1.02;}};
+    return {seat:seats[0], seats, seconds:22,
+        // Cut away only the near A-frame in the external ride view.
+        showSupports(eye) {
+            for (const {frame,z} of braces)
+                frame.visible = !eye || (eye.z-root.position.z)*Math.sign(z) < Math.abs(z);
+        },
+        sample(t){pivot.rotation.z=Math.sin(t*tau*4)*Math.sin(t*Math.PI)*1.02;}
+    };
 }
 
 function balloons(root,kit,glow) {
@@ -305,8 +317,8 @@ function balloons(root,kit,glow) {
     }
     const seats=[];
     for(const s of [-1,1]){
-        b.part("rounded",wood,0,.605,s*.539,1.58,.262,.48);
-        b.part("rounded",cream,0,.759,s*.539,1.59,.102,.468);
+        b.part("rounded",wood,0,.605,s*.611,1.58,.262,.312);
+        b.part("rounded",cream,0,.759,s*.611,1.59,.102,.312);
         b.part("rounded",teal,0,.919,s*.798,1.59,.418,.105);
         for(const x of [-.368,.368]){
             const mount=b.group(x,.81,s*.539);
@@ -369,7 +381,7 @@ function railScenery(root,kit,glow,fast) {
                     x+Math.sin(i)*.35,h*(i+.2)/6,z,r,h*.208,r*.85);
             }
         }
-        for(const [x,z] of [[-11,16],[12,14],[-14,-5],[16,-16],[23,8],[4,10],[-8,-5],[-23,5]]) {
+        for(const [x,z] of [[-11,16.9],[12,17.3],[-14,-5],[16,-16],[23,8],[4,10],[-8,-5],[-23,5]]) {
             drum(teal,x,1.62,z,.322,3.23);
             orb(teal,x,3.21,z,.325);
             for(const s of [-1,1]){
@@ -415,7 +427,7 @@ function railScenery(root,kit,glow,fast) {
         }
     }
     for (const s of [-1,1]){
-        const z=fast?14:-13;
+        const z=fast?16.45:-15.45;
         box(wood,s*4,.796,z,.165,1.6,.165);
         orb(glow,s*4,1.796,z,.213);
     }
@@ -433,7 +445,7 @@ export function buildParks(outside,kit,glow) {
             ? kit.seasons.surface(new T.MeshStandardMaterial({roughness:.9}), "meadow")
             : {coaster:0xe2a361,cups:0xffb3a5,rocket:0x758abd,pirate:0xf4ce7e}[id];
         kit.mesh(root,"cylinder",surface,0,-.08,0,p.radius,.137,p.radius);
-        signboard(root,kit,p.name,front*3.88,2.48,p.entry-front*.637,front>0?-.34:Math.PI-.34);
+        signboard(root,kit,p.name,front*(ride.rail?7.3:3.88),2.48,p.entry+front*(ride.rail?1.34:-.637),front>0?-.34:Math.PI-.34);
         instanceParts(root);
         ride.sample(0);
         rides[id]={...ride,root,id,seats:ride.seats || [ride.seat]};
@@ -455,6 +467,7 @@ export function buildParks(outside,kit,glow) {
             return active.seat;
         },
         leave(){
+            active.showSupports?.(null);
             active.sample(0);
             active=null;
         },

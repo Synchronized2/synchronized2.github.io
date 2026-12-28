@@ -110,7 +110,7 @@ export function buildRailway(root,kit,glow,fast) {
         const part=(...args)=>mesh(car,...args);
         const body=[0xe15435,0xffb42c,0x278d89,0xe16338,0x31927d][i];
         part("rounded",navy,0,.24,0,1.13,.14,1.55,true);
-        part("rounded",body,0,.41,0,1.18,.34,1.5,true);
+        part("rounded",body,0,.394,0,1.18,.301,1.5,true);
         for (const side of [-1,1]) {
             for(const z of [-.5,.5]){
                 part("rod",navy,side*.47,.126,z,.138,.166,.138).rotation.z=Math.PI/2;
@@ -122,10 +122,10 @@ export function buildRailway(root,kit,glow,fast) {
             part("bud",gold,side*.663,.62,0,.036,.112,.112);
         }
         part("rounded",0x763f32,0,.70,-.55,.976,.77,.15);
-        part("rounded",0x74352e,0,.59,-.21,.95,.151,.67);
+        part("rounded",0x74352e,0,.59,-.291,.95,.151,.394);
         part("rounded",body,0,.68,.667,1.21,.46,.233);
         bar(car,[-.49,.93,.338],[.49,.93,.338],.042,gold);
-        part("rounded",0xba6541,0,.715,-.22,.894,.11,.542);
+        part("rounded",0xba6541,0,.715,-.284,.894,.11,.384);
         part("rounded",cream,0,1.019,-.474,.676,.173,.126);
         for(const s of [-1,1]){
             bar(car,[s*.45,.635,.253],[s*.45,.93,.338],.031,navy);

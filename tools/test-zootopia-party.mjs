@@ -5,7 +5,7 @@ import { createFormation, sail } from "../js/zootopia-party.js?v=2";
 const THREE = createRequire(import.meta.url)("../js/vendor/three-r149.min.js");
 globalThis.window = { THREE };
 const { canWalk, walkHeight, places, dockPoint, inLake } = await import("../js/zootopia-world.js");
-const { airfield } = await import("../js/zootopia-flight.js?v=6");
+const { airfield } = await import("../js/zootopia-flight.js?v=7");
 for (const [dx, dz] of [
     [0, 0],
     [0.31, 2],
@@ -64,6 +64,14 @@ for (let k = 0; k < 210; k++) {
     for (const r of group) follow(r, group, bridge, 1 / 60);
     assertFormation(bridge, "bridge " + k);
 }
+// Compare feet against the actual top faces, independently of canWalk.
+assert.equal(walkHeight(places.pirate.x, places.pirate.z), 0.142);
+assert.equal(walkHeight(places.tower.x, places.tower.z), 0.26);
+assert.equal(walkHeight(places.carousel.x, places.carousel.z), 0.124);
+arrange(group, places.pirate, Math.PI, true);
+for (const person of group) assert.equal(person.actor.root.position.y, 0.142);
+assert.ok(!canWalk(13.36, 2.75), "Ferris wheel rail");
+assert.ok(!canWalk(places.carousel.x + 0.25, places.carousel.z + 0.78), "carousel post");
 console.log("All 15 destinations, 24 headings and 210 bridge steps passed.");
 function navigate(p, yaw, speed, dt, manual, steps) {
     for (let i = 0; i < steps; i++) {

@@ -1,11 +1,11 @@
 import { boyAnimator } from "./zootopia-boy.js?v=8";
-import { parks, buildParks } from "./zootopia-parks.js?v=7";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=6";
+import { parks, buildParks } from "./zootopia-parks.js?v=8";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=7";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=6";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=7";
 import { moonDirection } from "./zootopia-sky.js?v=4";
-import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=5";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=6";
 
 const T = window.THREE;
 const TAU = Math.PI * 2;
@@ -214,6 +214,13 @@ export function walkHeight(x, z) {
     if (Math.abs(x) < 2.1 && Math.abs(z - 8) < 3.3) {
         return .55 * Math.max(0, Math.cos((z - 8) * Math.PI / 6.6));
     }
+    // Top faces of the boarding boards and steps (also used for NPC feet).
+    if (Math.abs(x-parks.pirate.cx) <= 2 && z >= parks.pirate.cz+2.06 && z <= parks.pirate.cz+9.1) return .142;
+    if (Math.abs(x-skyTower.x) <= 2.6 && Math.abs(z-skyTower.z+6.05) <= 1.125)
+        return Math.abs(x-skyTower.x) <= 2.35 && Math.abs(z-skyTower.z+6.05) <= .91 ? .26 : .20;
+    const step = x-carouselGround.x;
+    if (Math.abs(z-carouselGround.z) < .645 && step > 2.81 && step < 3.375)
+        return step < 3.164 ? .185 : .124;
     const stationZ = z - wheelCenter.z;
     if (Math.abs(x - wheelCenter.x) <= wheelDeck.width / 2 && stationZ >= wheelDeck.back && stationZ <= wheelDeck.front) {
         const level = Math.floor((wheelDeck.front - stationZ) / wheelDeck.stepDepth) + 1;
@@ -224,6 +231,10 @@ export function walkHeight(x, z) {
 
 export function canWalk(x, z) {
     if (!insidePark(x,z)) return false;
+    if (Math.abs(Math.abs(x-wheelCenter.x)-1.38) < .26 &&
+        z > wheelCenter.z+wheelDeck.back-.16 && z < wheelCenter.z+wheelDeck.front+.39) return false;
+    if (Math.abs(x-carouselGround.boardingX-.25)<.32 && Math.abs(Math.abs(z-carouselGround.z)-.78)<.24) return false;
+    if (Math.abs(Math.abs(x-skyTower.x)-1.72)<.32 && Math.abs(z-skyTower.z+5.37)<.42) return false;
     if (inLake(x, z, -.12) && !onPier(x, z)) return false;
     if (x > -25.1 && x < 13 && Math.abs(z - 8) < 2.12 && Math.abs(x) > 1.46) return false;
     if (x > -10 && x < 0 && z > -12.7 && z < -3.3) return false;
@@ -972,8 +983,8 @@ function buildWheel(outside, kit, glowing, planks) {
         const seats = [];
         for (const side of [-1, 1]) {
             const z = side * .30;
-            mesh(cabin, "rounded", colors.wood, 0, -.62, z, .968, .19, .30);
-            mesh(cabin, "rounded", colors.cream, 0, -.48, z, .968, .10, .32);
+            mesh(cabin, "rounded", colors.wood, 0, -.62, side*.351, .968, .19, .216);
+            mesh(cabin, "rounded", colors.cream, 0, -.48, side*.351, .968, .10, .216);
             mesh(cabin, "rounded", trim, 0, -.36, side * .477, .88, .38, .084);
             for (const x of [-.236,.236]) {
                 mesh(cabin, "bud", colors.gold, x, -.31, side * .431, .036,.036,.019);
@@ -983,7 +994,7 @@ function buildWheel(outside, kit, glowing, planks) {
             }
         }
         const seat = seats[0];
-        const view = group(cabin, -.236, .03, -.204);
+        const view = group(cabin, -.236, .007, -.023);
         dressWheel(kit,rotor,cabin,trim,i,glowing);
         instanceParts(cabin);
         cabins.push({ pivot, seat, seats, view });
@@ -1206,9 +1217,9 @@ function buildHarbor(outside, kit, glowing, planks) {
         mesh(boat, new T.TubeGeometry(rail, 24, .039, 7), colors.cream, 0, 0, 0, 1, 1, 1);
     }
     for (const z of [-.79, .72]) {
-        mesh(boat, "rounded", colors.wood, 0, .38, z, 1.28, .20, .33);
+        mesh(boat, "rounded", colors.wood, 0, .38, z-.05, 1.28, .20, .252);
         for (const x of [-.32,.32]) {
-            mesh(boat, "rounded", colors.milk, x, .505, z, .60, .105, .402);
+            mesh(boat, "rounded", colors.milk, x, .505, z-.05, .60, .105, .252);
             mesh(boat, "rounded", 0x245e67, x, .657, z-.235, .60, .394, .092);
             mesh(boat, "rounded", colors.cream, x, .824, z-.238, .61, .058, .105);
             for (const dx of [-.12,0,.12])
@@ -1668,6 +1679,13 @@ function buildBoy(scene, kit, model, targetHeight = null) {
     const pelvis = model.root.getObjectByName("Pelvis");
     const thighLeft = model.root.getObjectByName("Thigh.L");
     const thighRight = model.root.getObjectByName("Thigh.R");
+    // Save the original local transforms before opening the seated pose
+    // around the saddle. A clamped mixer may skip unchanged bone tracks.
+    const saddleLegs = [thighLeft, thighRight].filter(Boolean).map(bone => ({
+        bone, original: new T.Quaternion(),
+        turn: new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0), bone === thighLeft ? .86 : -.86)
+    }));
+    let ridingHorse = false;
     const roomSofaPelvisLift = .42;
     const baseScale = targetHeight && model?.height ? targetHeight / model.height : 1;
     root.userData.baseScale = baseScale;
@@ -1679,7 +1697,13 @@ function buildBoy(scene, kit, model, targetHeight = null) {
         contact.position.y = .056 - lift;
         contact.scale.set(1.18 + lift * .42, .84 + lift * .28, 1);
         contact.material.uniforms.strength.value = .37 / (1 + lift * 1.2);
+        if (ridingHorse) for (const leg of saddleLegs) leg.bone.quaternion.copy(leg.original);
         pose(time, dt, pace, seated, turning, jump, mode);
+        ridingHorse = seated && mode === "carousel";
+        if (ridingHorse) for (const leg of saddleLegs) {
+            leg.original.copy(leg.bone.quaternion);
+            leg.bone.quaternion.premultiply(leg.turn);
+        }
         if (mode === "walk" && seated) {
             if (pelvis) pelvis.position.y += roomSofaPelvisLift;
             if (thighLeft) thighLeft.position.y -= roomSofaPelvisLift;
@@ -1866,8 +1890,8 @@ function buildSkyTower(outside, kit, glowing) {
         side: T.DoubleSide, depthWrite: false });
 
     const body = group(root);
-    mesh(body, "cylinder", deep, 0, .34, 0, 6.75, 7.45, .68, true);
-    mesh(body, "cylinder", blue, 0, .77, 0, 5.98, 6.45, .22, true);
+    mesh(body, "cylinder", deep, 0, .34, 0, 6.75, .68, 4.8, true);
+    mesh(body, "cylinder", blue, 0, .77, 0, 5.98, .22, 4.7, true);
     // Stop the opaque core below the 98F lounge. Keeping the shaft open here
     // prevents a solid centre wall from cutting through the four-window room.
     const coreHeight = towerHeight - 3.7;
@@ -1896,8 +1920,8 @@ function buildSkyTower(outside, kit, glowing) {
     // A faceted crown, halo and antenna give the central island a readable
     // night silhouette without relying on an image texture.
     const crown = group(body, 0, towerHeight + .1, 0);
-    mesh(crown, "cylinder", navy, 0, .42, 0, 4.84, 5.36, .84, true);
-    mesh(crown, "cylinder", cyan, 0, .88, 0, 4.32, 4.32, .10);
+    mesh(crown, "cylinder", navy, 0, .42, 0, 4.84, .84, 4.84, true);
+    mesh(crown, "cylinder", cyan, 0, .88, 0, 4.32, .10, 4.32);
     for (let i = 0; i < 8; i++) {
         const a = i * TAU / 8;
         bar(crown, [Math.sin(a) * 1.55, .94, Math.cos(a) * 1.55],
@@ -1929,7 +1953,7 @@ function buildSkyTower(outside, kit, glowing) {
         mesh(elevator, "rod", silver, x, 1.52, z, .035, 2.92, .035);
     }
     mesh(elevator, "box", blue, 0, .37, -1.30, 2.72, .48, .10);
-    mesh(elevator, "box", glow, 0, 1.57, -1.34, 1.10, .12, .025);
+    mesh(elevator, "box", glow, 0, 2.78, -1.34, 1.10, .12, .025);
 
     const lounge = group(root, 0, deckY, 0);
     lounge.visible = false;
@@ -1957,7 +1981,7 @@ function buildSkyTower(outside, kit, glowing) {
     };
     const table = (x, z, w, d, color = 0x9f6e50) => {
         mesh(lounge, "rounded", color, x, .58, z, w, .10, d);
-        for (const dx of [-w * .72, w * .72]) for (const dz of [-d * .72, d * .72])
+        for (const dx of [-w * .37, w * .37]) for (const dz of [-d * .37, d * .37])
             mesh(lounge, "rod", 0x5b4037, x + dx, .38, z + dz, .045, .40, .045);
     };
     const bed = (x, z, w, d, blanket) => {
@@ -1983,9 +2007,9 @@ function buildSkyTower(outside, kit, glowing) {
     // Apartment partitions. Door gaps are deliberately broad so the room
     // remains a single-floor exploration space even on a small screen.
     partition(-3.58, -2.55, .13, 2.20);            // 老人房 east wall
-    partition(-5.55, -1.40, 3.82, .13);             // 老人房 south wall
+    partition(-5.05, -1.40, 2.82, .13);             // 老人房 south wall
     partition(1.55, -2.55, .13, 1.55);              // 次卧 west wall
-    partition(3.10, -1.40, 2.92, .13);              // 次卧 south wall
+    partition(2.60, -1.40, 1.92, .13);              // 次卧 south wall
     partition(5.05, -.90, .13, .84);                // kitchen west wall
     partition(5.05, 1.12, .13, .84);                // bath west wall
     partition(6.18, .06, 2.00, .13);                // kitchen / bath divider
@@ -1993,7 +2017,7 @@ function buildSkyTower(outside, kit, glowing) {
     partition(4.72, 1.80, 4.42, .13);               // bedroom north wall
     partition(-3.70, 2.78, .13, 1.14);              // balcony east edge
     trim(-3.58, -1.40, .14, 2.12);
-    trim(3.10, -1.40, 2.80, .14);
+    trim(2.60, -1.40, 1.92, .14);
     trim(6.18, .06, 1.96, .14);
     // Central living room, the main family gathering point.
     mesh(lounge, "rounded", 0x65483f, -1.22, .56, -1.62, 3.48, .62, .62);
@@ -2007,9 +2031,9 @@ function buildSkyTower(outside, kit, glowing) {
     bed(-5.55, -2.55, 1.72, 1.05, 0xb4d9d7);
     table(-6.62, -2.70, .42, .42, 0x9f6e50);
     bed(2.95, -2.55, 1.42, .86, 0xe6b0bd);
-    mesh(lounge, "rounded", 0xf4d9a7, 6.18, -.84, 0, .66, .12, .58);
-    mesh(lounge, "rounded", 0x8ed6cb, 6.18, -.60, -.18, .16, .32, .34);
-    mesh(lounge, "rounded", 0xf1dfd3, 6.18, 1.10, 0, .40, .05, .52);
+    mesh(lounge, "rounded", 0xf4d9a7, 6.18, .84, -.84, .66, .12, .58);
+    mesh(lounge, "rounded", 0x8ed6cb, 6.18, 1.04, -.96, .16, .32, .34);
+    mesh(lounge, "rounded", 0xf1dfd3, 6.18, .53, 1.10, .40, .05, .52);
     bed(4.72, 2.72, 1.78, .80, 0xd9c1dc);
     table(6.48, 2.70, .42, .42, 0x9f6e50);
     // Balcony planter boxes and a small reading nook reinforce the plan.
@@ -2017,6 +2041,20 @@ function buildSkyTower(outside, kit, glowing) {
     for (const x of [-6.72, -6.08, -5.44]) mesh(lounge, "sphere", 0x8fc887, x, 1.25, 2.80, .18, .18, .18);
     mesh(lounge, "rounded", 0xc28d63, -5.55, .48, 2.98, .64, .12, .42);
     mesh(lounge, "rounded", 0xe0b795, -5.55, .82, 2.98, .52, .46, .30);
+    // Derive solid footprints once, before adding the perimeter glass.
+    // Floor tiles and rugs are below the clearance cutoff.
+    const deckSolids = [];
+    for (const part of lounge.children) {
+        part.geometry.computeBoundingBox();
+        part.updateMatrix();
+        const box = part.geometry.boundingBox.clone().applyMatrix4(part.matrix);
+        if (box.max.y > .32 && box.min.y < 1.52) deckSolids.push(box.expandByScalar(.20));
+    }
+    function clearDeck(x,z) {
+        x -= skyTower.x;
+        z -= skyTower.z;
+        return !deckSolids.some(b=>x>b.min.x && x<b.max.x && z>b.min.z && z<b.max.z);
+    }
     for (const x of [-loungeWidth / 2, loungeWidth / 2]) {
         mesh(lounge, "box", glass, x, 1.56, 0, .05, 3.0, loungeDepth - .12);
         mesh(lounge, "box", gold, x * .997, .35, 0, .10, .16, loungeDepth - .08);
@@ -2031,14 +2069,6 @@ function buildSkyTower(outside, kit, glowing) {
         for (const z of [-2.1, 0, 2.1]) mesh(lounge, "rod", silver, x, 1.56, z, .04, 3.05, .04);
     for (const z of [-loungeDepth / 2 + .22, loungeDepth / 2 - .22])
         mesh(lounge, "box", glow, 0, .22, z, 14.8, .045, .06);
-    mesh(lounge, "cylinder", 0x285a73, 0, .19, 0, 3.45, .18, 3.45);
-    mesh(lounge, "cylinder", glow, 0, .30, 0, 3.02, .034, 3.02);
-    for (const x of [-2.7, 2.7]) {
-        mesh(lounge, "box", 0x674a3c, x, .60, -1.22, 2.36, .68, 1.10);
-        mesh(lounge, "box", 0xf6d89a, x, .98, -1.22, 1.92, .06, .90);
-    }
-    mesh(lounge, "box", 0x5d3f42, 0, .58, -3.18, 5.70, 1.02, .44);
-    mesh(lounge, "box", 0xf6d89a, 0, 1.12, -3.18, 5.15, .07, .34);
     mesh(lounge, "box", glow, 0, 2.54, -4.08, 6.95, .06, .06);
 
     // Keep a body-width margin inside each glass wall. Both player movement
@@ -2055,15 +2085,18 @@ function buildSkyTower(outside, kit, glowing) {
         elevator.visible = active;
         elevator.position.y = elevatorHeight(p);
         lounge.visible = active && p > .975;
+        // The exterior roof, halo and antenna occupy the same altitude as
+        // the interior deck. Switch them as a unit, including on glide exit.
+        crown.visible = !lounge.visible;
         glow.opacity = .62 + Math.sin(seconds * 5.4) * .14;
     }
     function camera(progress, first, eye, target, up, yaw, tilt, zoom) {
         const p = T.MathUtils.clamp(progress ?? lastProgress, 0, 1);
         up.set(0, 1, 0);
-        if (p < .975) {
+        if (first || p < .975) {
             const y = elevatorHeight(p);
-            eye.set(0, y + 1.46, -5.02);
-            target.set(Math.sin(yaw) * 6.4, y + 1.40 + Math.sin(tilt) * 2.5, -11.5);
+            eye.set(0, y + 1.56, -5.76);
+            target.set(Math.sin(yaw) * 6.4, y + 1.36 - Math.sin(tilt) * 3.1, -11.5);
         } else {
             const distance = T.MathUtils.clamp((zoom ?? 1) * 6.1, 3.6, 10.5);
             const cp = Math.cos(tilt ?? .23);
@@ -2082,7 +2115,7 @@ function buildSkyTower(outside, kit, glowing) {
     }
     update(0, null);
     return {
-        root, deckY, deckBounds, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
+        root, deckY, deckBounds, clearDeck, duration: 30, entry: { x: skyTower.x, z: skyTower.entryZ },
         update, camera, holdAtEnd: true,
         blocks: [[skyTower.x, skyTower.z, skyTower.width, skyTower.depth]]
     };

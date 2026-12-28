@@ -296,12 +296,12 @@ export function buildAirfield(parent, kit, glowing, planks) {
     const seats = [];
     for (const z of [-.12,-.88]) {
         for (const x of [-.327,.327]) {
-            seats.push(group(plane, x, 1.324, z));
-            mesh(plane, "rounded", 0xa45733, x, 1.27, z, .55,.108,.41);
-            mesh(plane, "rounded", 0x733823, x, 1.45, z-.25, .55,.441,.102).rotation.x=-.12;
-            mesh(plane, "rounded", cream, x, 1.633, z-.27, .425,.111,.128);
+            seats.push(group(plane, x, 1.418, z));
+            mesh(plane, "rounded", 0xa45733, x, 1.32, z-.06, .55,.194,.26);
+            mesh(plane, "rounded", 0x733823, x, 1.54, z-.25, .55,.441,.102).rotation.x=-.12;
+            mesh(plane, "rounded", cream, x, 1.723, z-.27, .425,.111,.128);
             for (const dx of [-.13,0,.13])
-                mesh(plane,"rounded",0xc27c4d,x+dx,1.46,z-.197,.094,.241,.026).rotation.x=-.12;
+                mesh(plane,"rounded",0xc27c4d,x+dx,1.55,z-.197,.094,.241,.026).rotation.x=-.12;
         }
     }
     const windscreen = new T.MeshStandardMaterial({ color: 0x92dce4, transparent: true, opacity: .41, roughness: .25, depthWrite: false });
@@ -316,7 +316,7 @@ export function buildAirfield(parent, kit, glowing, planks) {
         bar(plane,[s*.45,.83,-.79],[s*.635,1.03,-1.19],.04,teal);
         bar(plane,[s*.52,.68,-.445],[s*.876,.68,-.445],.042,gold);
     }
-    const view = group(plane, -.327, 1.73, .067);
+    const view = group(plane, -.327, 1.87, .163);
     const silk = new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide});
     for (const [height, span, z] of [[.68, 4.34, .31], [2.24, 4.96, .39]]) {
         mesh(plane, airfoil(span,1.06,height>1), silk, 0,height,z,1,1,1,true);

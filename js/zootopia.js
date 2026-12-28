@@ -4,8 +4,8 @@ import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=8";
 import { createFishing } from "./zootopia-lake.js?v=3";
 import { createDive } from "./zootopia-dive.js?v=3";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=27";
-import { airfield, createFlight } from "./zootopia-flight.js?v=6";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=28";
+import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
 import { createZootopiaMusic } from "./zootopia-music.js?v=3";
@@ -47,7 +47,7 @@ const weather = [
         ambient: .76, fill: 0xc0d5fb, sun: .55, color: 0xaecbff, fog: .0135, glass: 1.80, lamps: 3.05, water: .34
     }
 ];
-const wheelCameraYaw = .80;
+const wheelCameraYaw = -.67;
 const carouselCameraYaw = 1.14;
 const carouselMelody = [
     [523.25, 659.25, 783.99, 659.25, 587.33, 698.46],
@@ -148,7 +148,7 @@ async function begin() {
     wings.add(leftWing, rightWing);
     const wingPack = new T.Mesh(new T.SphereGeometry(.24, 10, 7),
         new T.MeshStandardMaterial({ color: 0x5e6f9c, roughness: .74 }));
-    wingPack.position.set(0, -.08, .18);
+    wingPack.position.set(0, -.08, .066);
     wingPack.scale.set(.86, 1.16, .56);
     wings.add(wingPack);
     scene.add(wings);
@@ -188,7 +188,7 @@ async function begin() {
     let room = null;
     let treehouse = null;
     let hint = null;
-    let passenger = false, rideViewYaw = 0;
+    let passenger = false, rideViewYaw = 0, rideViewTilt = 0;
     let cameraYaw = .015;
     let tilt = .285;
     let zoom = 1;
@@ -222,7 +222,7 @@ async function begin() {
     let glideLanding = null;
     let roomSeated = false;
     let roomSeatReturn = null;
-    let elapsed = 0;
+    let elapsed = 0, rideTime = 0;
     let clock = performance.now();
     let messageUntil = 0;
     let frameRequested = 0;
@@ -308,7 +308,7 @@ async function begin() {
         if (state === lastPanelState) return;
         lastPanelState = state;
         familyPanel.hidden = menu || mode === "intro" || mode === "fishing" || mode === "dive" ||
-            mode === "tower" || mode === "towerDeck" || !!room;
+            mode === "tower" || mode === "towerDeck" || mode === "glide" || !!room;
         const residentById = new Map(world.residents.map(resident => [resident.id, resident]));
         familyButtons.forEach(button => {
             const resident = residentById.get(button.dataset.resident);
@@ -456,7 +456,7 @@ async function begin() {
             return;
         }
         activeRide = null;
-        notice(reason ? "" + reason + "，家人已经安全下车。" : "家人已经安全下车。", 3.4);
+        notice((reason ? reason + "，" : "") + "家人会继续跟随。", 3.4);
     }
     // Long transfers (map travel, returning from a ride or joining the group)
     // must never interpolate a person across a lake or through a building.
@@ -525,7 +525,7 @@ async function begin() {
     get("book").addEventListener("click", () => togglePanel(guide, get("book")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
-    const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
+    const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
             mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? -.19 : arrivalYaw[destination] ?? .045;
@@ -661,11 +661,12 @@ async function begin() {
         room = null;
         roomSeated = false;
         roomSeatReturn = null;
-        player.position.set(place.x, 0, place.z + .42);
+        player.position.set(place.x, walkHeight(place.x, place.z + .42), place.z + .42);
         walkYaw = 0;
         player.rotation.y = walkYaw;
         clearInput();
         orientCamera(destination);
+        regroup();
         updateFieldOfView();
         updateCamera(1, true);
         music.setContext("walk", seasonEffects.index);
@@ -675,7 +676,7 @@ async function begin() {
         const waiting = followedResidents().length;
         towerReturn = { position: player.position.clone(), walkYaw, cameraYaw, tilt, zoom };
         towerProgress = 0;
-        towerStart = elapsed;
+        towerStart = rideTime;
         towerArrived = false;
         mode = "tower";
         setAmbientMode("tower");
@@ -692,12 +693,13 @@ async function begin() {
         if (mode !== "tower" || towerProgress < 1) return;
         mode = "towerDeck";
         player.visible = true;
-        player.position.set(skyTower.x, world.tower.deckY + .22, skyTower.z + 2.18);
+        player.position.set(skyTower.x, world.tower.deckY + .255, skyTower.z);
         walkYaw = Math.PI;
         player.rotation.set(0, walkYaw, 0);
         clearInput();
         world.tower.update(elapsed, 1);
         orientCamera("tower");
+        cameraYaw = 0;
         updateFieldOfView();
         updateCamera(1, true);
         stamp("tower");
@@ -716,8 +718,10 @@ async function begin() {
         player.position.set(landingX, world.tower.deckY + .22, landingZ);
         player.rotation.set(0, Math.PI * .5, 0);
         glideProgress = 0;
-        glideStart = elapsed;
+        glideStart = rideTime;
         wings.visible = true;
+        wings.rotation.order = "YXZ";
+        wings.rotation.y = Math.PI / 2;
         mode = "glide";
         cameraYaw = Math.PI * .5;
         tilt = .18;
@@ -731,7 +735,7 @@ async function begin() {
     }
     function updateGlide(dt, horizontal, forward) {
         if (!glideLanding) return;
-        glideProgress = Math.min(1, (elapsed - glideStart) / 16);
+        glideProgress = Math.min(1, (rideTime - glideStart) / 16);
         const eased = T.MathUtils.smoothstep(glideProgress, 0, 1);
         const startY = world.tower.deckY + .22;
         const targetY = glideLanding.y + .22;
@@ -739,10 +743,12 @@ async function begin() {
         glideLanding.x = T.MathUtils.clamp(glideLanding.x + horizontal * drift, skyTower.x + 9.8, skyTower.x + 16.5);
         glideLanding.z = T.MathUtils.clamp(glideLanding.z - forward * drift, skyTower.z - 5.2, skyTower.z + 10.5);
         player.position.set(glideLanding.x, T.MathUtils.lerp(startY, targetY, eased), glideLanding.z);
-        if (Math.abs(horizontal) + Math.abs(forward) > .05) player.rotation.y = Math.atan2(horizontal, forward || 1);
+        player.rotation.y = Math.PI / 2 - horizontal * .36;
+        wings.rotation.y = player.rotation.y;
         sway = T.MathUtils.damp(sway, Math.hypot(horizontal, forward), 4.5, dt);
         wings.position.copy(player.position);
-        wings.position.y += 1.72 + Math.sin(elapsed * 2.1) * .05;
+        wings.position.y += .86 + Math.sin(elapsed * 2.1) * .025;
+        wings.position.x -= .23;
         wings.rotation.z = Math.sin(elapsed * 1.35) * .055 + horizontal * .045;
         wings.rotation.x = Math.cos(elapsed * 1.12) * .035 - forward * .04;
         if (glideProgress >= 1) {
@@ -757,9 +763,13 @@ async function begin() {
             glideLanding = null;
             setAmbientMode("walk");
             clearInput();
-            orientCamera("tower");
+            orientCamera();
+            cameraYaw = Math.PI/2;
+            tilt = .32;
             updateFieldOfView();
             updateCamera(1, true);
+            walkYaw = player.rotation.y;
+            regroup();
             notice("安全落地，回到天际塔下方啦。", 3.5);
         }
     }
@@ -793,13 +803,14 @@ async function begin() {
         const z = place.z + (id === "wheel" ? .36 : 0);
         player.position.set(place.x, walkHeight(place.x, z), z);
         player.scale.setScalar(player.userData.baseScale ?? 1);
-        walkYaw = 0;
-        player.rotation.set(0, walkYaw, 0);
         mode = "walk";
         setAmbientMode("walk");
         clearInput();
-        regroup();
         orientCamera(id);
+        walkYaw = Math.PI + cameraYaw;
+        player.rotation.set(0, walkYaw, 0);
+        regroup();
+        updateFieldOfView();
         updateCamera(1, true);
     }
     function setFlightControls(active) {
@@ -997,7 +1008,7 @@ async function begin() {
             if (wheelReturn) return;
             const delta = Math.atan2(-Math.sin(wheelPhase), Math.cos(wheelPhase));
             const duration = Math.max(.58, Math.abs(delta) / .82);
-            wheelReturn = { phase: wheelPhase, delta, duration, start: elapsed };
+            wheelReturn = { phase: wheelPhase, delta, duration, start: rideTime };
             notice("吊舱正返回站台…", duration + .1);
         } else if (mode === "carousel") {
             if (world.carousel.returning) return;
@@ -1121,9 +1132,11 @@ async function begin() {
             activeParkId = hint;
             mode = "park";
             setAmbientMode("park");
+            orientCamera();
+            cameraYaw = 0;
             const seat = world.park.board(hint);
             const parkSeats = world.park.current?.seats || [seat];
-            mountPassenger(player, parkSeats[0], "boy", "park");
+            mountPassenger(player, parkSeats[0], "boy", hint);
             boardFollowersToRide({ rideId: hint, rideName: places[hint].name }, parkSeats.slice(1));
             clearInput();
             updateCamera(1, true);
@@ -1134,7 +1147,15 @@ async function begin() {
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
         passenger = !passenger;
-        if (passenger && mode === "park") rideViewYaw = cameraYaw;
+        if (passenger) {
+            rideViewYaw = cameraYaw;
+            rideViewTilt = tilt;
+            if (mode !== "dive") tilt = .094;
+        } else if (mode !== "dive") {
+            cameraYaw = rideViewYaw;
+            tilt = rideViewTilt;
+        }
+        updateFieldOfView();
         player.visible = !passenger;
         updateCamera(1, true);
         updateInterface();
@@ -1478,11 +1499,13 @@ async function begin() {
         const oldX = player.position.x, oldZ = player.position.z;
         const speed = 3.35;
         const bounds = world.tower.deckBounds;
-        player.position.x = T.MathUtils.clamp(player.position.x + dx * speed * dt,
+        const nextX = T.MathUtils.clamp(player.position.x + dx * speed * dt,
             skyTower.x + bounds.minX, skyTower.x + bounds.maxX);
-        player.position.z = T.MathUtils.clamp(player.position.z + dz * speed * dt,
+        const nextZ = T.MathUtils.clamp(player.position.z + dz * speed * dt,
             skyTower.z + bounds.minZ, skyTower.z + bounds.maxZ);
-        player.position.y = world.tower.deckY + .22;
+        if (world.tower.clearDeck(nextX, oldZ)) player.position.x = nextX;
+        if (world.tower.clearDeck(player.position.x, nextZ)) player.position.z = nextZ;
+        player.position.y = world.tower.deckY + .255;
         const traveled = Math.hypot(player.position.x - oldX, player.position.z - oldZ);
         sway = T.MathUtils.damp(sway, dt > 0 ? traveled / (dt * speed) : 0, 14, dt);
         const turn = Math.atan2(dx, dz) - walkYaw;
@@ -1554,6 +1577,66 @@ async function begin() {
         jump.height = Math.max(0, height - below);
     }
 
+    const ridePoint = new T.Vector3();
+    function rideCamera(ride, seat, aspect, yaw, pitch, scale, inside, initialYaw, eye, aim) {
+        ride.showSupports?.(null);
+        if (inside) {
+            // All offsets are in cushion coordinates. Look out over the rim,
+            // through a side window or down the track, not into the next row.
+            const angle = yaw - initialYaw + (ride.id === "balloon" ? -1.5 :
+                ride.id === "pirate" ? -.94 : ride.id === "cups" ? .73 : 0);
+            const height = ride.id === "balloon" ? .71 : ride.rail ? .55 : .495;
+            const slope = (ride.id === "balloon" ? -.04 : ride.id === "rocket" ? -.12 : .065) - pitch;
+            eye.set(0, height, .07);
+            aim.set(Math.sin(angle)*5, height+slope*5, .07+Math.cos(angle)*5);
+            seat.localToWorld(eye);
+            seat.localToWorld(aim);
+            return;
+        }
+        const {seats, id} = ride;
+        const fit = Math.max(1, .94/aspect);
+        let distance, azimuth = yaw, lift = .32;
+        if (ride.rail || id === "pirate") {
+            // Keep the whole occupied span in view, including the last car.
+            const last = activeRide?.activePassengers.length || 0;
+            seats[0].getWorldPosition(aim);
+            seats[last].getWorldPosition(ridePoint);
+            aim.lerp(ridePoint,.5);
+            aim.y += .31;
+            distance = (4.65 + last * .78) * fit;
+            if (ride.rail) {
+                seats[0].getWorldDirection(ridePoint);
+                azimuth += Math.atan2(ridePoint.x,ridePoint.z) + (id==="jungle"?1:-1)*1.19;
+                lift = .55;
+            } else {
+                azimuth += .18;
+                lift = .39;
+            }
+        } else if (id === "rocket") {
+            aim.copy(ride.root.position);
+            seat.getWorldPosition(ridePoint);
+            aim.lerp(ridePoint, .17);
+            aim.y = ridePoint.y + .15;
+            azimuth += Math.atan2(ridePoint.x-aim.x,ridePoint.z-aim.z) + .34;
+            distance = 12.6 * fit;
+            lift = .56;
+        } else {
+            aim.set(0, id === "cups" ? .26 : .46, id === "cups" ? .535 : .539);
+            if (id==="balloon") aim.x = .368;
+            seat.localToWorld(aim);
+            distance = (id==="cups" ? 3.95 : 4.6) * fit;
+            lift = .49;
+            if (id==="cups") {
+                // View from outside the turntable, clear of the central pot.
+                azimuth += Math.atan2(aim.x-ride.root.position.x,aim.z-ride.root.position.z);
+            } else azimuth -= .54;
+        }
+        distance *= scale;
+        eye.set(Math.sin(azimuth)*distance, (lift+Math.sin(pitch))*distance,
+            Math.cos(azimuth)*distance).add(aim);
+        ride.showSupports?.(eye);
+    }
+
     function updateCamera(dt, snap = false) {
         if (mode === "dive") {
             dive.cameraPose(camera, cameraYaw, tilt, zoom, passenger);
@@ -1576,7 +1659,7 @@ async function begin() {
         } else if (mode === "tower") {
             world.tower.camera(towerProgress, true, wanted, look, camera.up, cameraYaw, tilt, zoom);
         } else if (mode === "glide") {
-            const distance = 6.6 * zoom;
+            const distance = Math.max(6.6, 5.9 / camera.aspect) * zoom;
             look.copy(anchor);
             look.y += .72;
             wanted.set(look.x + Math.sin(cameraYaw) * distance,
@@ -1602,8 +1685,8 @@ async function begin() {
             const ride = world.carousel;
             if (passenger) {
                 ride.rider.view.getWorldPosition(wanted);
-                const yaw = ride.angle + cameraYaw - carouselCameraYaw + .27;
-                look.set(wanted.x + Math.sin(yaw) * 6, wanted.y + (.23 - tilt) * 4, wanted.z + Math.cos(yaw) * 6);
+                const yaw = ride.angle + cameraYaw - rideViewYaw + .19;
+                look.set(wanted.x + Math.sin(yaw) * 6, wanted.y - (.10 + tilt) * 4, wanted.z + Math.cos(yaw) * 6);
             } else {
                 look.copy(ride.root.position).lerp(anchor, .23);
                 look.y = 2.26;
@@ -1613,10 +1696,10 @@ async function begin() {
             }
         } else if (mode === "wheel" && passenger) {
             world.wheel.cabins[0].view.getWorldPosition(wanted);
-            const x = lake.x - 5.6 - wanted.x, z = lake.z + 1.2 - wanted.z;
-            const azimuth = cameraYaw - wheelCameraYaw + Math.atan2(x, z);
-            const fall = (wanted.y - .3) / Math.max(14, Math.hypot(x, z));
-            look.set(wanted.x + Math.sin(azimuth) * 6, wanted.y + (.23 - tilt - fall) * 6, wanted.z + Math.cos(azimuth) * 6);
+            // Look through the open side between the uprights, past the other bench.
+            const azimuth = cameraYaw - rideViewYaw - Math.PI/2 + .20;
+            const fall = Math.min(.56, wanted.y / 19);
+            look.set(wanted.x + Math.sin(azimuth) * 6, wanted.y + (.08 - tilt - fall) * 6, wanted.z + Math.cos(azimuth) * 6);
         } else if (mode === "fishing") {
             const narrow = T.MathUtils.smoothstep(1 - camera.aspect, .06, .57);
             const portrait = fishing.portrait;
@@ -1633,14 +1716,9 @@ async function begin() {
             const pitch = .125 + .19 * narrow - .08 * portrait + T.MathUtils.clamp(tilt, .08, .36);
             wanted.set(Math.sin(azimuth) * Math.cos(pitch), Math.sin(pitch),
                 Math.cos(azimuth) * Math.cos(pitch)).multiplyScalar(distance).add(look);
-        } else if (mode === "park" && passenger) {
-            // Use each carriage's local forward vector, including banked track sections.
-            const seat = player.parent;
-            wanted.set(0,.49,.06);
-            seat.localToWorld(wanted);
-            const azimuth = cameraYaw - rideViewYaw;
-            look.set(Math.sin(azimuth)*5, (.06-tilt)*5+.49, Math.cos(azimuth)*5);
-            seat.localToWorld(look);
+        } else if (mode === "park") {
+            rideCamera(world.park.current, player.parent, camera.aspect, cameraYaw, tilt, zoom,
+                passenger, rideViewYaw, wanted, look);
         } else if (mode === "boat") {
             const boat = world.boat;
             if (passenger) {
@@ -1658,13 +1736,14 @@ async function begin() {
             }
         } else {
             const familyWalk = mode === "walk" && !room && followers.size;
-            const distance = (mode === "wheel" ? 5.9 : room ? 3.4 : familyWalk ?
+            const distance = (mode === "wheel" ? 3.24 : room ? 3.4 : familyWalk ?
                 Math.min(9, Math.max(5.95,3.68/camera.aspect)) : 5.15) * zoom;
             look.copy(anchor);
             look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
-            if (familyWalk) wanted.y += .98;
+            if (familyWalk) wanted.y += 1.38;
+            if (mode === "wheel") wanted.y += .34;
             if (room) {
                 const origin = world.rooms[room].room.position.x;
                 wanted.x = T.MathUtils.clamp(wanted.x, origin - 5.2, origin + 5.2);
@@ -1685,7 +1764,7 @@ async function begin() {
             wanted.z = T.MathUtils.clamp(wanted.z, skyTower.z + bounds.minZ + .18, skyTower.z + bounds.maxZ - .18);
             wanted.y = T.MathUtils.clamp(wanted.y, world.tower.deckY + .72, world.tower.deckY + 3.55);
         }
-        const blend = snap || mode === "tower" || ((mode === "flight" || mode === "carousel" || mode === "park") && passenger) ? 1 : 1 - Math.exp(-dt * 12);
+        const blend = snap || mode === "tower" || passenger || mode === "park" ? 1 : 1 - Math.exp(-dt * 12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
@@ -1770,7 +1849,9 @@ async function begin() {
     }
 
     function updateFieldOfView() {
-        camera.fov = camera.aspect < .85 ? (room ? 71 : 58) : (room ? 61 : 47);
+        const portrait = camera.aspect < .85;
+        const rideView = passenger && ["park", "wheel", "flight", "carousel"].includes(mode);
+        camera.fov = rideView ? (portrait ? 82 : 69) : portrait ? (room ? 71 : 58) : (room ? 61 : 47);
         camera.updateProjectionMatrix();
     }
     let introControls = [];
@@ -1880,6 +1961,10 @@ async function begin() {
             return;
         }
         elapsed += dt;
+        // Timed rides and returns are not walk physics. Catch up after a
+        // slow render, pausing with menus and hidden tabs just like the game.
+        const rideDt = Math.max(.0001, Math.min(frameTime, 1));
+        rideTime += rideDt;
         const keyboardHorizontal = Number(isDown("right")) - Number(isDown("left"));
         const keyboardForward = Number(isDown("up")) - Number(isDown("down"));
         const horizontal = keyboardHorizontal || (mode !== "walk" ? stick.horizontal : 0);
@@ -1900,7 +1985,7 @@ async function begin() {
             if (treeJump) updateTreeJump(dt, moveX, moveZ);
             else updateWalking(dt, moveX, moveZ);
         } else if (mode === "tower") {
-            towerProgress = Math.min(1, (elapsed - towerStart) / world.tower.duration);
+            towerProgress = Math.min(1, (rideTime - towerStart) / world.tower.duration);
             world.tower.update(elapsed, towerProgress);
             if (towerProgress >= 1) {
                 if (!towerArrived) {
@@ -1914,10 +1999,17 @@ async function begin() {
         } else if (mode === "glide") {
             updateGlide(dt, horizontal || stick.horizontal, forward || stick.forward);
         } else if (mode === "boat") {
-            cruise(dt, horizontal, forward);
+            const steps = returningToDock ? Math.max(1, Math.ceil(rideDt / .06)) : 1;
+            const step = returningToDock ? rideDt / steps : dt;
+            for (let i=0; i<steps && mode === "boat"; i++) cruise(step, horizontal, forward);
         }
         if (!room) {
-            const event = flight.update(dt, elapsed, horizontal, forward);
+            let event;
+            const flyingRoute = mode === "flight" && flight.phase !== "cruise";
+            const travel = flyingRoute ? rideDt : dt;
+            const steps = Math.max(1, Math.ceil(travel / .06));
+            for (let i = 0; i < steps && !event; i++)
+                event = flight.update(travel / steps, elapsed, horizontal, forward);
             if (event === "cruise") {
                 clearInput();
                 notice("前后键升降，左右键转向。", 4);
@@ -1930,7 +2022,7 @@ async function begin() {
             }
         }
         if (mode === "park") {
-            if (world.park.update(dt, elapsed)) {
+            if (world.park.update(rideDt, elapsed)) {
                 const parkPlace = places[activeParkId];
                 disembarkAllAttachedFollowers("游乐项目结束", parkPlace || player.position);
                 world.park.leave();
@@ -1941,7 +2033,7 @@ async function begin() {
         }
         if (mode === "carousel") {
             const carousel = world.carousel;
-            if (carousel.update(dt)) {
+            if (carousel.update(rideDt)) {
                 const drop = new T.Vector3();
                 world.carousel.rider.horse.getWorldPosition(drop);
                 disembarkAllAttachedFollowers("木马已停稳", drop);
@@ -1957,12 +2049,12 @@ async function begin() {
         if (mode === "wheel") {
             let arrived = false;
             if (wheelReturn) {
-                const progress = Math.min(1, (elapsed - wheelReturn.start) / wheelReturn.duration);
+                const progress = Math.min(1, (rideTime - wheelReturn.start) / wheelReturn.duration);
                 wheelPhase = wheelReturn.phase + wheelReturn.delta * T.MathUtils.smoothstep(progress, 0, 1);
                 arrived = progress === 1;
                 if (arrived) wheelPhase = 0;
             } else {
-                wheelPhase = (wheelPhase + dt * .215) % (Math.PI * 2);
+                wheelPhase = (wheelPhase + rideDt * .215) % (Math.PI * 2);
             }
             world.wheel.rotor.rotation.z = wheelPhase;
             for (const { pivot } of world.wheel.cabins) pivot.rotation.z = -wheelPhase;
@@ -2001,7 +2093,7 @@ async function begin() {
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.actor.root;
                 if (mode !== "walk") {
-                    resident.actor.animate(elapsed, dt, 0, resident.attached, 0, null, 0);
+                    resident.actor.animate(elapsed, dt, 0, resident.attached, 0, null, 0, resident.attachedRide);
                     continue;
                 }
                 if (!resident.attached) resident.safeGroundPosition = { x: actor.position.x, z: actor.position.z };
