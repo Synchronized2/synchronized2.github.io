@@ -388,6 +388,7 @@ export function orchard(outside,kit,glowing,paths,walkHeight,inLake) {
     // A low picket fence follows the edge of the meadow, beyond the walkable
     // path and clear of the airstrip. A gap frames the distant forest.
     for (const side of [-1,1]) {
+        if(side<0)continue; // West gate opens onto the tower car park.
         const z=24.78;
         for (const y of [.24,.53]) beam(0xbc8260,side*5.25,y,z,7.6,.097,.076);
         for (let i=0;i<20;i++) {

@@ -30,7 +30,15 @@ function person(id){
 }
 const camera=new THREE.PerspectiveCamera(55,1.55,.08,900);
 const boy=person("boy"),family=["father","mother","sister"].map(person);
-const trip=createTrip({camera,world:{player:boy.actor},notice(){},stamp(){},reset(){}});
+const {buildIsland}=await import("../js/zootopia-island.js");
+const {canWalk,walkHeight}=await import("../js/zootopia-world.js");
+const town=new THREE.Scene();
+town.add(outside);
+buildIsland(outside,{seasons:{surface(){}},batch(){},mesh(){},group(){return new THREE.Group()}});
+const trip=createTrip({scene:town,camera,townWalk:canWalk,height:walkHeight,world:{player:boy.actor},notice(){},stamp(){},reset(){}});
+assert.equal(trip.scene,town);
+boy.actor.root.position.set(-16,0,5.2);
+for(const [x,z] of [[22,16],[-16,2.25],[-5,-7],[0,33],[123,-13],[350,0],[0,8]])assert.ok(!trip.drivable(x,z),"solid "+[x,z]);
 const click=(id,dataset={})=>element("trip-ui").click({target:{closest:()=>({id:"trip-"+id,dataset})}});
 const go=()=>click("go"), visit=trail=>click("",{trail});
 const dt=.1;
@@ -43,17 +51,36 @@ function tick(n=1,x=0,y=0) {
         for(const {actor:{root}} of team){
             const p=root.getWorldPosition(new THREE.Vector3());
             assert.ok(taken.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>.6),"overlap "+p.toArray());
-            if(root.parent===trip.scene)assert.ok(map.clear(p.x,p.z,.29),"invalid foot "+p.toArray());
+            if(root.parent===trip.scene)assert.ok(trip.pass(p.x,p.z),"invalid foot "+p.toArray());
             taken.push(p);
         }
     }
 }
+function route(id){
+    click("",{to:id});
+    assert.equal(trip.auto,id);
+    let frames=0, previous=trip.car.position.clone();
+    while(trip.auto&&++frames<840){
+        tick();
+        assert.ok(previous.distanceTo(trip.car.position)<=2.06,"car skipped a segment");
+        previous.copy(trip.car.position);
+    }
+    assert.equal(trip.phase,"foot",id+" stalled at "+trip.car.position.toArray());
+}
 for(let mask=0;mask<8;mask++){
     const guests=family.filter((r,i)=>mask&(1<<i));
     team=[boy,...guests];
-    trip.enter("garage",guests);tick(12,.5,1);
+    trip.enter("garage",guests);
+    assert.ok(trip.position.x<0);
+    tick(6,0,1);tick(5,1,0);
+    const stopped=trip.car.position.clone();
+    go();tick();
+    assert.equal(trip.phase,"foot");
+    assert.ok(trip.car.position.equals(stopped));
+    go();tick();
+    assert.ok(trip.car.position.equals(stopped));
     assert.ok(!element("trip-dest").hidden);
-    click("",{to:"camp"});tick(88);
+    route("camp");
     assert.ok(element("trip-dest").hidden);
     if(!mask){
         visit("cook");go();tick();
@@ -62,7 +89,7 @@ for(let mask=0;mask<8;mask++){
     for(const id of Object.keys(activities)){
         if(id==="feed"){
             click("swap");click("awning");tick();go();
-            click("",{to:"dino"});tick(164);
+            route("dino");
             assert.ok(element("trip-dest").hidden);
         }
         visit(id);tick();
@@ -76,12 +103,46 @@ for(let mask=0;mask<8;mask++){
             go();tick(16,.3,1);
         }
     }
+    if(mask===7){
+        route("tower");
+        assert.ok(trip.position.x<0);
+        route("home");
+        assert.ok(trip.position.x<-18);
+    }
     trip.leave();
     for(const r of team){
         assert.equal(r.actor.root.parent,outside);
         assert.equal(r.actor.root.scale.x,r.id==="sister"?.43:.83);
     }
 }
+// On foot and behind the wheel the bridge uses the same world coordinates.
+const {createWildlife}=await import("../js/zootopia-wildlife.js");
+const updateAnimals=createWildlife(town,canWalk,walkHeight);
+const batch=town.getObjectByName("林间小动物");
+for(let i=0;i<420;i++){
+    const p=new THREE.Vector3(i-20,0,-19.5);
+    updateAnimals(true,.16,p,true,trip);
+    assert.ok(batch.count>0&&batch.count<=320);
+}
+assert.ok([...batch.instanceMatrix.array].every(Number.isFinite));
+updateAnimals(false,.03,boy.actor.root.position,false,trip);assert.ok(!batch.visible);
+const lead=boy.actor.root;
+lead.position.set(96,0,-19.5);
+trip.enter("walk",family);tick();
+const heading=lead.rotation.y-Math.PI;
+for(let i=0;i<138;i++)trip.tick(.1,0,1,-Math.PI/2-heading,.33,1,0);
+assert.ok(lead.position.x>151,"walk from town across the sea");
+go();tick(2);assert.equal(trip.phase,"drive");
+trip.routeTo("home");
+while(trip.auto&&trip.position.x>125)tick();
+go();tick();assert.equal(trip.phase,"foot");
+assert.ok(trip.position.x>110&&trip.position.x<134);
+const parked=trip.car.position.clone();
+go();tick();
+assert.ok(parked.equals(trip.car.position));
+route("home");trip.leave(true);
+assert.ok(lead.position.x<0&&lead.parent===outside);
+console.log("Roads: parking, crossing on foot, driving home and wildlife pool passed.");
 const bag=loadPack();
 assert.equal(bag.meals,8);assert.equal(bag.babies,8);assert.equal(bag.wood,35);
 console.log("Twin islands: 6144 road samples, 8 family combinations, 10 activities, backpack and return passed.");

@@ -11,7 +11,7 @@
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=38"></script>
+    <script type="module" src="js/zootopia.js?v=39"></script>
 </head>
 <body>
     <main class="zoo">
@@ -26,7 +26,7 @@
                 <button id="zoo-weather" type="button">晴昼</button>
                 <button id="zoo-season" type="button" title="切换季节">春季</button>
                 <button id="zoo-music" type="button" title="背景音乐开关">音乐</button>
-                <button id="zoo-travel" type="button" hidden>去自驾</button>
+                <button id="zoo-travel" type="button" hidden>家庭汽车</button>
                 <button id="zoo-map" type="button" aria-expanded="false" aria-controls="zoo-map-panel">地图</button>
                 <button id="zoo-book" type="button" aria-expanded="false" aria-controls="zoo-guide">游园手册 <span id="zoo-count">0</span></button>
                 <button id="zoo-photo" type="button" aria-label="拍照保存">拍照</button>
@@ -131,23 +131,26 @@
             </div>
             <section id="trip-panel" hidden class="zoo-panel">
                 <button id="trip-close" aria-label="关闭" class="trip-x">×</button>
-                <h2>双岛旅行地图</h2>
+                <h2>石桥小镇 · 全域自驾</h2>
                 <div id="trip-bag"></div>
-                <svg viewBox="0 0 320 128" role="img" aria-label="西岛车站和营地，东岛恐龙谷，两座桥连成环线">
-                    <rect width="320" height="128" rx="14" fill="#94d7dd"/>
-                    <rect x="8" y="7" width="132" height="114" rx="19" fill="#b7d98f"/>
-                    <rect x="180" y="7" width="132" height="114" rx="19" fill="#f4d797"/>
-                    <ellipse cx="160" cy="64" rx="107" ry="40" stroke="#486566" stroke-width="7" fill="none"/>
-                    <ellipse cx="160" cy="64" rx="107" ry="40" stroke="#ffea9a" stroke-width="1.7" stroke-dasharray="6 4" fill="none"/>
-                    <g fill="#e35e36" stroke="#fffbe0" stroke-width="2"><circle cx="53" cy="64" r="6"/><circle cx="88" cy="34" r="6"/><circle cx="262" cy="51" r="6"/></g>
-                    <g font-size="12" font-weight="bold" fill="#245453"><text x="25" y="85">车站</text><text x="72" y="21">露营谷</text><text x="240" y="34">恐龙岛</text></g>
-                    <circle id="trip-marker" r="4.7" fill="#09385e" stroke="white" stroke-width="1.6"/>
+                <svg viewBox="0 0 320 150" role="img" aria-label="小镇、森林岛、恐龙岛通过跨海公路相连">
+                    <rect width="320" height="150" rx="14" fill="#94d7dd"/>
+                    <ellipse cx="54" cy="75" rx="48" ry="41" fill="#ffdfa1"/>
+                    <rect x="121" y="9" width="87" height="132" rx="12" fill="#abd588"/>
+                    <rect x="224" y="9" width="87" height="132" rx="12" fill="#f4d797"/>
+                    <g fill="none" stroke="#46646a" stroke-width="5">
+                        <ellipse cx="216" cy="75" rx="56.5" ry="35.7"/>
+                        <path d="M51 86H41V66H162"/>
+                    </g>
+                    <g fill="#b94423" stroke="#fffbe0" stroke-width="1.5"><circle cx="42" cy="76" r="4"/><circle cx="51" cy="86" r="4"/><circle cx="178" cy="48" r="4"/><circle cx="270" cy="64" r="4"/></g>
+                    <g font-size="12" font-weight="bold" fill="#164239"><text x="24" y="59">石桥小镇</text><text x="34" y="102">天际塔</text><text x="145" y="30">露营谷</text><text x="246" y="30">恐龙岛</text><text x="139" y="94">车站</text></g>
+                    <circle id="trip-marker" r="4.7" fill="#09385e" stroke="white" stroke-width="2"/>
                 </svg>
                 <strong>开车前往</strong>
-                <div class="trip-links"><button data-to="garage">车站</button><button data-to="camp">露营谷</button><button data-to="dino">恐龙岛</button></div>
+                <div class="trip-links"><button data-to="home">树屋</button><button data-to="tower">天际塔</button><button data-to="garage">车站</button><button data-to="camp">露营谷</button><button data-to="dino">恐龙岛</button></div>
                 <strong>森林露营 · 点选直达</strong><div class="trip-links" id="trip-camp"></div>
                 <strong>恐龙岛 · 点选直达</strong><div class="trip-links" id="trip-dino"></div>
-                <button id="trip-leave">全家回小镇</button>
+                <button id="trip-leave">开回风铃树屋</button>
             </section>
         </div>
         <section id="zoo-guide" class="zoo-panel" aria-labelledby="zoo-guide-title" hidden>

@@ -1,9 +1,10 @@
 import { buildPenthouse } from "./zootopia-penthouse.js?v=3";
 import { boyAnimator } from "./zootopia-boy.js?v=11";
 import { parks, buildParks } from "./zootopia-parks.js?v=8";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=7";
+import {highway,crossing} from "./zootopia-roads.js?v=1";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=8";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
-import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
+import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=4";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=7";
 import { moonDirection } from "./zootopia-sky.js?v=4";
 import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=6";
@@ -213,6 +214,7 @@ function shingleGeometry() {
 }
 
 export function walkHeight(x, z) {
+    if(highway(x,z))return .102;
     if (Math.abs(x) < 2.1 && Math.abs(z - 8) < 3.3) {
         return .55 * Math.max(0, Math.cos((z - 8) * Math.PI / 6.6));
     }
@@ -232,6 +234,7 @@ export function walkHeight(x, z) {
 }
 
 export function canWalk(x, z) {
+    if(crossing(x,z,.45))return true;
     if (!insidePark(x,z)) return false;
     if (Math.abs(Math.abs(x-wheelCenter.x)-1.38) < .26 &&
         z > wheelCenter.z+wheelDeck.back-.16 && z < wheelCenter.z+wheelDeck.front+.39) return false;

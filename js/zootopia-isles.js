@@ -1,3 +1,4 @@
+import {east,linkZ} from "./zootopia-roads.js?v=1";
 // Twin islands use their own world coordinates. The road's normal also
 // orients the three trailheads, vehicle seats and both bridge guardrails.
 import { instanceParts } from "./zootopia-art.js?v=3";
@@ -6,13 +7,14 @@ export const tau=Math.PI*2;
 export const stops={garage:0,camp:.84,dino:2.82};
 export function road(t,offset=0) {
     const a=83*Math.cos(t), b=122*Math.sin(t), n=Math.hypot(a,b);
-    return {x:-122*Math.cos(t)-offset*a/n,z:-83*Math.sin(t)-offset*b/n,yaw:Math.atan2(a,b),n};
+    return {x:east-122*Math.cos(t)-offset*a/n,z:-83*Math.sin(t)-offset*b/n,yaw:Math.atan2(a,b),n};
 }
 export function relative(p,x,z) {
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
     return {x:p.x+x*c+z*s,z:p.z+z*c-x*s};
 }
 export function ground(x,z) {
+    x-=east;
     if(Math.abs(x)>=18.4 && Math.abs(x)<204 && Math.abs(z)<149) return true;
     if(Math.abs(x)>19) return false;
     return Math.abs(Math.abs(z)-83*Math.sqrt(1-(x/122)**2))<4.32;
@@ -61,13 +63,13 @@ export function buildIsles(scene) {
     function clear(x,z,pad=.4) {
         return ground(x,z) && !cells.get(key(x,z))?.some(o=>o.enabled && (o.x-x)**2+(o.z-z)**2<(o.r+pad)**2);
     }
-    const land=group(scene),sea=group(scene);
+    const land=group(scene),sea=group(scene,east);
     box(sea,0x35b5c7,0,-1.13,0,960,.1,960);
     for(const side of [-1,1]) {
-        box(land,0xeac88d,side*111.5,-.72,0,191,1,304);
-        box(land,side<0?0x98c96b:0x92c261,side*111.5,-.52,0,187,1,300);
+        box(land,0xeac88d,east+side*111.5,-.72,0,191,1,304);
+        box(land,side<0?0x98c96b:0x92c261,east+side*111.5,-.52,0,187,1,300);
         for(let j=-3;j<=3;j++) {
-            cone(sea,0x528f85,side*235,14,44*j,37,45+17*Math.cos(j*4));
+            if(side>0||Math.abs(44*j-linkZ)>75)cone(sea,0x528f85,side*235,14,44*j,37,45+17*Math.cos(j*4));
             cone(sea,0x6fa594,60*j,9,side*193,39,43+12*Math.sin(j*4));
         }
     }
@@ -96,7 +98,7 @@ export function buildIsles(scene) {
         }
         for(let j=0;j<35;j++){
             const a=.31+j*.17, x=14.25*Math.sin(a),z=12.5*Math.cos(a);
-            if(id==="dino" && z<0 || id==="camp"&&Math.abs(x)<5.5)continue;
+            if(id==="dino" && z<0 || id==="camp"&&(Math.abs(x)<5.5||x<0&&z>7.3))continue;
             const color=id==="camp"?0x438b54:0x58a858;
             part(node,"gem",color,x,.18,z,.75,.41,.74);
             for(let k=-1;k<2;k++)ball(node,k?0xffae29:0xfff5ca,x+k*.27,.51,z+.18*Math.sin(j+k),.119);
@@ -115,7 +117,7 @@ export function buildIsles(scene) {
         if(i%2===0)strip(0,.13,.049,.015,0xffde79,len*.89);
         for(const s of [-1,1]) {
             strip(s*4.46,.12,.049,.015,0xffefc7);
-            if(Math.abs(p.x)<19.6) {
+            if(Math.abs(p.x-east)<19.6) {
                 strip(s*4.91,.21,.6,1.19,i%2?0xd74f39:0xf6ca62);
                 strip(s*4.91,.23,1.24,.12,0xffe4a6);
             }
@@ -123,20 +125,20 @@ export function buildIsles(scene) {
     }
     for(const z of [-83,83]) for(const s of [-1,1]) {
         for(const h of [-1,1]) {
-            box(land,0xb54538,h*13,5.8,z+s*5.13,.85,13,.85);
+            box(land,0xb54538,east+h*13,5.8,z+s*5.13,.85,13,.85);
             if(h===1) for(let i=-12;i<12;i++) {
                 const y=x=>2.8+.053*x*x;
-                rod(land,0xf7ba47,[i,y(i),z+s*5],[i+1,y(i+1),z+s*5],.11);
-                if(!(i%2)) rod(land,0xf5f0d0,[i,1,z+s*5],[i,y(i),z+s*5],.055);
+                rod(land,0xf7ba47,[east+i,y(i),z+s*5],[east+i+1,y(i+1),z+s*5],.11);
+                if(!(i%2)) rod(land,0xf5f0d0,[east+i,1,z+s*5],[east+i,y(i),z+s*5],.055);
             }
         }
-        box(land,0xdf6540,s*13,10.3,z,.85,.83,11);
+        box(land,0xdf6540,east+s*13,10.3,z,.85,.83,11);
     }
     let seed=61;
     function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
     for(let i=0;i<120;i++){
         const t=tau*i/120,p=road(t,7.31);
-        if(Math.abs(p.x)<22 || Object.values(pads).some(o=>Math.hypot(o.x-p.x,o.z-p.z)<19))continue;
+        if(p.x<235 && Math.abs(p.z-linkZ)<7 || Math.abs(p.x-east)<22 || Object.values(pads).some(o=>Math.hypot(o.x-p.x,o.z-p.z)<19))continue;
         drum(land,0x667064,p.x,.52,p.z,.108,1.03);
         drum(land,i%2?0xff7542:0xffda68,p.x,.92,p.z,.121,.35);
         block(p.x,p.z,.134);
@@ -150,11 +152,11 @@ export function buildIsles(scene) {
     // Build and batch one forest cell at a time, only upon first approach.
     const trails=Object.values(pads);
     for(const side of [-1,1]) for(let i=0;i<5;i++)for(let j=0;j<8;j++) {
-        const x=side*(37+i*37), z=j*37-130;
+        const x=east+side*(37+i*37), z=j*37-130;
         const trees=[];
         for(let k=0;k<17;k++) {
             const a=x+(rand()-.5)*34,b=z+(rand()-.5)*34,h=3+rand()*6;
-            if(Math.abs(Math.hypot(a/122,b/83)-1)<.125 || trails.some(p=>Math.hypot(a-p.x,b-p.z)<33))continue;
+            if(a<240&&Math.abs(b-linkZ)<7 || Math.abs(Math.hypot((a-east)/122,b/83)-1)<.125 || trails.some(p=>Math.hypot(a-p.x,b-p.z)<33))continue;
             trees.push([a,b,h,rand()]);block(a,b,.078*h);
         }
         chunks.push({x,z,trees});
@@ -166,7 +168,7 @@ export function buildIsles(scene) {
             if(!c.node) {
                 const g=c.node=group(scene);
                 for(const [a,b,h,r] of c.trees) {
-                    if(a<0 && r<.78)pine(g,a,b,h);
+                    if(a<east && r<.78)pine(g,a,b,h);
                     else {
                         drum(g,0x784835,a,h*.35,b,h*.064,h*.7);
                         for(let k=0;k<3;k++)part(g,"gem",[0x438650,0x68ac50,0x9fc848][k],a+Math.cos(k*2)*h*.13,h*(.65+.11*k),b+Math.sin(k*2)*h*.15,h*.34,h*.29,h*.32);

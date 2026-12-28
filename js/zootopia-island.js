@@ -1,3 +1,4 @@
+import {highway,linkZ,trunk} from "./zootopia-roads.js?v=1";
 import { parks, trails } from "./zootopia-parks.js?v=8";
 
 const T = window.THREE;
@@ -70,6 +71,7 @@ export function buildIsland(outside,kit,glowing,water) {
     }
     function palm(x,z,h){
         const g=patch(x,z), r=random()*tau;
+        trunk(x+.18,z,.44);
         for(let j=0;j<6;j++){
             const bend=j*j*.018;
             batch(g,"rod",j%2?0xa3663a:0x945332,x+bend,h*(j+.5)/6,z,.227-j*.015,h*.186,.23-j*.015);
@@ -84,10 +86,11 @@ export function buildIsland(outside,kit,glowing,water) {
     for(let i=0;i<410;i++){
         const a=random()*tau,r=.24+Math.sqrt(random())*.78;
         const x=Math.sin(a)*r*102,z=Math.cos(a)*r*90;
-        if(Math.abs(x)<26&&Math.abs(z)<29 || (x>8&&x<39&&z>-1&&z<31) || !clearForTree(x,z))continue;
+        if(highway(x,z)||Math.abs(x)<26&&Math.abs(z)<29 || (x>8&&x<39&&z>-1&&z<31) || !clearForTree(x,z))continue;
         const g=patch(x,z),h=1.85+random()*4;
         if (x>36&&z>0||z>42&&x>-25&&x<43) palm(x,z,h);
         else {
+            trunk(x,z,.32);
             batch(g,"rod",0x865132,x,h*.4,z,.198,h*.89,.198);
             for(let j=0;j<3;j++) {
                 const r=h*(.49-j*.084);
@@ -100,6 +103,7 @@ export function buildIsland(outside,kit,glowing,water) {
         const a=tau*i/62;
         const x=142*Math.sin(a),z=133*Math.cos(a);
         const h=5+random()*18;
+        if(x>110 && Math.abs(z-linkZ)<33)continue;
         batch(patch(x,z),"pebble",i%3?0x688e7a:0x688281,x,-2,z,9+random()*11,h,9+random()*10,a);
         if(h>18)batch(patch(x,z),"pebble",0xe2e5cf,x,h*.64,z,6,h*.26,6,a);
     }
@@ -117,9 +121,10 @@ export function buildIsland(outside,kit,glowing,water) {
             batch(g,"box",i%3?0xe2b77c:0xe7bd88,x,-.032,z,2.71,.084,1.39,yaw);
             for(const s of [-1,1]){
                 const u=x+s*d.z*1.47,v=z-s*d.x*1.47;
-                if (!insidePark(u,v) || sites.some(p=>Math.hypot(u-p.x,v-p.z)<3.8)) continue;
+                if (highway(u,v) || !insidePark(u,v) || sites.some(p=>Math.hypot(u-p.x,v-p.z)<3.8)) continue;
                 batch(g,"box",i%2?0xc78f55:0xb88353,u,.018,v,.21,.125,1.156,yaw);
                 if(i%8===2) {
+                    trunk(u,v,.21);
                     batch(g,"rod",0x25635c,u,.707,v,.064,1.46,.064);
                     batch(g,"bud",glowing,u,1.536,v,.178,.231,.178);
                     batch(g,"cone",0x255854,u,1.82,v,.231,.223,.231);
@@ -128,6 +133,31 @@ export function buildIsland(outside,kit,glowing,water) {
                     batch(g,"bud",s>0?0xf49d98:0xffce61,u,.45,v,.12,.103,.151);
                 }
             }
+        }
+    }
+
+    // Raised carriageway follows the river's west end and crosses the channel.
+    const road=group(land);
+    road.name="风铃公路";
+    const slab=(x,z,w,d,y=.042,c=0x66777b)=>batch(road,"box",c,x,y-.042,z,w,.084,d);
+    slab(-28.65,2.5,7.25,50,.086);
+    slab(-16,25.4,26,5.7,.088);
+    slab(-24.5,2.7,7,5.6,.089);
+    slab(100,linkZ,262,9.9,.091);
+    for(let i=-24;i<230;i+=6)slab(i,linkZ,3,.145,.101,0xffdf7c);
+    for(let i=-13;i<24;i+=6)slab(-28.65,i,.14,3,.097,0xffdf7c);
+    for(let i=-23;i<-5;i+=6)slab(i,25.4,3,.14,.098,0xffdf7c);
+    for(const side of [-1,1]){
+        slab(100,linkZ+side*4.58,262,.15,.102,0xfff3d4);
+        const z=linkZ+4.86*side;
+        for(let x=99;x<152;x+=3){
+            batch(road,"box",x%2?0x277776:0xffb34b,x,.51,z,3,.93,.37);
+            batch(road,"box",0xfff0c8,x,1.04,z,3,.16,.42);
+        }
+        for(let x=104;x<150;x+=10){
+            batch(road,"rod",0x27675f,x,2,z,.104,4,.104);
+            batch(road,"bud",glowing,x,4,z,.28,.4,.28);
+            batch(road,"box",side>0?0xfc774b:0x4cbdbe,x,3.1,z+side*.55,.12,1.19,1.1);
         }
     }
 }
