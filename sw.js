@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v79-sky-home";
+const CACHE_NAME = "solar-system-v80-sky-home-fonts";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
