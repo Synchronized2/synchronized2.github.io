@@ -397,3 +397,32 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     assert.ok(followed&&yielded,"expected following, full pedestrian stop and restart");
     console.log("Shared traffic: SUV, RV, right-hand lanes, crossing and 6 round trips passed.");
 }
+
+// A parked car still occupies the crossing after the family gets out.
+// At the bridge approach, keep the default portrait camera off the trees.
+{
+    const street=festival(outside);
+    const drive=createTrip({scene:town,camera,townWalk:canWalk,height:walkHeight,parade:street,
+        world:{player:boy.actor,residents:family},notice(){},stamp(){},reset(){}});
+    boy.actor.root.position.set(-16,0,5.2);
+    assert.ok(drive.enter("garage",family));
+    const car=drive.car;
+    car.position.set(street.zebra.x,.072,linkZ-1.76);
+    car.rotation.y=-Math.PI/2;
+    go();
+    drive.leave(true);
+    street.route(drive.parkedAt);
+    for(let i=0;i<200;i++){
+        street.tick(.1,[],clearExit,drive.parkedHull());
+        assert.ok(!street.zebra.active,"walker stepped into parked car");
+    }
+    assert.ok(drive.enter("garage",family));
+    car.position.set(94.5,.072,linkZ);
+    car.rotation.y=Math.PI/2;
+    camera.aspect=.53;
+    go();
+    drive.tick(.05,0,0,0,.33,1);
+    assert.equal(drive.phase,"foot");
+    assert.ok(camera.position.y>5&&Math.abs(camera.position.z-linkZ)<2,"camera inside bridge trees");
+    drive.leave();
+}

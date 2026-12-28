@@ -646,7 +646,18 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         }else{
             targetPos.copy(root.position);targetPos.y+=1.16;base=0;
         }
-        if(phase==="foot")base=heading;
+        if(phase==="foot"){
+            base=heading;
+            // At the west bridge approach the tree crowns overhang the
+            // shoulder. Look back from the road side when stepping out.
+            const reach=clamp((17-abs(targetPos.x-92))/7,0,1)*
+                clamp((8-abs(targetPos.z-linkZ))/3,0,1);
+            if(reach){
+                const offset=clamp((targetPos.z-linkZ)*.22,-.72,.72);
+                base+=reach*sin(base)*offset;
+                tilt+=.46*reach;
+            }
+        }
         const tall=camera.aspect<.85;
         const az=base+yaw;
         let el=clamp(tilt+pitch-.33,.13,1.19);
@@ -734,7 +745,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         }
         for(let i=0;i<steps&&active;i++){
             if(inTown){
-                const h=phase==="drive"?carHull(hull,origin.x,origin.z,car.root.rotation.y,rv):null;
+                const h=parkedHull();
                 parade.tick(dt/steps,pedestrians,pass,h);
             }
             if(phase==="drive"){drive(dt/steps,x,y);if(phase!=="drive")break;}
@@ -790,7 +801,12 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         car.root.visible=visible&&parked;
         for(const prop of gear)prop.g.visible=false;
     }
-    return {scene,enter,leave,tick,action,panel,routeTo,outside,aroundCar,
+    function parkedHull(){
+        if(!parked)return null;
+        const p=car.root.position;
+        return carHull(hull,p.x,p.z,car.root.rotation.y,rv);
+    }
+    return {scene,enter,leave,tick,action,panel,routeTo,outside,aroundCar,parkedHull,
         get rideScene(){return ride?.scene;},
         get position(){return phase==="drive"||phase==="picnic"?car.root.position:root.position;},
         get parkedAt(){return parked?car.root.position:null;},get car(){return car.root;},get phase(){return phase;},

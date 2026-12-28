@@ -528,7 +528,7 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
-    const warmTravel=()=>import("./zootopia-trip.js?v=9");
+    const warmTravel=()=>import("./zootopia-trip.js?v=10");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -674,7 +674,7 @@ async function begin() {
         if(!parade.root.visible)return;
         const walkers=mode==="walk"?[p,...world.residents.map(r=>r.actor.root.position)]:[];
         const step=watchingStreet&&!waiting?Math.min(.32,dt):dt;
-        const q=parade.tick(step,walkers,pavementClear);
+        const q=parade.tick(step,walkers,pavementClear,trip?.parkedHull());
         if(q){
             paradeStop(q);
             notice("花车停稳了，继续逛小镇吧！");
