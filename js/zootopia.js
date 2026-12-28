@@ -1,4 +1,4 @@
-import { createFormation, sail } from "./zootopia-party.js?v=1";
+import { createFormation, sail } from "./zootopia-party.js?v=2";
 import { createTreehouse } from "./zootopia-home.js?v=2";
 import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=8";
 import { createFishing } from "./zootopia-lake.js?v=3";
@@ -525,12 +525,12 @@ async function begin() {
     get("book").addEventListener("click", () => togglePanel(guide, get("book")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
-    const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094, tower: Math.PI };
+    const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
             mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? -.19 : arrivalYaw[destination] ?? .045;
         if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "airfield" ? .275 : .094;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "dock" ? .29 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = mode !== "tower";

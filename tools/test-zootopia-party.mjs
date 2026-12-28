@@ -1,7 +1,7 @@
 // Run from the repository with Node 22+ using node tools/test-zootopia-party.mjs.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { createFormation, sail } from "../js/zootopia-party.js?v=1";
+import { createFormation, sail } from "../js/zootopia-party.js?v=2";
 const THREE = createRequire(import.meta.url)("../js/vendor/three-r149.min.js");
 globalThis.window = { THREE };
 const { canWalk, walkHeight, places, dockPoint, inLake } = await import("../js/zootopia-world.js");
@@ -37,6 +37,23 @@ for (const [id, p] of Object.entries(places)) {
         const yaw = (i * Math.PI) / 12;
         arrange(group, p, yaw, true);
         assertFormation(p, id + " " + i);
+    }
+}
+// A legal spot can still put a parent directly between the camera and the child.
+for (const [id, yaw] of [
+    ["dock", -0.094],
+    ["dock", -0.93],
+    ["fishing", -1.18],
+    ["dive", -1.16],
+]) {
+    const p = places[id];
+    arrange(group, p, yaw + Math.PI, true);
+    for (const { slot } of group.slice(0, 2)) {
+        const dx = slot.x - p.x,
+            dz = slot.z - p.z;
+        const depth = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        const lateral = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        assert.ok(depth < 0.01 || Math.abs(lateral) >= 0.7, id + " sightline blocked");
     }
 }
 const bridge = { x: 0, z: 12 };

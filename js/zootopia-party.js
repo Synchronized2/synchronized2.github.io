@@ -34,6 +34,9 @@ for (const radius of [1.16, 1.91, 2.68, 3.42]) {
         alternatives.push([Math.sin(angle) * radius, -Math.cos(angle) * radius]);
     }
 }
+// Keep taller actors out of the normal chase camera's sightline. On
+// narrow walkways try the sides and the far side of the player first.
+const sideSlots = alternatives.filter(([dx, dz]) => dz >= 0 || Math.abs(dx) >= 0.72);
 const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
 
 export function createFormation(canWalk, walkHeight) {
@@ -59,7 +62,8 @@ export function createFormation(canWalk, walkHeight) {
                 return true;
             };
             r.slot = null;
-            if (!choose(offsets[i])) alternatives.some(choose);
+            const preferred = offsets[i];
+            if (!choose(preferred) && !sideSlots.some(choose)) alternatives.some(choose);
             if (!r.slot) continue;
             taken.push(r.slot);
             if (snap) {

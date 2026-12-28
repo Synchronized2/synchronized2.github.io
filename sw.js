@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v73-family-rides";
+const CACHE_NAME = "solar-system-v74-family-view";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -25,11 +25,11 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=7",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=28",
+    "./js/zootopia.js?v=29",
     "./js/zootopia-world.js?v=27",
     "./js/zootopia-home.js?v=2",
     "./js/zootopia-household.js?v=1",
-    "./js/zootopia-party.js?v=1",
+    "./js/zootopia-party.js?v=2",
     "./js/zootopia-boy.js?v=8",
     "./js/zootopia-music.js?v=3",
     "./js/zootopia-lake.js?v=3",
