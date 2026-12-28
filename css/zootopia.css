@@ -358,3 +358,44 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 @media(max-width:740px),(max-height:550px){
     #zoo-plan button { font-size:11px; padding:6px 8px; }
 }
+
+/* Road trip HUD shares the park's map, joystick, weather and camera controls. */
+.zoo.on-trip :is(.zoo-actions,.zoo-family,.zoo-shore,#zoo-book,#zoo-season,h1) { display:none!important }
+.zoo.on-trip .zoo-status { top:25%; }
+.zoo.on-trip #zoo-place { margin-top:5px }
+#zoo-travel,.trip-links button,.zoo #trip-go,.zoo #trip-leave { background:#19584c; color:#fff7dd }
+.zoo #trip-go {background:#a94725; min-width:94px}
+#trip-pack { position:absolute;left:16px;top:82px;background:#123d36d9;color:#fff6dc;font-weight:bold;font-size:12px;border-radius:18px;padding:7px 12px;pointer-events:none }
+#trip-controls { position:absolute; bottom:max(34px,calc(env(safe-area-inset-bottom) + 21px));left:0;right:0;pointer-events:none }
+#trip-controls>div,.trip-links {display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+#trip-controls button,#trip-pins button {pointer-events:auto;box-shadow:0 3px 8px #162d363d;touch-action:manipulation}
+#trip-dest button.on {background:#ffbe55}
+#trip-pins button {position:absolute;transform:translate(-50%,-50%);font-size:12px;background:#195442eb;color:#fff7da;padding:7px 11px}
+#trip-panel { z-index:12;color:#16463a;top:50%;transform:translateY(-50%);max-height:92%;background:#fff8e6;overflow:auto;touch-action:pan-y }
+#trip-panel svg {display:block;width:100%;margin:10px auto}
+#trip-panel strong {display:block;margin-top:10px;font-size:13px}
+#trip-panel button,.trip-links button {font-size:12px;padding:8px 12px;min-height:34px}
+.zoo .trip-links button {background:#23695b;color:#fff9e9}
+#trip-panel .trip-links {justify-content:start}
+.trip-x {position:absolute;top:12px;right:12px}
+#trip-leave {margin-top:14px;width:100%}
+#trip-bag {font-size:12px}
+#zoo-map-panel .trip-links {margin:0 0 10px}
+@media(max-height:510px),(max-width:720px){
+    #trip-pack { top:88px;left:10px;font-size:10px;padding:5px 8px }
+    #trip-panel {display:block;padding:14px;width:min(400px,95vw);right:2.5vw}
+    #trip-controls button {font-size:12px;padding:9px 11px}
+    .zoo.on-trip .zoo-status {top:28%;font-size:11px;max-width:80vw}
+    #trip-pins button {font-size:11px;padding:6px 8px}
+}
+@media(pointer:coarse){
+    #trip-controls { left:119px;right:8px;bottom:max(12px,env(safe-area-inset-bottom)) }
+    #trip-controls>div {justify-content:end;gap:5px}
+    #trip-controls button { min-height:39px;padding-inline:10px }
+}
+@media(max-height:510px){
+    .zoo.on-trip #trip-pack{top:64px}
+    .zoo.on-trip .zoo-status{top:24%}
+    #trip-panel h2{display:block}
+    #zoo-map-panel .trip-links{grid-column:1/-1}
+}

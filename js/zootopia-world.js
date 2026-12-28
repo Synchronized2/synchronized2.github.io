@@ -3,7 +3,7 @@ import { boyAnimator } from "./zootopia-boy.js?v=11";
 import { parks, buildParks } from "./zootopia-parks.js?v=8";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=7";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
-import { crownGeometry, instanceParts, boundInstances, castleGarden, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
+import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=3";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=7";
 import { moonDirection } from "./zootopia-sky.js?v=4";
 import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=6";
@@ -26,7 +26,7 @@ export const skyTower = { x: 0, z: 33.4, entryZ: 28.25, width: 18.4, depth: 9.2,
 
 export const places = {
     ...parks,
-    castle: { name: "六一城堡", x: -5, z: -2.6, label: [-5, 14.7, -8], action: "进入六一城堡" },
+    castle: { name: "六一城堡", x: -5, z: -2.6, label: [-5, 19.9, -8], action: "进入六一城堡" },
     treehouse: { name: "风铃树屋", x: -16, z: 5.2, label: [-16, 13.6, 2], action: "进入风铃树屋" },
     wheel: { name: "星愿摩天轮", x: 12, z: 2.75, label: [12, 15.4, -1], action: "登上摩天轮" },
     carousel: { name: "云朵木马", x: carouselGround.boardingX, z: carouselGround.z,
@@ -509,32 +509,82 @@ function buildBuildings(outside, kit, glowing, planks) {
             [x, wallTop + peak + .22, z + length / 2 + .33], .125, colors.teal, true);
     }
     const castle = group(outside, -5, 0, -8);
-    mesh(castle, "box", plaster, 0, 2.83, 0, 8.65, 5.66, 8.75, true);
-    mesh(castle, "box", colors.cream, 0, .32, 0, 8.86, .51, 8.99);
-    mesh(castle, "box", colors.teal, 0, 5.60, 0, 8.99, .18, 9);
-    for (const side of [-1, 1]) {
-        gable(castle, side * 2.19, 0, 4.37, 5.66, 2.85, 8.8, true);
-        heartWindow(castle, side * 2.70, 3.12, 4.42, .77);
-        archWindow(castle, side * 2.19, 6.40, 4.42, 1.1, 1.20);
-    }
-    castleGarden(castle,kit,glowing,archWindow);
-    door(castle, 0, .18, 4.44, 1.75, 2.45);
-    heartWindow(castle, 0, 3.44, 4.46, .39);
-    for (const side of [-1, 1]) {
-        const sconce = group(castle, side * 1.65, 2.03, 4.53);
-        bar(sconce, [0,.25,0], [0,.25,.28], .043, colors.darkTeal);
-        mesh(sconce, "rounded", glowing, 0, -.02, .25, .23, .32, .22);
-        mesh(sconce, "cone", colors.teal, 0, .205, .25, .174, .17, .174);
-        mesh(sconce, "cylinder", colors.gold, 0, -.20, .25, .155, .08, .155);
-    }
-    for (const x of [-3.78, 3.78]) {
-        for (let row = 0; row < 7; row++) {
-            batch(castle, "box", row % 2 ? 0xd5b29a : 0xc9a28b, x, .65 + row * .69, 4.39,
-                row % 2 ? .33 : .62, .25, .14);
+    // A crown of blue spires around a pink clock gate. All foundations
+    // stay within the existing walk blocker and leave the front steps free.
+    const ivory=0xffebce, blush=0xef9f9b, gilt=0xf7b43e, azure=0x3369bd, midnight=0x203e84;
+    const stone=(col,x,y,z,w,h,d)=>mesh(castle,"box",col,x,y,z,w,h,d,true);
+    const band=(col,x,y,z,r,h)=>mesh(castle,"cylinder",col,x,y,z,r,h,r,true);
+    function turret(x,z,y,r,h,cap,flag=false) {
+        const top=y+h;
+        band(ivory,x,y+h*.5,z,r,h);
+        for(const [dy,width,c] of [[-.95,1.02,blush],[-.65,1.09,ivory],[-.38,1.14,gilt],[-.16,1.2,midnight]])
+            band(c,x,top+dy*r,z,width*r,r*.21);
+        for(let i=0;i<8;i++) {
+            const a=i*TAU/8;
+            const k=i%2===0;
+            const outer=stone(k?midnight:blush,x+r*.96*Math.sin(a),top-2*r,z+r*.96*Math.cos(a),r*.321,r*1.47,r*.119);
+            outer.rotation.y=a;
+            if(k){
+                const pane=mesh(castle,"box",glowing,x+r*1.026*Math.sin(a),top-2*r,z+r*1.026*Math.cos(a),r*.185,r*1.16,r*.05);
+                pane.rotation.y=a;
+            }
+        }
+        mesh(castle,"cone",azure,x,top+cap*.5,z,r*1.22,cap,r*1.22,true);
+        for(let j=0;j<4;j++){
+            const u=j*.185;
+            band(j===0||j===3?gilt:midnight,x,top+cap*u,z,r*(1.244-1.215*u),r*(j===0?.116:.062));
+        }
+        band(gilt,x,top+cap-.1,z,r*.109,.53);
+        mesh(castle,"sphere",gilt,x,top+cap+.14,z,r*.144,r*.189,r*.144);
+        if(flag) {
+            band(gilt,x,top+cap+.72,z,.039,1.17);
+            const pennant=new T.Shape([new T.Vector2(0,0),new T.Vector2(1.32,-.32),new T.Vector2(0,-.64)]);
+            const cloth=new T.MeshBasicMaterial({color:0xdd365a,side:T.DoubleSide});
+            mesh(castle,new T.ShapeGeometry(pennant),cloth,x,top+cap+1.26,z,1,1,1);
         }
     }
-    for (let i = 0; i < 3; i++) mesh(castle, "box", i % 2 ? colors.path : colors.cream, 0, .06 + i * .055, 5.15 - i * .21, 2.83 - i * .24, .14, .40);
-
+    stone(blush,0,2.53,0,8.34,5.06,8.46);
+    for(const [y,h,c] of [[.31,.62,0xca8180],[.7,.17,ivory],[3.96,.17,ivory],[4.87,.25,gilt],[5.14,.34,ivory]])
+        stone(c,0,y,0,8.53,h,8.58);
+    stone(0xffc3ae,0,7.09,-.52,4.98,4.02,5.1);
+    stone(ivory,0,9.16,-.52,5.17,.29,5.32);
+    turret(0,-.77,9.23,1.52,4.61,4.85,true);
+    for(const s of [-1,1]){
+        turret(s*3.74,3.08,0,.925,7.21,3.43,true);
+        turret(s*3.64,-3.01,0,1.01,9.61,3.87);
+        turret(s*2.16,1.6,5.12,.712,5.67,3.02);
+        turret(s*1.36,3.94,3.72,.414,3.92,2.27);
+        for(const x of [2.15,2.68]) {
+            stone(ivory,s*x,2.92,4.27,.31,2.06,.18);
+            stone(azure,s*x,2.93,4.38,.229,1.87,.066);
+            stone(gilt,s*x,2.26,4.428,.23,.083,.052);
+        }
+        for(const z of [-1.41,0,1.41]) {
+            stone(ivory,s*4.19,2.64,z,.16,2.25,.7);
+            stone(midnight,s*4.29,2.67,z,.084,2.03,.46);
+        }
+        for(let i=0;i<5;i++) {
+            stone(ivory,s*(.61+i*.68),5.54,4.08,.4,.47,.43);
+            stone(gilt,s*(.61+i*.68),5.81,4.08,.45,.09,.46);
+        }
+    }
+    stone(0xf9989b,0,3.53,3.42,2.68,6.98,1.94);
+    stone(ivory,0,6.91,3.46,2.89,.22,2.08);
+    turret(0,3.14,6.94,.94,2.58,2.81);
+    for(const [r,z,c] of [[1.04,4.456,midnight],[.932,4.53,gilt],[.806,4.62,ivory]])
+        band(c,0,5.5,z,r,.15).rotation.x=Math.PI/2;
+    for(let j=0;j<12;j++) {
+        const a=j*TAU/12;
+        stone(midnight,.68*Math.sin(a),5.5+.68*Math.cos(a),4.72,.061,.131,.043).rotation.z=-a;
+    }
+    bar(castle,[0,5.5,4.76],[-.37,5.81,4.76],.043,midnight);
+    bar(castle,[0,5.5,4.76],[.491,5.88,4.76],.032,midnight);
+    mesh(castle,"sphere",gilt,0,5.5,4.8,.102,.102,.102);
+    for(const [w,h,z,c] of [[2.61,3.96,4.426,ivory],[2.38,3.81,4.455,gilt],[2.19,3.62,4.49,midnight]])
+        mesh(castle,arch(w,h),c,0,.03,z,1,1,1);
+    door(castle,0,.13,4.51,1.67,2.72);
+    mesh(castle,heart(.251),gilt,0,3.36,4.578,1,1,1);
+    for(let i=0;i<3;i++)stone(i%2?0xd9a58a:ivory,0,.057+i*.048,5.14-i*.21,2.71-i*.24,.117,.39);
     instanceParts(castle);
     const tree = group(outside, treehouse.x, 0, treehouse.z);
     const bark = paperTexture(random, "#785c48");
