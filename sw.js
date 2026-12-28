@@ -1,4 +1,5 @@
-const CACHE_NAME = "solar-system-v85-connected-roads";
+const CACHE_NAME = "solar-system-v86-roadside";
+const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -25,15 +26,15 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=9",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=39",
-    "./js/zootopia-world.js?v=34",
+    "./js/zootopia.js?v=40",
+    "./js/zootopia-world.js?v=35",
     "./js/zootopia-home.js?v=6",
     "./js/zootopia-household.js?v=5",
     "./js/zootopia-party.js?v=3",
     "./js/zootopia-outings.js?v=2",
     "./js/zootopia-penthouse.js?v=3",
     "./js/zootopia-glide.js?v=1",
-    "./js/zootopia-boy.js?v=11",
+    "./js/zootopia-boy.js?v=12",
     "./js/zootopia-music.js?v=3",
     "./js/zootopia-lake.js?v=5",
     "./js/zootopia-dive.js?v=5",
@@ -44,7 +45,7 @@ const APP_SHELL = [
     "./js/zootopia-carousel.js?v=6",
     "./js/zootopia-sky.js?v=4",
     "./js/zootopia-seasons.js?v=4",
-    "./js/zootopia-island.js?v=8",
+    "./js/zootopia-island.js?v=9",
     "./js/zootopia-parks.js?v=8",
     "./js/zootopia-rail.js?v=4",
     "./images/zootopia-preview.webp?v=2",
@@ -105,7 +106,8 @@ self.addEventListener("fetch", (event) => {
         const retry = requestUrl.searchParams.has("characterRetry");
         requestUrl.searchParams.delete("characterRetry");
         event.respondWith((async () => {
-            const cache = await caches.open(CACHE_NAME);
+            // A road or UI release does not invalidate the versioned character files.
+            const cache = await caches.open(CHARACTER_CACHE);
             if (!retry) {
                 const hit = await cache.match(requestUrl.href);
                 if (hit) return hit;

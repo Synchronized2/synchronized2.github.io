@@ -1,8 +1,8 @@
 import { buildPenthouse } from "./zootopia-penthouse.js?v=3";
-import { boyAnimator } from "./zootopia-boy.js?v=11";
+import { boyAnimator } from "./zootopia-boy.js?v=12";
 import { parks, buildParks } from "./zootopia-parks.js?v=8";
 import {highway,crossing} from "./zootopia-roads.js?v=1";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=8";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=9";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=4";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=7";

@@ -121,7 +121,7 @@ export function buildIsland(outside,kit,glowing,water) {
             batch(g,"box",i%3?0xe2b77c:0xe7bd88,x,-.032,z,2.71,.084,1.39,yaw);
             for(const s of [-1,1]){
                 const u=x+s*d.z*1.47,v=z-s*d.x*1.47;
-                if (highway(u,v) || !insidePark(u,v) || sites.some(p=>Math.hypot(u-p.x,v-p.z)<3.8)) continue;
+                if (highway(u,v) || (u>-28.5 && u<-20.6 && v>-.5 && v<6) || !insidePark(u,v) || sites.some(p=>Math.hypot(u-p.x,v-p.z)<3.8)) continue;
                 batch(g,"box",i%2?0xc78f55:0xb88353,u,.018,v,.21,.125,1.156,yaw);
                 if(i%8===2) {
                     trunk(u,v,.21);

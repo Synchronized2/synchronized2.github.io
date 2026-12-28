@@ -3,11 +3,11 @@ import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.j
 import { createFormation, sail } from "./zootopia-party.js?v=3";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
 import { createTreehouse } from "./zootopia-home.js?v=6";
-import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=11";
+import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=12";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=34";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=35";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";

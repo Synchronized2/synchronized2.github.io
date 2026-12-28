@@ -183,11 +183,28 @@ export async function loadCharacter(id = "boy") {
         url.searchParams.set("v", id === "boy" ? "4" : "3");
         if (attempt) url.searchParams.set("characterRetry", String(attempt));
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), id === "boy" ? 10000 : 15000);
+        // Watch for a stalled transfer, not the total time spent downloading
+        // while Three.js is also compiling the first frame.
+        let timeout;
+        const wake = () => {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => controller.abort(), id === "boy" ? 10000 : 15000);
+        };
+        wake();
         try {
             const response = await fetch(url, { signal: controller.signal, cache: attempt ? "reload" : "default" });
             if (!response.ok) throw Error(id + " CharacterKit GLB HTTP " + response.status);
-            const buffer = await response.arrayBuffer();
+            wake();
+            let buffer;
+            if(response.body && typeof TransformStream === "function") {
+                const watched = response.body.pipeThrough(new TransformStream({
+                    transform(chunk, stream) {
+                        wake();
+                        stream.enqueue(chunk);
+                    }
+                }));
+                buffer = await new Response(watched).arrayBuffer();
+            } else buffer = await response.arrayBuffer();
             if (buffer.byteLength < 20) throw Error(id + " CharacterKit GLB is empty");
             return parseCharacterGLB(buffer);
         } catch (error) {
