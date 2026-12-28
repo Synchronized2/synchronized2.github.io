@@ -1,4 +1,4 @@
-import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=4";
+import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=5";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
 export function createTreehouse(R, actor, exit, residents = [], tv = null) {

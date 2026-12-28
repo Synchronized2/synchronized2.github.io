@@ -1,4 +1,4 @@
-import { buildPenthouse } from "./zootopia-penthouse.js?v=2";
+import { buildPenthouse } from "./zootopia-penthouse.js?v=3";
 import { boyAnimator } from "./zootopia-boy.js?v=11";
 import { parks, buildParks } from "./zootopia-parks.js?v=8";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=7";

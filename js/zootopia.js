@@ -1,13 +1,13 @@
 import { createGlide } from "./zootopia-glide.js?v=1";
-import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=2";
+import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
 import { createFormation, sail } from "./zootopia-party.js?v=3";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
-import { createTreehouse } from "./zootopia-home.js?v=5";
+import { createTreehouse } from "./zootopia-home.js?v=6";
 import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=11";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=31";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=32";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -728,6 +728,7 @@ async function begin() {
     function setPlan(value) {
         overview = value;
         plan.hidden = !value;
+        get("life").style.bottom = value ? "48%" : "24%";
         world.outside.visible = !value;
         get("status").hidden = true;
         clearInput();

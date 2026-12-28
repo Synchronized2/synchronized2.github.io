@@ -1,4 +1,4 @@
-import { createDailyLife, createHousehold } from "./zootopia-household.js?v=4";
+import { createDailyLife, createHousehold } from "./zootopia-household.js?v=5";
 import { instanceParts } from "./zootopia-art.js?v=3";
 
 const T = window.THREE;

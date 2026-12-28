@@ -122,15 +122,16 @@ export function createHousehold({ scene, residents, player, resting, route, vali
     function navigate(g, point, avoid = null) {
         g.goal = point;
         // Reserve clearance around the stationary leader before setting off.
-        const avoidLeader = (x,z) => !resting() && distance(player,x,z)<.68;
+        const clearance=Math.min(.62,distance(player,g.body.position.x,g.body.position.z)-.002);
+        const avoidLeader = (x,z) => !resting() && distance(player,x,z)<clearance;
         g.path = route(...point, g.body.position, avoid || (g.state==="daily" ? avoidLeader:null));
-        if (!g.path.length && !avoid && g.state==="daily") g.path=route(...point,g.body.position);
         g.blocked = 0;
     }
     // A task owns its station from dispatch until the actor stands up.
     // Releasing it only at the end also protects the approach to a chair.
     function release(g) {
         g.task = null;
+        g.steppingAside = false;
         g.stalled = 0;
         g.remaining = 0;
         if (g.rest) {
@@ -186,6 +187,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                 continue;
             }
             g.task = task;
+            g.travelLeft = daily.deck ? 26:16;
             g.stalled = 0;
             return;
         }
@@ -193,7 +195,13 @@ export function createHousehold({ scene, residents, player, resting, route, vali
     }
     function choose(g) {
         if (g.state==="daily") {
-            chooseDaily(g);
+            if (g.task) {
+                navigate(g,g.task.walk);
+                if (!g.path.length) {
+                    g.skip=g.task.activity;
+                    release(g);
+                }
+            } else chooseDaily(g);
         } else if (g.state === "roam") {
             for (let i = 0; i < stops.length; i++) {
                 const goal = stops[g.index++ % stops.length];
@@ -227,7 +235,44 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             // A narrow doorway has no safe place to stand. Wait for the leader to clear it.
         }
     }
+    // In a one-person doorway both routes can be valid yet point directly
+    // at one another. Give the other walker room to pass, then replan the errand.
+    function stepAside(g) {
+        const p=g.body.position;
+        const others=[...guests.values()].filter(o=>o!==g).map(o=>o.body.position);
+        if (!resting()) others.push(player);
+        const blocker=others.sort((a,b)=>distance(p,a.x,a.z)-distance(p,b.x,b.z))[0];
+        if (!blocker || distance(p,blocker.x,blocker.z)>.81) return false;
+        const angle=Math.atan2(p.x-blocker.x,p.z-blocker.z);
+        for (const turn of [1.15,-1.15,.65,-.65,0]) {
+            const x=p.x+Math.sin(angle+turn)*1.05, z=p.z+Math.cos(angle+turn)*1.05;
+            if (!valid(x,z) || !freeApproach(g,x,z) || doors.some(d=>inDoor(d,x,z))) continue;
+            // Start at the actual feet. Snapping to the nearest grid cell
+            // can make the first step go towards the person we're avoiding.
+            let clear=true;
+            for (let i=1;i<16;i++) {
+                const a=p.x+(x-p.x)*i/16,b=p.z+(z-p.z)*i/16;
+                if (!valid(a,b) || others.some(o=>distance(o,a,b)<.54)) {
+                    clear=false;
+                    break;
+                }
+            }
+            if (!clear) continue;
+            g.path=[[x,z]];
+            g.goal=[x,z];
+            g.steppingAside=true;
+            g.blocked=g.stalled=0;
+            return true;
+        }
+        return false;
+    }
     function arrive(g) {
+        if (g.steppingAside) {
+            g.steppingAside=false;
+            g.goal=null;
+            g.wait=1.4;
+            return;
+        }
         if (g.state==="daily" || g.state === "sleep" || g.state === "sit") {
             const spot = g.state==="daily" ? g.task : restSpot(g.id, g.state);
             if (g.task && !freeApproach(g,...spot.walk)) {
@@ -239,7 +284,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                 navigate(g, spot.walk);
                 return;
             }
-            g.stand = [g.body.position.x, g.body.position.z];
+            g.stand = spot.kind==="stand" ? spot.walk : [g.body.position.x, g.body.position.z];
             g.rest = spot;
             applyRest(g.body, spot);
             if (g.task) {
@@ -280,6 +325,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             g.blocked += dt;
             const priority = g.id === "father" ? 0 : g.id === "mother" ? 1 : 2;
             if (g.blocked < 0.34 + priority * 0.19) return false;
+            if (g.task && !g.steppingAside && stepAside(g)) return false;
             if (priority === 0 || g.blocked > 0.84) g.yieldTime = 1.15;
             if (g.blocked < 1.4) {
                 const detour = route(...g.goal, pos, crowded);
@@ -327,7 +373,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             if (g.rest && g.task) {
                 g.remaining -= dt;
                 // Never stand up inside someone passing the bed or sofa.
-                if (g.remaining<=0 && freeApproach(g,...g.stand) && valid(...g.stand)) {
+                if (g.remaining<=0 && (g.rest.kind==="stand" || (freeApproach(g,...g.stand) && valid(...g.stand)))) {
                     release(g);
                     g.wait = .35 + daily.random()*.5;
                 }
@@ -340,7 +386,8 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                 for (let i = 0; i < steps && g.path.length; i++) moving = step(g, dt / steps) || moving;
                 if (g.task && !g.rest) {
                     g.stalled = moving ? 0 : g.stalled+dt;
-                    if (g.stalled>2.6) {
+                    g.travelLeft-=dt;
+                    if (g.stalled>2.6 || g.travelLeft<=0) {
                         g.skip=g.task.activity;
                         release(g);
                         g.wait=.25+daily.random();
@@ -380,7 +427,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
     function clearOfFamily(x,z) {
         for (const g of guests.values()) {
             if (g.state!=="daily") continue;
-            if (g.rest && Math.hypot(x-g.stand[0],z-g.stand[1])<.4 &&
+            if (g.rest && Math.hypot(x-g.stand[0],z-g.stand[1])<.56 &&
                 Math.hypot(x-g.stand[0],z-g.stand[1])<distance(player,...g.stand)) return false;
             const p=g.body.position;
             const gap=distance(p,x,z);
@@ -459,6 +506,10 @@ export function activitySpots(id,deck) {
         {activity:"play",label:"玩玩具",pose:"play",kind:"stand",yaw:deck ? .68 : Math.PI,
             walk:play,pos:[play[0],0,play[1]]}
     ];
+    // A second play space keeps the bedrooms usable when the player
+    // stops in the only passage to the balcony.
+    if (!deck) tasks.push({...tasks.find(s=>s.activity==="play"),
+        walk:[5.06,3.31],pos:[5.06,0,3.31],yaw:halfPi});
     if (!child) tasks.push({activity:"cook",label:"做饭",pose:"cook",kind:"stand",
         walk:cook,pos:[cook[0],0,cook[1]],yaw:Math.PI});
     return tasks;

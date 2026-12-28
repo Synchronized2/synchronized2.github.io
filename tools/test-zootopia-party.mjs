@@ -275,13 +275,13 @@ for (let mask=7;mask>=0;mask--) {
 }
 console.log("Castle, elevator, penthouse, daily activities, glide, family catch and dive passed with all 8 follower combinations.");
 
-// Isolate the treehouse scheduler from the grid, then check simultaneous
+// Exercise the treehouse scheduler on an open grid and check simultaneous
 // reservations, individual recall and restoration of outdoor transforms.
 const home=node(scene);
 const daily=createDailyLife(home,false,random);
 const leader=new THREE.Vector3(2.89,0,5.02);
 const residents=createHousehold({scene:home,player:leader,daily,doors:[],resting:()=>false,
-    valid:()=>true,route:(x,z)=>[[x,z]]});
+    valid:()=>true,route:deckRoutes((x,z)=>x>=0 && x<=8 && z>=0 && z<=13)});
 for(const r of group) {
     residents.add(r);
     residents.command(residents.guests.get(r.id),"daily");
