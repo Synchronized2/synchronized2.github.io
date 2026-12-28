@@ -233,7 +233,11 @@ function createRod(scene,player,play,quality,guest=false) {
     const a=V(),b=V();
     function update(dt,time) {
         age+=dt;
-        if(stage==="cast" && age>.82) { set("wait"); play([293,392],.05,.04); }
+        if(stage==="cast" && age>.82) {
+            stage="wait";
+            age-=.82;
+            if (age<=2.15) play([293,392],.05,.04);
+        }
         if(stage==="wait" && age>2.15) { set("bite"); play([879,1175,879],.14); }
         if(stage==="reel" && age>.85) set("caught");
         if(stage==="release" && age>.72) cast();

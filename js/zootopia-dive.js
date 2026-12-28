@@ -1,4 +1,4 @@
-import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=4";
+import { V, tau, group, mesh, ball, bar, tube, makeFish, bake } from "./zootopia-lake.js?v=5";
 const T=window.THREE;
 const { cos,sin }=Math;
 const { clamp,lerp }=T.MathUtils;

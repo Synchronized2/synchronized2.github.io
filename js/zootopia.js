@@ -2,8 +2,8 @@ import { createFormation, sail } from "./zootopia-party.js?v=3";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=1";
 import { createTreehouse } from "./zootopia-home.js?v=3";
 import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=9";
-import { createFishing } from "./zootopia-lake.js?v=4";
-import { createDive } from "./zootopia-dive.js?v=4";
+import { createFishing } from "./zootopia-lake.js?v=5";
+import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
     byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=29";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
@@ -224,7 +224,10 @@ async function begin() {
     let glideLanding = null;
     let roomSeated = false;
     let roomSeatReturn = null;
-    let elapsed = 0, rideTime = 0;
+    let elapsed = 0, rideTime = 0, activeTime = 0;
+    // Closed-form timelines can sample the full foreground interval. Keep
+    // physics on bounded steps, and exclude time before a button was pressed.
+    const activeNow = () => activeTime + Math.max(0,performance.now()-clock)*.001;
     let clock = performance.now();
     let messageUntil = 0;
     let frameRequested = 0;
@@ -239,7 +242,7 @@ async function begin() {
     function notice(message, seconds = 2.7) {
         get("status").textContent = message;
         get("status").hidden = false;
-        messageUntil = elapsed + seconds;
+        messageUntil = activeNow() + seconds;
     }
     function renderGuide() {
         get("count").textContent = stamps.size;
@@ -680,7 +683,7 @@ async function begin() {
         outing.begin(followedResidents());
         towerReturn = { position: player.position.clone(), walkYaw, cameraYaw, tilt, zoom };
         towerProgress = 0;
-        towerStart = rideTime;
+        towerStart = activeNow();
         towerArrived = false;
         mode = "tower";
         setAmbientMode("tower");
@@ -726,7 +729,7 @@ async function begin() {
         player.position.set(landingX, world.tower.deckY + .22, landingZ);
         player.rotation.set(0, Math.PI * .5, 0);
         glideProgress = 0;
-        glideStart = rideTime;
+        glideStart = activeNow();
         wings.visible = true;
         wings.rotation.order = "YXZ";
         wings.rotation.y = Math.PI / 2;
@@ -745,7 +748,7 @@ async function begin() {
     }
     function updateGlide(dt, horizontal, forward) {
         if (!glideLanding) return;
-        glideProgress = Math.min(1, (rideTime - glideStart) / 16);
+        glideProgress = T.MathUtils.clamp((activeTime - glideStart) / 16,0,1);
         const eased = T.MathUtils.smoothstep(glideProgress, 0, 1);
         const startY = world.tower.deckY + .22;
         const targetY = glideLanding.y + .22;
@@ -1967,7 +1970,9 @@ async function begin() {
             slowTime += Math.min(frameTime,.32);
             slowFrames++;
             fastTime = 0;
-            if (slowTime > 1.15 && slowFrames >= 4 && level < budgets.length-1)
+            if (slowFrames === 2 && slowTime >= .63 && level < budgets.length-1) {
+                setLevel(budgets.length-1);
+            } else if (slowTime > 1.15 && slowFrames >= 4 && level < budgets.length-1)
                 setLevel(Math.min(budgets.length-1,level+(slowTime/slowFrames>.18 ? 2 : 1)));
         } else {
             slowTime = Math.max(0,slowTime-frameTime*2);
@@ -2024,6 +2029,7 @@ async function begin() {
             frameRequested = requestAnimationFrame(frame);
             return;
         }
+        activeTime += frameTime;
         elapsed += dt;
         // Timed rides and returns are not walk physics. Catch up after a
         // slow render, pausing with menus and hidden tabs just like the game.
@@ -2033,10 +2039,9 @@ async function begin() {
         const keyboardForward = Number(isDown("up")) - Number(isDown("down"));
         const horizontal = keyboardHorizontal || (mode !== "walk" ? stick.horizontal : 0);
         const forward = keyboardForward || (mode !== "walk" ? stick.forward : 0);
-        // A slow phone should not have to wait for dozens of frames for a bite.
-        // Limit swimming steps separately so a stall cannot skip an obstacle.
-        const activeDt = mapPanel.hidden && guide.hidden ? Math.min(frameTime, mode === "dive" ? .11 : .33) : 0;
         if (mode === "dive") {
+            // Limit swimming steps so a stall cannot skip an obstacle.
+            const activeDt = Math.min(frameTime,.11);
             const rise = Number(isDown("rise")) - Number(isDown("sink"));
             const pace = dive.update(activeDt, horizontal, forward, rise, cameraYaw);
             world.player.animate(elapsed, activeDt, pace, false, 0, null, 0, mode);
@@ -2049,7 +2054,7 @@ async function begin() {
             if (treeJump) updateTreeJump(dt, moveX, moveZ);
             else updateWalking(dt, moveX, moveZ);
         } else if (mode === "tower") {
-            towerProgress = Math.min(1, (rideTime - towerStart) / world.tower.duration);
+            towerProgress = T.MathUtils.clamp((activeTime - towerStart) / world.tower.duration,0,1);
             world.tower.update(elapsed, towerProgress);
             if (towerProgress >= 1) {
                 if (!towerArrived) {
@@ -2263,7 +2268,7 @@ async function begin() {
         world.water.uniforms.skyLight.value.copy(sun.color);
         world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
         world.water.uniforms.night.value = sky.night;
-        if (mode === "fishing") fishing.update(activeDt, elapsed);
+        if (mode === "fishing") fishing.update(frameTime, activeTime);
         finishFrame(dt);
     }
 
@@ -2294,7 +2299,7 @@ async function begin() {
                 }
             }
         }
-        if (messageUntil && elapsed > messageUntil) { get("status").hidden = true; messageUntil = 0; }
+        if (messageUntil && activeTime > messageUntil) { get("status").hidden = true; messageUntil = 0; }
         renderer.render(mode === "dive" ? dive.scene : scene, camera);
         frameRequested = requestAnimationFrame(frame);
     }

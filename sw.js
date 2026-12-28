@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v77-family-adventures";
+const CACHE_NAME = "solar-system-v78-outing-time";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -25,7 +25,7 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=7",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=32",
+    "./js/zootopia.js?v=33",
     "./js/zootopia-world.js?v=29",
     "./js/zootopia-home.js?v=3",
     "./js/zootopia-household.js?v=2",
@@ -33,8 +33,8 @@ const APP_SHELL = [
     "./js/zootopia-outings.js?v=1",
     "./js/zootopia-boy.js?v=9",
     "./js/zootopia-music.js?v=3",
-    "./js/zootopia-lake.js?v=4",
-    "./js/zootopia-dive.js?v=4",
+    "./js/zootopia-lake.js?v=5",
+    "./js/zootopia-dive.js?v=5",
     "./js/zootopia-art.js?v=3",
     "./js/zootopia-flight.js?v=7",
     "./js/zootopia-carousel.js?v=6",
