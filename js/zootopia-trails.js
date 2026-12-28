@@ -1,4 +1,4 @@
-import {group,part,box,ball,cone,drum,rod,pine,tau} from "./zootopia-isles.js?v=3";
+import {group,part,box,ball,cone,drum,rod,pine,tau} from "./zootopia-isles.js?v=4";
 import {instanceParts} from "./zootopia-art.js?v=3";
 const T=window.THREE;
 const {sin,cos,PI}=Math;
@@ -8,7 +8,7 @@ export const activities={
     cook:["camp","生火烤鱼",0,2], tent:["camp","搭帐篷",8,3],
     cabin:["camp","建木屋",9,-5], plant:["camp","种树",-8,7],
     feed:["dino","喂长颈龙",0,-4], dig:["dino","挖化石",-8,1],
-    hatch:["dino","孵恐龙蛋",8,0], raft:["dino","峡谷漂流",0,6]
+    hatch:["dino","孵恐龙蛋",8,0], raft:["dino","激流勇进",0,6]
 };
 export function loadPack() {
     const bag={wood:0,fish:0,meals:0,tent:0,cabin:0,trees:0,fossils:0,babies:0,feeds:0};
@@ -301,8 +301,8 @@ export function makeProps(scene) {
 // A separate canyon beyond the island. The raft and river sample one spline.
 export function buildRiver(scene) {
     const g=group(scene,700,0,0), land=group(g),boat=group(g),spray=[];
-    const curve=new T.CatmullRomCurve3([[0,0,0],[0,.5,25],[14,2,45],[39,6,48],[52,10,28],
-        [48,10,3],[40,1,-22],[26,0,-41],[3,0,-49],[-14,0,-30],[-4,0,-12]].map(v=>new T.Vector3(...v)),true);
+    const curve=new T.CatmullRomCurve3([[0,0,0],[0,.5,25],[14,2,45],[39,6,48],[52,13,28],
+        [49,14,5],[46,13,-3],[40,1,-22],[26,0,-41],[3,0,-49],[-14,0,-30],[-4,0,-12]].map(v=>new T.Vector3(...v)),true);
     function sample(f,lane=0){
         const p=curve.getPointAt(f),v=curve.getTangentAt(f);
         const yaw=Math.atan2(v.x,v.z);
@@ -335,7 +335,7 @@ export function buildRiver(scene) {
             ring.push({lane,f,token});
         }
     }
-    for(let i=0;i<20;i++)spray.push(ball(g,0xeaffff,0,0,0,.096));
+    for(let i=0;i<40;i++)spray.push(ball(g,0xeaffff,0,0,0,.096));
     box(land,0x659b50,20,-2.2,0,450,3,450);
     for(let j=0;j<22;j++)cone(land,0x5e9879,20+112*sin(j*2.4),9,105*cos(j*2.4),32,39+18*sin(j));
     instanceParts(land);instanceParts(boat);
@@ -351,8 +351,8 @@ export function buildRiver(scene) {
             if(r.token.visible&&Math.abs(r.f-f)<.009&&Math.abs(r.lane-lane)<1.56){score++;r.token.visible=false;}
         }
         spray.forEach((m,i)=>{
-            const a=(i/20+t*1.81)%1;
-            m.position.set((i%2?1:-1)*(1.57+a*.61),sin(PI*a)*(slope>.18?1.6:.64),1.13-a*2.73);
+            const a=(i/40+t*1.81)%1;
+            m.position.set((i%2?1:-1)*(1.78+a*.87),sin(PI*a)*(slope>.18?2.45:.64),1.13-a*2.73);
             boat.localToWorld(m.position);g.worldToLocal(m.position);
         });
         return score;

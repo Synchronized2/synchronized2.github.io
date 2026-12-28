@@ -1,0 +1,1235 @@
+// Trailheads live on the drivable loop. Build each ride only on first use.
+import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau } from "./zootopia-isles.js?v=4";
+import { instanceParts } from "./zootopia-art.js?v=3";
+const T = window.THREE;
+const { sin, cos, PI, abs, hypot } = Math,
+    { clamp, damp } = T.MathUtils;
+const cream = 0xfff1c5,
+    ink = 0x173345,
+    wood = 0x91492c,
+    gold = 0xffbc35,
+    red = 0xf05546,
+    blue = 0x26bfd0;
+const colors = [gold, red, blue, 0xa791ed];
+const vec = (...a) => new T.Vector3(...a);
+export const gates = {
+    city: ["future", "未来城飞船", -5, 1],
+    moon: ["future", "月球探索", 5, 1],
+    safari: ["range", "野生动物园", 0, 0],
+    ice: ["frost", "冰雪山谷", 0, -5],
+    kart: ["frost", "卡丁车", -7, 1],
+    bump: ["frost", "碰碰车", 7, 1],
+    sub: ["cove", "海底潜水艇", -7, 1],
+    splash: ["cove", "水上乐园", 0, 0],
+    hunt: ["cove", "海盗寻宝", 7, 1],
+};
+// Shared radiused panels keep the little cars readable from the chase camera.
+const bevel = new T.BoxGeometry(1, 1, 1, 6, 6, 6);
+{
+    const pos = bevel.attributes.position,
+        norm = bevel.attributes.normal;
+    const v = vec(),
+        inner = vec();
+    for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        inner.copy(v).clampScalar(-0.33, 0.33);
+        v.sub(inner).normalize();
+        if (v.lengthSq() < 0.1) v.fromBufferAttribute(norm, i);
+        norm.setXYZ(i, v.x, v.y, v.z);
+        inner.addScaledVector(v, 0.17);
+        pos.setXYZ(i, inner.x, inner.y, inner.z);
+    }
+}
+function panel(g, c, x, y, z, w, h, d) {
+    const m = box(g, c, x, y, z, w, h, d);
+    m.geometry = bevel;
+    return m;
+}
+function contact(g, y, w, d) {
+    const shadow = new T.Mesh(
+        new T.PlaneGeometry(w, d),
+        new T.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            vertexShader: `varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+            fragmentShader: `varying vec2 p;void main(){gl_FragColor=vec4(.055,.06,.13,.48*(1.-smoothstep(.19,.5,length(p))));}`,
+        }),
+    );
+    shadow.rotation.x = -PI / 2;
+    shadow.position.y = y;
+    g.add(shadow);
+}
+function marker(g, x, y, z, r, c) {
+    drum(g, ink, x, y, z, r, 0.09).rotation.x = PI / 2;
+    drum(g, c, x, y, z + 0.037, r * 0.78, 0.052).rotation.x = PI / 2;
+    ball(g, 0xffffff, x - 0.04, y + 0.03, z + 0.065, r * 0.23, r * 0.164, 0.025);
+}
+function trimKart(g, c, round) {
+    contact(g, 0.017, 3.18, 3.68);
+    panel(g, ink, 0, 1.14, -0.41, 0.78, 0.85, 0.24);
+    panel(g, c, 0, 1.49, -0.41, 0.73, 0.16, 0.255);
+    rod(g, ink, [0, 0.46, 0.69], [0, 1.26, 0.6], 0.055);
+    if (round) {
+        ball(g, c, 0, 0.52, 0.832, 0.651, 0.124, 0.23);
+        ring(g, cream, 0, 0.476, 0, 0.91, 0.05).rotation.x = PI / 2;
+        for (const b of [-1, 1]) {
+            ball(g, c, b * 0.699, 0.58, 0.038, 0.24, 0.213, 0.64);
+            marker(g, b * 0.34, 0.63, 0.968, 0.119, cream);
+            ball(g, red, b * 0.436, 0.52, -0.81, 0.14, 0.065, 0.06);
+        }
+        for (let i = 0; i < 12; i++) ball(g, cream, 0.96 * sin((tau * i) / 12), 0.47, 0.96 * cos((tau * i) / 12), 0.056);
+    } else {
+        panel(g, c, 0, 0.39, 1.06, 1.55, 0.21, 0.43);
+        panel(g, ink, 0, 0.253, 1.16, 1.45, 0.077, 0.31);
+        panel(g, c, 0, 0.82, -0.977, 1.72, 0.139, 0.42);
+        panel(g, cream, 0, 0.641, 1.02, 0.247, 0.048, 0.437);
+        for (const b of [-1, 1]) {
+            marker(g, b * 0.447, 0.531, 1.153, 0.131, cream);
+            panel(g, c, b * 0.61, 0.49, 0, 0.266, 0.356, 0.783);
+            panel(g, ink, b * 0.45, 0.62, -0.864, 0.088, 0.49, 0.071);
+            panel(g, ink, b * 0.821, 0.85, -0.97, 0.064, 0.29, 0.431);
+            panel(g, red, b * 0.42, 0.491, -1, 0.25, 0.12, 0.14);
+            for (const k of [-1, 1]) drum(g, c, b * 0.841, 0.275, k * 0.655, 0.081, 0.025).rotation.z = PI / 2;
+        }
+    }
+}
+function stands(land, round) {
+    for (let j = 0; j < 24; j++) {
+        const a = (tau * j) / 24,
+            b = group(land);
+        b.position.set(sin(a) * (round ? 15.3 : 38.8), 0, cos(a) * (round ? 15.3 : 38.8));
+        b.rotation.y = a;
+        const c = colors[j % 4];
+        if (!round && j % 3 === 0) {
+            for (let i = -3; i <= 3; i++) {
+                box(b, cream, i * 1.26, 3.75, 0, 1.26, 0.27, 5.6).rotation.x = -0.23;
+                box(b, c, i * 1.26, 3.15, -2.74, 1.27, 0.38, 0.11);
+                for (let row = 0; row < 3; row++) {
+                    const z = 1.48 * row - 1.64,
+                        y = 0.53 + row * 0.56;
+                    box(b, ink, i * 1.26, y * 0.5, z, 1.29, y, 1.51);
+                    ball(b, colors[(i + 5 + row) % 4], 1.26 * i, y + 0.24, z, 0.25, 0.31, 0.22);
+                    ball(b, 0xffcd9e, 1.26 * i, y + 0.68, z, 0.204);
+                }
+            }
+            for (const h of [-4, 4]) drum(b, ink, h, 1.97, 1.8, 0.084, 4.13);
+        } else {
+            for (const h of [-1, 1]) {
+                drum(b, ink, h, 2.49, 0, 0.083, 5);
+                box(b, c, h, 3.42, 0, 0.91, 2.95, 0.073);
+                for (let i = 0; i < 4; i++)
+                    for (let k = 0; k < 2; k++)
+                        box(
+                            b,
+                            (i + k) % 2 ? cream : ink,
+                            h + (k - 0.5) * 0.43,
+                            2.27 + i * 0.413,
+                            -0.05,
+                            0.435,
+                            0.42,
+                            0.066,
+                        );
+            }
+        }
+        b.updateMatrix();
+        for (const part of [...b.children]) {
+            part.applyMatrix4(b.matrix);
+            land.add(part);
+        }
+        land.remove(b);
+    }
+    if (round) {
+        for (const r of [4, 8.8, 10.65]) ring(land, 0x88c3dc, 0, 0.013, 0, r, 0.04).rotation.x = PI / 2;
+        for (let i = 0; i < 8; i++) {
+            const a = (tau * i) / 8;
+            part(land, "gem", colors[i % 4], 1.59 * sin(a), 0, 1.59 * cos(a), 0.31, 0.036, 1.13).rotation.y = a;
+        }
+    } else {
+        box(land, blue, 0.78, 5.67, 27, 0.88, 1.11, 15);
+        for (let j = 0; j < 20; j++)
+            for (let i = 0; i < 2; i++)
+                box(land, (i + j) % 2 ? ink : cream, 0.78, 5.38 + i * 0.53, 20.75 + j * 0.65, 0.93, 0.536, 0.65);
+        for (const z of [19.8, 34.2]) drum(land, red, 0.78, 2.83, z, 0.27, 5.68);
+        for (let j = 0; j < 50; j++) pine(land, 47 * sin(j * 2.4), 47 * cos(j * 2.4), 7 + 4 * sin(j));
+    }
+}
+function flume(ice, at, land, rig) {
+    for (let j = 1; j < 50; j++) {
+        const f = j / 51;
+        for (const b of [-1, 1]) {
+            const { p, a } = at(f, (ice ? 6.52 : 5.52) * b);
+            if (ice) {
+                const h = 4 + 3 * sin(j * j) ** 2;
+                if (j % 2) {
+                    drum(land, 0x694633, p.x, p.y - 1.3, p.z, 0.22, 4.64);
+                    for (let k = 0; k < 3; k++) {
+                        cone(land, 0x246168, p.x, p.y + h * (0.25 + 0.22 * k), p.z, 1.62 - 0.31 * k, h * 0.58);
+                        cone(land, 0xf8ffff, p.x, p.y + h * (0.318 + 0.22 * k), p.z, 1.34 - 0.26 * k, h * 0.48);
+                    }
+                } else part(land, "gem", 0xb0d8f9, p.x, p.y + 0.43, p.z, 1.16, 1.71, 1.14);
+            } else {
+                const m = at(f, 4.29 * b).p;
+                if (j % 4 === 0) {
+                    for (let k = 0; k <= 13; k++) {
+                        const d = (k / 13 - 0.5) * PI;
+                        const q = at(f, 4.37 * sin(d)).p;
+                        ball(land, colors[(j / 4 + k) % 4], q.x, q.y + 1 + 4.6 * cos(d), q.z, 0.58);
+                    }
+                    break;
+                }
+                drum(land, cream, m.x, m.y + 1.9, m.z, 0.075, 2.12);
+                box(land, colors[j % 4], m.x, m.y + 2.57, m.z, 0.09, 0.61, 1.12).rotation.y = a;
+                if (j % 3 === 1) {
+                    const shore = at(f, 8.3 * b).p;
+                    palm(land, shore.x, shore.z, Math.max(6, p.y + 2.45));
+                }
+            }
+        }
+    }
+    if (ice) {
+        panel(rig, blue, 0, 0.62, 1.89, 2.98, 0.89, 0.34);
+        for (const b of [-1, 1]) {
+            panel(rig, blue, b * 1.44, 0.49, 0, 0.17, 0.84, 3.92);
+            rod(rig, cream, [b * 1.4, 0.97, 1.78], [b * 1.4, 0.97, -1.77], 0.081);
+            panel(rig, 0x3153b4, b * 1.02, 0.095, 0, 0.22, 0.18, 4.82);
+            rod(rig, blue, [b * 1.02, 0.1, 2.39], [b * 1.02, 0.55, 2.73], 0.127);
+            for (let j = -2; j <= 2; j++)
+                panel(rig, cream, b * 1.533, 0.54, j * 0.62, 0.03, 0.145, 0.29).rotation.x = -0.42;
+        }
+        panel(rig, blue, 0, 0.49, -1.89, 2.99, 0.59, 0.27);
+        for (const b of [-1, 1]) panel(rig, red, b * 0.89, 0.5, -2.04, 0.63, 0.27, 0.06);
+    } else {
+        for (const b of [-1, 1]) {
+            ball(rig, gold, 0, 0.44, 1.89 * b, 1.71, 0.37, 0.43);
+            for (let j = -2; j <= 2; j++) {
+                const z = j * 0.815;
+                drum(
+                    rig,
+                    j % 2 ? cream : red,
+                    b * 1.41,
+                    0.446,
+                    z,
+                    0.464 * Math.sqrt(1 - (z / 2.47) ** 2),
+                    0.234,
+                ).rotation.x = PI / 2;
+            }
+        }
+        for (let i = -1; i <= 1; i++) ball(rig, red, i * 0.79, 0.44, -2.23, 0.146, 0.13, 0.105);
+    }
+}
+
+function palm(g, x, z, s) {
+    rod(g, wood, [x, 0, z], [x + 0.4, s, z], 0.15);
+    for (let j = 0; j < 7; j++) {
+        const a = (tau * j) / 7;
+        const m = ball(g, j % 2 ? 0x14a466 : 0x53b947, x + 0.4 + 0.97 * sin(a), s, z + 0.97 * cos(a), 0.54, 0.19, 1.41);
+        m.rotation.set(0.28, a, 0, "YXZ");
+    }
+    for (let k = -1; k < 2; k++) ball(g, wood, x + 0.4 + k * 0.28, s - 0.37, z + 0.2, 0.23);
+}
+function chest(g, x, z) {
+    const base = group(g, x, 0, z),
+        lid = group(base, 0, 0.87, -0.56);
+    box(base, wood, 0, 0.46, 0, 1.85, 0.91, 1.13);
+    box(lid, 0x783534, 0, 0.19, 0.56, 1.85, 0.42, 1.13);
+    for (const s of [-1, 1]) {
+        box(base, gold, s * 0.64, 0.46, 0, 0.14, 0.96, 1.18);
+        box(lid, gold, s * 0.64, 0.22, 0.56, 0.14, 0.47, 1.17);
+    }
+    box(base, gold, 0, 0.75, 0.61, 0.36, 0.36, 0.08);
+    for (let i = 0; i < 15; i++)
+        part(base, "gem", colors[i % 4], sin(i * 8) * 0.66, 0.87 + 0.04 * cos(i), 0.35 * cos(2 * i), 0.15);
+    instanceParts(base);
+    instanceParts(lid);
+    return lid;
+}
+function ring(g, c, x, y, z, r, t) {
+    const m = new T.Mesh(new T.TorusGeometry(r, t, 7, 28), new T.MeshStandardMaterial({ color: c }));
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+}
+function ship(g) {
+    ball(g, wood, 0, 1, 0, 4.2, 1.36, 1.74);
+    box(g, cream, 0, 2, 0, 6.1, 0.17, 2.23);
+    for (const x of [-2, 0, 2]) {
+        drum(g, wood, x, 4.1, 0, 0.11, 7 - abs(x));
+        const sail = ball(g, x ? cream : red, x, 4.9 - abs(x) * 0.45, 0, 1.08, 1.76, 0.26);
+        sail.rotation.z = x * 0.07;
+        box(g, ink, x, 7.17 - abs(x) * 0.5, 0, 1.14, 0.65, 0.1);
+        ball(g, gold, x, 7.17 - abs(x) * 0.5, 0.06, 0.2, 0.2, 0.06);
+    }
+    for (let j = -2; j <= 2; j++) ball(g, ink, j, 1.39, 1.56 - 0.053 * j * j, 0.23);
+}
+export function decorate(id, p) {
+    const g = group(p.node);
+    const theme = { cove: 0xb95438, range: 0x437c3e, frost: 0x3678bd, future: 0x41338c }[id];
+    // Give every stop a recognisable silhouette on the approach from the road.
+    for (const side of [-1, 1]) {
+        const x = side * 4.84;
+        drum(g, cream, x, 1.67, 10, 0.114, 3.32);
+        panel(g, theme, x, 2.56, 10, 1.07, 1.59, 0.143);
+        for (let j = -1; j <= 1; j++)
+            panel(g, cream, x + 0.28 * j, 2.28 + 0.19 * cos(3 * j), 10.089, 0.158, 0.62, 0.04).rotation.z = -j * 0.31;
+        part(g, "gem", gold, x, 3.58, 10, 0.271, 0.445, 0.271);
+        p.block(x, 10, 0.49);
+        for (let j = 0; j < 5; j++) {
+            const a = side * (5 + j * 1.31),
+                z = 8.46 - j * 0.55;
+            ball(g, id === "frost" ? 0xfffaff : 0x519760, a, 0.325, z, 0.838, 0.598, 0.64);
+            for (let k = -1; k <= 1; k++)
+                part(g, "gem", colors[(j + k + 1) % 4], a + k * 0.33, 0.84, z + 0.19, 0.163, 0.226, 0.163);
+            p.block(a, z, 0.72);
+        }
+    }
+    for (let j = 0; j < 5; j++) box(g, cream, 0, 0.042, 9.6 - j * 0.957, 2.9, 0.021, 0.597);
+    if (id === "future") {
+        for (const b of [-1, 1]) {
+            const x = b * 10;
+            drum(g, cream, x, 3.84, -1, 1.12, 7.69);
+            cone(g, red, x, 9, -1, 1.13, 2.7);
+            marker(g, x, 5.74, 0.144, 0.533, blue);
+            for (const h of [-1, 1]) cone(g, blue, x + h * 1.29, 1.69, -1, 0.678, 3.5);
+            p.block(x, -1, 1.93);
+        }
+        for (let i = -2; i <= 2; i++) {
+            skyscraper(g, i * 4, -6, 10 + 7 * cos(i), i % 2 ? 0xa873e8 : blue);
+            p.block(i * 4, -6, 1.73);
+        }
+        for (const x of [-5, 5]) ring(g, x > 0 ? gold : blue, x, 2.6, 1, 2.63, 0.197);
+        for (const x of [-7.64, -2.36, 2.36, 7.64]) p.block(x, 1, 0.46);
+    }
+    if (id === "range") {
+        for (const b of [-1, 1]) {
+            const x = b * 9.71;
+            drum(g, wood, x, 1.52, 1, 0.192, 3.02);
+            cone(g, 0xc68537, x, 3.78, 1, 2.04, 1.82);
+            drum(g, wood, x, 1.89, 1, 1.21, 0.223);
+            p.block(x, 1, 0.76);
+        }
+        for (let j = -4; j <= 4; j++) {
+            drum(g, wood, j * 1.74, 0.49, 0.51, 0.09, 0.98);
+            p.block(j * 1.74, 0.51, 0.119);
+            if (j < 4) {
+                rod(g, wood, [j * 1.74, 0.6, 0.51], [j * 1.74 + 1.74, 0.6, 0.51], 0.085);
+                p.block(j * 1.74 + 0.87, 0.51, 0.39);
+            }
+        }
+        for (let i = 0; i < 3; i++) {
+            const x = (i - 1) * 6,
+                z = i === 1 ? -5 : -2;
+            const a = animal(g, i);
+            a.position.set(x, 0, z);
+            p.block(x, z, 2.5);
+            palm(g, x, -8, 6);
+            p.block(x, -8, 0.75);
+        }
+    }
+    if (id === "frost") {
+        for (const b of [-1, 1]) {
+            const x = b * 10.6;
+            ball(g, 0xf7f9ff, x, 0.93, -1, 0.94);
+            ball(g, 0xffffff, x, 2.14, -1, 0.66);
+            drum(g, ink, x, 2.72, -1, 0.68, 0.089);
+            drum(g, blue, x, 2.99, -1, 0.46, 0.61);
+            drum(g, red, x, 1.66, -1, 0.71, 0.19);
+            cone(g, 0xff8822, x, 2.14, -0.18, 0.139, 0.56).rotation.x = PI / 2;
+            for (const i of [-1, 1]) ball(g, ink, x + 0.258 * i, 2.34, -0.424, 0.072);
+            p.block(x, -1, 1.08);
+        }
+        drum(g, 0xc8e9fe, 0, 0.017, 0, 13.3, 0.043);
+        for (let j = -2; j <= 2; j++) {
+            const x = j * 4,
+                z = -9 + abs(j) * 1.4,
+                h = 12 - abs(j) * 2;
+            cone(g, 0x6794cb, x, h / 2, z, 3, h);
+            cone(g, 0xf9ffff, x, 0.85 * h, z, 1.1, 0.33 * h);
+            p.block(x, z, 3);
+        }
+        for (const x of [-7, 7]) {
+            buggy(g, x > 0 ? 1 : 0, x > 0).position.set(x, 0.06, 1);
+            p.block(x, 1, 1.2);
+        }
+    }
+    if (id === "cove") {
+        drum(g, 0x4fcada, 0, 0.022, -6, 5, 0.041);
+        ship(group(g, 0, 0, -7));
+        p.block(0, -6, 5);
+        for (const x of [-10, 10]) {
+            palm(g, x, -4, 5);
+            p.block(x, -4, 1);
+        }
+        ball(g, gold, -7, 1, 1, 1.87, 1.12, 1.25);
+        drum(g, gold, -7, 2.29, 1, 0.133, 0.86);
+        rod(g, red, [-7, 2.69, 1], [-7, 2.69, 1.62], 0.159);
+        marker(g, -7, 2.69, 1.64, 0.224, blue);
+        for (const b of [-1, 1]) ball(g, red, -7 + 1.71 * b, 0.69, 1, 0.49, 0.27, 0.68);
+        for (let i = -1; i <= 1; i++) marker(g, -7 + i, 1.2, 2.22 - 0.22 * i * i, 0.34, blue);
+        chest(g, 7, 1);
+        p.block(7, 1, 1.12);
+        p.block(-7, 1, 1.86);
+        for (let i = 0; i < 3; i++) ring(g, colors[i], 0, 1.7, -1.45 - i * 1.4, 1.72, 0.19);
+    }
+    instanceParts(g);
+}
+function stage(bg, density) {
+    const scene = new T.Scene();
+    scene.background = new T.Color(bg);
+    scene.fog = new T.FogExp2(bg, density);
+    const sun = new T.DirectionalLight(0xffedcf, 1.33);
+    sun.position.set(7, 14, 6);
+    scene.add(new T.HemisphereLight(0xfff6ee, 0xaebed5, 1.15), sun);
+    return { scene, land: group(scene), rig: group(scene) };
+}
+function cabin(g, paint) {
+    panel(g, ink, 0, 0.16, 0, 2.77, 0.27, 3.64);
+    for (const side of [-1, 1]) {
+        box(g, paint, side * 1.37, 0.51, 0, 0.21, 0.58, 3.74);
+        box(g, cream, side * 1.37, 0.825, 0, 0.22, 0.08, 3.76);
+    }
+    for (let i = 0; i < 4; i++) {
+        const [x, z] = seat(i);
+        const h = benchHeight(i);
+        panel(g, paint, x, 0.28 + (h - 0.33) / 2, z - 0.12, 0.87, h - 0.33, 0.392);
+        panel(g, ink, x, h + 0.16, z - 0.39, 0.86, 0.627, 0.141);
+        panel(g, paint, x, h + 0.38, z - 0.4, 0.82, 0.23, 0.18);
+        panel(g, cream, x, h - 0.038, z - 0.125, 0.817, 0.076, 0.419);
+    }
+}
+function benchHeight(i) {
+    return i >= 2 ? 0.91 : 0.772;
+}
+function board(rig, team) {
+    team.forEach(({ actor, id }, i) => sit(actor, id, rig, seat(i)[0], benchHeight(i), seat(i)[1]));
+}
+function orbit(cam, at, az, tilt, d) {
+    const h = clamp(tilt, 0.15, 1.3);
+    cam.position
+        .set(sin(az) * cos(h), sin(h), cos(az) * cos(h))
+        .multiplyScalar(d * (cam.aspect < 0.84 ? 1.37 : 1))
+        .add(at);
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+}
+function ocean() {
+    const s = stage(0x117f9c, 0.044),
+        { land, rig, scene } = s;
+    box(land, 0xe1c188, 0, -0.35, 40, 95, 0.6, 180);
+    for (let j = 0; j < 112; j++) {
+        const x = (j % 2 ? 1 : -1) * (7 + 11 * abs(sin(j * 4))),
+            z = j - 10;
+        part(land, "gem", 0x387888, x, 0.15, z, 2, 0.8 + sin(j) * 0.5, 1.7);
+        for (let i = -2; i <= 2; i++)
+            rod(
+                land,
+                [0xfe7561, 0xf8b669, 0xc08bde][j % 3],
+                [x, 0.4, z],
+                [x + i * 0.35, 1.8 + 0.7 * cos(i + j), z + sin(i)],
+                0.12,
+            );
+    }
+    const fish = Array.from({ length: 25 }, (_, i) => {
+        const f = group(scene);
+        ball(f, colors[i % 4], 0, 0, 0, 0.58, 0.32, 0.21);
+        cone(f, colors[i % 4], -0.56, 0, 0, 0.31, 0.46).rotation.z = -PI / 2;
+        for (const b of [-1, 1]) ball(f, ink, 0.32, 0.07, b * 0.16, 0.057);
+        instanceParts(f);
+        return f;
+    });
+    cabin(rig, gold);
+    ball(rig, gold, 0, 0.05, 0, 1.73, 0.24, 2.61);
+    for (const b of [-1, 1]) {
+        ball(rig, gold, b * 1.47, 0.39, 0, 0.37, 0.55, 2.32);
+        ring(rig, cream, b * 1.47, 0.42, -2.15, 0.351, 0.092);
+        ball(rig, ink, b * 1.47, 0.42, -2.12, 0.324, 0.32, 0.17);
+        ball(rig, red, b * 1.47, 0.42, -2.29, 0.094, 0.25, 0.046);
+        ball(rig, red, b * 1.47, 0.42, -2.29, 0.25, 0.094, 0.046);
+    }
+    ball(rig, gold, 0, 0.5, 1.99, 1.53, 0.6, 0.65);
+    ball(rig, gold, 0, 0.47, -1.9, 1.4, 0.46, 0.47);
+    for (let i = -1; i <= 1; i++) ball(rig, cream, i, 0.63, 2.56 - 0.15 * i * i, 0.2);
+    const glass = new T.Mesh(
+        new T.SphereGeometry(1, 24, 14, 0, tau, 0, PI / 2),
+        new T.MeshPhongMaterial({ color: 0x8feaff, opacity: 0.221, transparent: true, depthWrite: false }),
+    );
+    glass.scale.set(1.97, 2.35, 2.79);
+    glass.position.y = 0.72;
+    rig.add(glass);
+    const crown = ring(rig, gold, 0, 0.72, 0, 1.89, 0.079);
+    crown.rotation.x = PI / 2;
+    crown.scale.y = 1.419;
+    for (const b of [-1, 1]) {
+        for (const z of [-1, 0, 1]) drum(rig, ink, b * 1.756, 0.456, z, 0.19, 0.107).rotation.z = PI / 2;
+        panel(rig, ink, b * 0.71, 0.63, -2.27, 0.73, 0.22, 0.14);
+        for (let i = 0; i < 4; i++) panel(rig, blue, b * (0.46 + 0.156 * i), 0.65, -2.35, 0.054, 0.14, 0.045);
+        panel(rig, red, b * 1.57, 0.88, -1.63, 0.15, 0.82, 0.57).rotation.x = -0.39;
+    }
+    rod(rig, gold, [0, 0.41, -2], [0, 2.47, -2], 0.121);
+    rod(rig, cream, [0, 2.47, -2], [0, 2.47, -1.56], 0.15);
+    marker(rig, 0, 2.47, -1.54, 0.194, blue);
+    const bubbles = group(rig);
+    for (let j = 0; j < 32; j++)
+        ball(
+            bubbles,
+            0xa8f7ff,
+            (j % 2 ? 1 : -1) * (1.61 + 0.28 * sin(j)),
+            0.51 + j * 0.097,
+            -2.64 - j * 0.11,
+            0.041 + (j % 4) * 0.015,
+        );
+    instanceParts(bubbles);
+    const hoops = Array.from({ length: 8 }, (_, i) =>
+        ring(scene, cream, 2.7 * sin(i * 2), 3.8 + 1.8 * sin(i), 10 + i * 10, 3.54, 0.16),
+    );
+    let z, x, y, count;
+    return {
+        ...s,
+        start(team) {
+            board(rig, team);
+            x = z = count = 0;
+            y = 3;
+            hoops.forEach((h) => (h.visible = true));
+        },
+        frame(o) {
+            bubbles.position.y = 0.31 * sin(o.t * 5);
+            z += o.dt * 3.6;
+            x = clamp(x - o.x * o.dt * 5, -4, 4);
+            y = clamp(y + o.y * o.dt * 5, 0.87, 7.2);
+            rig.position.set(x, y, z);
+            rig.rotation.z = o.x * 0.091;
+            for (const h of hoops)
+                if (h.visible && abs(h.position.z - z) < 1) {
+                    if (h.position.distanceTo(vec(x, y + 0.77, z)) < 1.93) count++;
+                    h.visible = false;
+                }
+            fish.forEach((f, i) => {
+                const a = o.t * 0.6 + i;
+                f.position.set(9 * sin(a), 2 + 1.8 * sin(a * 2) + (i % 5), 4 * i);
+                f.rotation.y = cos(a) > 0 ? 0 : PI;
+                f.visible = abs(f.position.z - z) > 3.7 || abs(f.position.x - x) > 3;
+            });
+            o.look(rig, 9.14, 0.45);
+            return ["左右转向，上浮下潜穿过光环", "穿过 " + count + " 个光环", z > 88];
+        },
+    };
+}
+function slide(ice) {
+    const s = stage(ice ? 0xc3def7 : 0x88d9f0, 0.013),
+        { land, rig } = s;
+    const track = new T.CatmullRomCurve3(
+        (ice
+            ? [
+                  [0, 28, 0],
+                  [-2, 25, 21],
+                  [14, 19, 38],
+                  [32, 18, 34],
+                  [38, 17, 16],
+                  [19, 10, 8],
+                  [12, 7, -12],
+                  [25, 2, -25],
+                  [45, 1, -27],
+              ]
+            : [
+                  [0, 26, 0],
+                  [0, 26, 17],
+                  [9, 16, 36],
+                  [34, 12, 48],
+                  [54, 11, 32],
+                  [54, 10, 5],
+                  [40, 2, -17],
+                  [13, 1, -24],
+                  [-16, 1, -24],
+              ]
+        ).map((a) => vec(...a)),
+    );
+    const at = (f, lane) => {
+        const p = track.getPointAt(f),
+            v = track.getTangentAt(f),
+            a = Math.atan2(v.x, v.z);
+        p.x += lane * cos(a);
+        p.z -= lane * sin(a);
+        return { p, a, h: -Math.asin(v.y) };
+    };
+    box(land, ice ? 0xdeefff : 0x47bed1, 20, -0.6, 10, 380, 1, 380);
+    // Adjacent sections share edge vertices so tight bends have no cracks.
+    const path = [],
+        faces = [];
+    for (let i = 0; i < 172; i++) {
+        const f = i / 171,
+            { p } = at(f, 0),
+            k = i * 4;
+        for (const lane of [-4.62, -4.46, 4.46, 4.62]) {
+            const q = at(f, lane).p;
+            path.push(q.x, q.y + (abs(lane) > 4.5 ? 1.17 : 0), q.z);
+        }
+        if (i) for (let j = k; j < k + 3; j++) faces.push(j - 4, j, j + 1, j - 4, j + 1, j - 3);
+        if (i % 9 === 0) drum(land, cream, p.x, p.y * 0.5 - 0.24, p.z, 0.51, p.y);
+        if (i < 171 && i % 3 === 0)
+            for (const side of [-1, 1]) {
+                const a = at(f, side * 4.62).p,
+                    b = at((i + 3) / 171, side * 4.62).p;
+                rod(
+                    land,
+                    ice ? 0x88b4ec : colors[Math.floor(i / 9) % 4],
+                    [a.x, a.y + 1.17, a.z],
+                    [b.x, b.y + 1.17, b.z],
+                    0.167,
+                );
+            }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(path, 3));
+    geo.setIndex(faces);
+    geo.computeVertexNormals();
+    land.add(new T.Mesh(geo, new T.MeshStandardMaterial({ color: ice ? 0xd3faff : 0x29cdea, side: T.DoubleSide })));
+    for (let j = 0; j < 39; j++) {
+        const x = 24 + 63 * cos(j * 2.4),
+            z = 8 + 60 * sin(j * 2.4);
+        if (ice) {
+            const h = 24 + 21 * sin(j);
+            cone(land, 0x678bb0, x, h * 0.5, z, 12, h);
+            cone(land, 0xffffff, x, h * 0.86, z, 4.1, h * 0.31);
+        } else palm(land, x, z, 9 + 6 * sin(j));
+    }
+    cabin(rig, red);
+    for (const side of [-1, 1]) {
+        if (ice) box(rig, ink, side * 0.97, 0.055, 0, 0.18, 0.14, 4.1);
+        else ball(rig, gold, side * 1.39, 0.43, 0, 0.45, 0.45, 2.44);
+    }
+    const flags = Array.from({ length: 10 }, (_, i) => {
+        const { p } = at(0.09 + i * 0.09, 2.12 * sin(2 * i));
+        return part(s.scene, "gem", ice ? 0x6266fc : 0xffae16, p.x, p.y + 1.06, p.z, 0.51, 0.84, 0.51);
+    });
+    flume(ice, at, land, rig);
+    const spray = group(rig);
+    for (let j = 0; j < 48; j++)
+        ball(
+            spray,
+            0xe7ffff,
+            (j % 2 ? 1 : -1) * (1.7 + 0.43 * sin(3 * j)),
+            0.41 + 0.31 * sin(j),
+            -1.86 + 0.99 * cos(j),
+            0.099,
+            0.067,
+            0.133,
+        );
+    instanceParts(spray);
+    let f, lane, n;
+    return {
+        ...s,
+        start(team) {
+            board(rig, team);
+            f = lane = n = 0;
+            flags.forEach((b) => (b.visible = true));
+        },
+        frame(o) {
+            f = Math.min(1, f + o.dt * (0.035 + Math.max(0, rig.rotation.x) * 0.093 + o.y * 0.012));
+            lane = clamp(lane - o.x * o.dt * 5.4, -2.37, 2.37);
+            const { p, a, h } = at(f, lane);
+            rig.position.copy(p);
+            rig.rotation.set(h, a, 0, "YXZ");
+            flags.forEach((b, i) => {
+                b.rotation.y = o.t * 3;
+                if (b.visible && abs(0.09 + i * 0.09 - f) < 0.012 && b.position.distanceToSquared(p) < 4.1) {
+                    n++;
+                    b.visible = false;
+                }
+            });
+            spray.position.y = 0.12 * sin(o.t * 10);
+            spray.scale.z = 0.91 + 0.14 * sin(o.t * 15);
+            o.look(rig, 8.9, 0.43 + Math.max(0, h));
+            return ["左右转弯，向前加速", "碰到 " + n + " 颗水晶", f >= 1];
+        },
+    };
+}
+function treasure() {
+    const s = stage(0x97e0ef, 0.012),
+        { land, rig } = s;
+    drum(land, 0x30bcca, 0, -0.55, 0, 115, 0.7);
+    drum(land, 0xfadd9e, 0, -0.17, 0, 17, 0.32);
+    for (let i = 0; i < 14; i++) palm(land, 15 * sin(i * 2.4), 15 * cos(i * 2.4), 4 + (i % 3));
+    const wreck = group(land, -5, 0, -20);
+    ship(wreck);
+    instanceParts(wreck);
+    for (let i = 0; i < 98; i++) {
+        const a = i * 0.87,
+            r = 3 + abs(sin(i * 5)) * 10;
+        ball(land, i % 3 ? 0xeac482 : 0xffefc0, r * sin(a), -0.01, r * cos(a), 0.25, 0.017, 0.127);
+        if (!(i % 4)) part(land, "gem", 0xbba880, 13 * sin(a), 0.31, 13 * cos(a), 0.87, 0.86, 0.79);
+    }
+    for (const side of [-1, 1]) {
+        const x = side * 11.7;
+        for (let j = 0; j < 5; j++) ball(land, 0x7ea64e, x + 0.36 * sin(j), 0.25, j * 0.61, 0.54, 0.59, 0.55);
+    }
+    for (let j = 0; j < 24; j++) {
+        const x = 10.88 * sin(j * 2.4),
+            z = 10.88 * cos(j * 2.4);
+        for (let k = 0; k < 5; k++)
+            ball(
+                land,
+                j % 2 ? 0xed6237 : 0xff9a32,
+                x + 0.127 * sin((k * tau) / 5),
+                0.066,
+                z + 0.127 * cos((k * tau) / 5),
+                0.068,
+                0.067,
+                0.23,
+            ).rotation.y = (k * tau) / 5;
+    }
+    for (const b of [-1, 1])
+        for (const h of [-1, 1]) {
+            for (let j = 1; j <= 8; j++) {
+                const a = j / 9;
+                ball(land, 0xcc985a, b * 6.5 * a + 0.37 * cos(j), 0.016, h * 6.32 * a, 0.14, 0.024, 0.21).rotation.y =
+                    b * h * 0.78;
+            }
+        }
+    const lids = [
+        [-8, -5],
+        [6, -6],
+        [8, 6],
+        [-7, 7],
+    ].map(([x, z]) => ({ x, z, lid: chest(land, x, z) }));
+    let n;
+    return {
+        ...s,
+        start(team) {
+            n = 0;
+            lids.forEach((k) => (k.lid.rotation.x = 0));
+            rig.position.set(0, 0, 0);
+            team.forEach(({ actor }, i) => {
+                rig.add(actor.root);
+                actor.root.position.set(((i % 2) - 0.5) * 1.15, 0, Math.floor(i / 2) * 1.34);
+                actor.root.rotation.set(0, PI, 0);
+            });
+        },
+        walk: true,
+        frame(o) {
+            const p = rig.position;
+            if (abs(o.x) + abs(o.y) > 0.02) for (const a of rig.children) a.rotation.y = Math.atan2(o.x, -o.y);
+            for (const k of ["x", "z"]) {
+                const v = p[k];
+                p[k] += o.dt * 5.4 * (k === "x" ? o.x : -o.y);
+                if (
+                    hypot(p.x, p.z) > 11.65 ||
+                    lids.some((q) => abs(p.x - q.x) < 1.95 && p.z - q.z < 1.3 && p.z - q.z > -2.64)
+                )
+                    p[k] = v;
+            }
+            let nearest = Infinity;
+            for (const b of lids)
+                if (!b.lid.rotation.x) {
+                    const dist = hypot(b.x - p.x, b.z - p.z);
+                    if (dist < 3.35) {
+                        n++;
+                        b.lid.rotation.x = -1.28;
+                    } else nearest = Math.min(nearest, dist);
+                }
+            orbit(o.camera, vec(p.x, 0.42, p.z), 0, 0.89, 16 * o.zoom);
+            return [
+                "走到宝箱旁边，和家人一起打开它",
+                "宝箱 " + n + " / 4" + (n < 4 && isFinite(nearest) ? " · 最近 " + Math.ceil(nearest) + " 米" : ""),
+                n === 4,
+            ];
+        },
+    };
+}
+function animal(parent, species) {
+    const g = group(parent),
+        long = species === 0,
+        elephant = species === 1;
+    const c = long ? 0xf0ae3d : elephant ? 0x8399b2 : 0xfff6da;
+    const h = long ? 4.3 : elephant ? 2 : 1.72;
+    ball(g, c, 0, 1.23, 0, 0.61, 0.72, 1.09);
+    for (const b of [-1, 1]) {
+        for (const k of [-1, 1]) {
+            drum(g, c, b * 0.39, 0.61, k * 0.66, elephant ? 0.214 : 0.123, 1.21);
+            drum(g, ink, b * 0.39, 0.105, k * 0.66, elephant ? 0.22 : 0.127, 0.2);
+        }
+        ball(
+            g,
+            c,
+            b * (elephant ? 0.76 : 0.37),
+            h + 0.32,
+            1.02,
+            elephant ? 0.56 : 0.19,
+            elephant ? 0.67 : 0.29,
+            0.13,
+        ).rotation.z = -b * 0.57;
+        ball(g, ink, b * 0.302, h + 0.08, 1.51, 0.072);
+        if (long) {
+            rod(g, wood, [b * 0.15, h + 0.23, 1.1], [b * 0.22, h + 0.67, 1.15], 0.055);
+            ball(g, wood, b * 0.22, h + 0.68, 1.15, 0.088);
+            for (let i = 0; i < 5; i++) ball(g, wood, b * 0.212, 2 + i * 0.44, 0.79 + i * 0.043, 0.081, 0.12, 0.12);
+        }
+    }
+    if (long) rod(g, c, [0, 1.5, 0.75], [0, h, 1.03], 0.24);
+    if (elephant) {
+        rod(g, c, [0, h, 1.48], [0, 0.97, 1.82], 0.19);
+        rod(g, c, [0, 0.97, 1.82], [0, 1.19, 2.28], 0.173);
+    } else {
+        ball(g, long ? cream : ink, 0, h - 0.1, 1.63, 0.32, 0.21, 0.29);
+        for (let i = -3; i <= 3; i++) {
+            if (long) ball(g, wood, 0.55, 1.21 + 0.22 * sin(i * 4), i * 0.21, 0.11, 0.19, 0.1);
+            else ball(g, ink, 0, 1.27, i * 0.273, 0.626 - 0.023 * i * i, 0.738 - 0.026 * i * i, 0.069);
+        }
+    }
+    ball(g, c, 0, h, 1.22, 0.47, 0.45, 0.48);
+    instanceParts(g);
+    return g;
+}
+function safari() {
+    const s = stage(0xffdfae, 0.01),
+        { land, rig } = s;
+    box(land, 0xcdbf69, 0, -0.12, 45, 260, 0.2, 240);
+    box(land, 0xe8ba72, 0, 0, 45, 7, 0.05, 126);
+    for (let i = 0; i < 72; i++) {
+        const x = (i % 2 ? 1 : -1) * (12 + 23 * abs(sin(i * 3))),
+            z = i * 1.66 - 12;
+        drum(land, wood, x, 2.8, z, 0.25, 5.6);
+        ball(land, i % 2 ? 0x809535 : 0x7a9e46, x, 5.45, z, 3.23, 1.43, 2.73);
+        part(land, "gem", 0x8b8559, x, 0.18, z, 1.67, 1.12, 1.3);
+    }
+    const herd = Array.from({ length: 9 }, (_, i) => animal(s.scene, i % 3));
+    cabin(rig, 0x548a53);
+    box(rig, 0x598447, 0, 0.65, 1.96, 2.8, 0.78, 0.79);
+    for (const b of [-1, 1])
+        for (const k of [-1, 1]) drum(rig, ink, b * 1.45, 0.21, k * 1.2, 0.445, 0.32).rotation.z = PI / 2;
+    contact(rig, -0.23, 5, 6);
+    for (const b of [-1, 1]) {
+        panel(rig, ink, b * 1.48, 0.32, 0, 0.32, 0.21, 1.9);
+        marker(rig, b * 0.91, 0.662, 2.38, 0.204, cream);
+        for (const z of [-1.38, 1.34]) rod(rig, ink, [1.34 * b, 0.58, z], [1.34 * b, 2.3, z], 0.044);
+        rod(rig, ink, [1.34 * b, 2.29, -1.4], [1.34 * b, 2.29, 1.39], 0.06);
+        for (const j of [-1, 0, 1]) panel(rig, cream, b * 1.49, 0.61, j * 0.48, 0.054, 0.44, 0.19).rotation.x = 0.38;
+    }
+    for (let j = -3; j < 4; j++) panel(rig, ink, j * 0.17, 0.63, 2.378, 0.091, 0.44, 0.059);
+    drum(rig, ink, 0, 0.82, -1.91, 0.51, 0.26).rotation.x = PI / 2;
+    drum(rig, cream, 0, 0.82, -2.04, 0.298, 0.046).rotation.x = PI / 2;
+    for (let j = 0; j < 180; j++) {
+        const x = (j % 2 ? 1 : -1) * (3.9 + 10 * abs(sin(j * 2.52)));
+        for (let b = -1; b <= 1; b++)
+            cone(
+                land,
+                j % 3 ? 0x89a442 : 0xe0ad3f,
+                x + b * 0.174,
+                0.23,
+                j * 0.52,
+                0.138,
+                0.53 + 0.31 * sin(j * 3),
+            ).rotation.z = -b * 0.37;
+    }
+    return {
+        ...s,
+        start(team) {
+            board(rig, team);
+        },
+        frame(o) {
+            const z = Math.min(90, o.t * 2.35),
+                i = Math.min(8, Math.floor(z / 10)),
+                side = i % 2 ? 1 : -1;
+            rig.position.set(0, 0.27, z);
+            herd.forEach((g, j) => {
+                const b = j % 2 ? 1 : -1;
+                g.position.set(b * (6.45 + 0.54 * cos(o.t + j)), 0, 5 + j * 10 + 1.71 * sin(0.66 * o.t + j));
+                g.rotation.y = -b * 1.07 + 0.23 * sin(o.t + j);
+            });
+            const focus = vec(o.view ? 0 : side * 2.8, 1.56, o.view ? z : z + (5 + i * 10 - z) * 0.52);
+            orbit(
+                o.camera,
+                focus,
+                o.yaw + (o.view ? 0.31 : side * 0.54 + PI),
+                o.pitch + 0.083,
+                o.zoom * (o.view ? 8 : 14.2),
+            );
+            return ["拖动看动物，拉近观察花纹", ["长颈鹿", "大象", "斑马"][i % 3] + " · " + (i + 1) + " / 9", z >= 90];
+        },
+    };
+}
+function buggy(parent, i, round) {
+    const g = group(parent),
+        c = colors[i];
+    if (round) {
+        ring(g, ink, 0, 0.32, 0, 0.96, 0.19).rotation.x = PI / 2;
+        drum(g, c, 0, 0.39, 0, 0.99, 0.251);
+        rod(g, ink, [0, 0.48, -0.74], [0, 2.3, -0.74], 0.028);
+        ball(g, c, 0, 2.31, -0.74, 0.145);
+    } else {
+        box(g, ink, 0, 0.24, 0, 1.16, 0.22, 1.92);
+        box(g, c, 0, 0.402, 1.01, 1.24, 0.433, 0.438);
+        box(g, c, 0, 0.61, -0.83, 1.61, 0.16, 0.42);
+        for (const b of [-1, 1])
+            for (const k of [-1, 1]) {
+                drum(g, ink, b * 0.688, 0.27, k * 0.655, 0.264, 0.24).rotation.z = PI / 2;
+                drum(g, cream, b * 0.812, 0.27, k * 0.655, 0.13, 0.04).rotation.z = PI / 2;
+            }
+    }
+    panel(g, c, 0, 0.717, -0.116, 0.76, 0.55, 0.407);
+    panel(g, ink, 0, 0.995, -0.124, 0.74, 0.122, 0.408);
+    ring(g, ink, 0, 1.298, 0.616, 0.151, 0.032).rotation.x = -0.64;
+    trimKart(g, c, round);
+    instanceParts(g);
+    return g;
+}
+function motors(round) {
+    const s = stage(0xa0d7ef, 0.013),
+        { land } = s;
+    const riders = colors.map((_, i) => ({ g: buggy(s.scene, i, round), v: vec(), speed: 0, i }));
+    const radius = round ? 12 : 27;
+    drum(land, round ? 0x24395f : 0x8abd66, 0, -0.18, 0, 120, 0.32);
+    if (!round) drum(land, 0x3b7464, 0, 0.02, 0, 19, 0.068);
+    for (let j = 0; j < 128; j++) {
+        const a = (tau * j) / 128;
+        const section = (r, y, w, h, d, c) => {
+            box(land, c, r * sin(a), y, r * cos(a), w, h, d).rotation.y = a;
+        };
+        if (!round) {
+            section(radius, 0, 1.64, 0.07, 13, 0x59606c);
+            if (j % 2) section(radius, 0.045, 1, 0.02, 0.12, cream);
+            section(radius - 6.74, 0.29, 1.12, 0.59, 0.46, j % 2 ? red : cream);
+            if (!(j % 5)) pine(land, 16 * sin(a), 16 * cos(a), 5.6);
+        } else if (j % 4 === 0) section(6, 0.006, 0.49, 0.021, 0.47, colors[j % 3]);
+        section(round ? 12.3 : 33.74, 0.37, round ? 0.68 : 1.77, 0.78, 0.46, round ? colors[j % 4] : j % 2 ? red : cream);
+        if (j % 5 === 0) {
+            const r = round ? 14 : 37;
+            drum(land, ink, r * sin(a), 2.35, r * cos(a), 0.119, 4.69);
+            ball(land, colors[j % 4], r * sin(a), 4.82, r * cos(a), 0.48);
+        }
+    }
+    if (!round)
+        for (let i = 0; i < 16; i++)
+            for (let j = 0; j < 2; j++)
+                box(land, (i + j) % 2 ? cream : ink, 0.41 + j * 0.78, 0.059, 21.1 + i * 0.78, 0.78, 0.02, 0.78);
+    stands(land, round);
+    let cars, hits;
+    function bump(a, b) {
+        const n = a.g.position.clone().sub(b.g.position),
+            d = n.length(),
+            space = round ? 2.34 : 2.83;
+        if (d >= space) return;
+        if (!d) n.set(1, 0, 0);
+        else n.divideScalar(d);
+        const inward = a.v.clone().sub(b.v).dot(n);
+        a.g.position.addScaledVector(n, (space - d) * 0.5);
+        b.g.position.addScaledVector(n, (d - space) * 0.5);
+        if (inward < 0) {
+            a.v.addScaledVector(n, -inward * 0.93);
+            b.v.addScaledVector(n, inward * 0.93);
+            if (round && !a.i && inward < -1.8) hits++;
+        }
+    }
+    return {
+        ...s,
+        start(team) {
+            hits = 0;
+            cars = riders.slice(0, team.length);
+            riders.forEach(({ g }, i) => (g.visible = i < team.length));
+            cars.forEach((r, i) => {
+                const a = (i * PI) / 2;
+                r.g.position.set(round ? 6 * sin(a) : 0, round ? 0 : 0.045, round ? 6 * cos(a) : 22.5 + 3 * i);
+                r.g.rotation.y = round ? a + PI : PI / 2;
+                r.v.set(0, 0, 0);
+                r.speed = 0;
+                r.angle = 0;
+                sit(team[i].actor, team[i].id, r.g, 0, 1.056, 0);
+            });
+        },
+        frame(o) {
+            const dt = o.dt;
+            for (const r of cars) {
+                const { g, v, i } = r,
+                    p = g.position;
+                if (round) {
+                    if (i) {
+                        const target = cars[0].g.position;
+                        const a = Math.atan2(target.x - p.x, target.z - p.z) + 0.88 * sin(o.t * 1.3 + i);
+                        g.rotation.y += Math.atan2(sin(a - g.rotation.y), cos(a - g.rotation.y)) * dt * 2.5;
+                    } else g.rotation.y -= o.x * dt * 2.72;
+                    const speed = i ? 4.7 : 9 * o.y;
+                    v.lerp(vec(sin(g.rotation.y) * speed, 0, cos(g.rotation.y) * speed), 1 - Math.exp(-dt * 2.23));
+                } else {
+                    const a = Math.atan2(p.x, p.z),
+                        lane = p.length();
+                    r.speed = damp(r.speed, i ? 12.43 + 1.13 * i : 11.3 + o.y * 6, 2.4, dt);
+                    const turn = i ? (22.5 + 3 * i - lane) * 1.8 : -o.x * 6;
+                    v.set(cos(a) * r.speed + sin(a) * turn, 0, -sin(a) * r.speed + cos(a) * turn);
+                    g.rotation.y = Math.atan2(v.x, v.z);
+                    r.angle += (r.speed * dt) / lane;
+                }
+                p.addScaledVector(v, dt);
+            }
+            for (let j = 0; j < 4; j++) {
+                for (const a of cars) for (const b of cars) if (a.i < b.i) bump(a, b);
+                for (const { g, v } of cars) {
+                    const p = g.position,
+                        r = hypot(p.x, p.z),
+                        d = clamp(r, round ? 0 : 22, round ? 10.8 : 32);
+                    if (r !== d) {
+                        const n = vec(p.x / r, 0, p.z / r);
+                        p.addScaledVector(n, d - r);
+                        if (v.dot(n) * (r - d) > 0) v.addScaledVector(n, -1.82 * v.dot(n));
+                    }
+                }
+            }
+            const first = cars[0];
+            if (round) {
+                orbit(
+                    o.camera,
+                    first.g.position.clone().multiplyScalar(o.view ? 1 : 0.86),
+                    o.view ? first.g.rotation.y : first.g.rotation.y + PI + o.yaw,
+                    o.view ? 0.41 : 0.75,
+                    o.view ? 10 : 14,
+                );
+                return [
+                    "前后驾驶，左右转向，碰到家人会弹开",
+                    "碰了 " + hits + " 次 · " + Math.max(0, 45 - Math.floor(o.t)) + " 秒",
+                    o.t >= 45,
+                ];
+            }
+            o.look(first.g, 7.15, 0.37);
+            return [
+                "左右换道，向前加速，向后减速",
+                "第 " + Math.min(2, 1 + Math.floor(first.angle / tau)) + " 圈 / 2",
+                first.angle >= 2 * tau,
+            ];
+        },
+    };
+}
+
+function stars(g) {
+    const pts = [];
+    for (let i = 0; i < 1300; i++) {
+        const a = i * 2.39996,
+            h = i / 1300,
+            r = 160 * Math.sqrt(1 - h * h);
+        pts.push(r * sin(a), 160 * h, r * cos(a));
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+    g.add(new T.Points(geo, new T.PointsMaterial({ color: 0xd8edf9, size: 0.413, fog: false })));
+}
+function skyscraper(g, x, z, h, c) {
+    drum(g, ink, x, h / 2, z, 1.6, h);
+    for (let i = 0; i < h; i += 2.36) drum(g, c, x, i, z, 1.67, 0.27);
+    cone(g, cream, x, h + 1.6, z, 1.68, 3.2);
+    ball(g, c, x, h + 3.2, z, 0.25);
+}
+function space(moon) {
+    const s = stage(moon ? 0x070c21 : 0x242054, moon ? 0.004 : 0.013),
+        { rig, land } = s;
+    stars(land);
+    cabin(rig, cream);
+    const stations = [];
+    let n, speed;
+    if (moon) {
+        drum(land, 0x878894, 0, -0.25, 0, 96, 0.5);
+        const earth = ball(land, 0x2875d6, -11, 23, 85, 11);
+        contact(rig, -0.41, 5.42, 6.37);
+        panel(rig, cream, 0, 0.43, 1.98, 2.96, 0.54, 0.71);
+        panel(rig, 0x52576a, 0, 0.55, -1.89, 2.95, 0.66, 0.42);
+        for (let i = -1; i <= 1; i++) panel(rig, blue, i * 0.33, 0.66, -2.109, 0.242, 0.098, 0.024);
+        for (const b of [-1, 1]) {
+            marker(rig, b * 0.884, 0.58, 2.356, 0.191, 0x62c7ee);
+            panel(rig, gold, b * 1.01, 0.57, -2.12, 0.542, 0.27, 0.067);
+            for (let j = -1; j <= 1; j++) {
+                panel(rig, ink, 1.43 * b, 0.635, 1.36 * j, 0.62, 0.181, 1.073);
+                rod(rig, gold, [b * 1.64, 0.15, j * 1.38], [b * 1.68, 0.57, j * 1.38 + 0.29], 0.082);
+            }
+        }
+        drum(rig, 0xd4dbe8, -1.1, 1.62, -1.55, 0.065, 2.38);
+        ball(rig, cream, -1.1, 2.72, -1.55, 0.582, 0.122, 0.48).rotation.z = 0.57;
+        rod(rig, ink, [-1.1, 2.72, -1.55], [-1.3, 3.06, -1.55], 0.038);
+        ball(rig, gold, -1.3, 3.06, -1.55, 0.09);
+        if (typeof document.createElementNS === "function") {
+            new T.TextureLoader().load("images/textures/2k_earth_daymap.jpg", (tex) => {
+                tex.encoding = T.sRGBEncoding;
+                earth.material = new T.MeshBasicMaterial({ map: tex, fog: false });
+            });
+        }
+        for (let i = 0; i < 84; i++) {
+            const a = i * 2.39996,
+                r = 31 + 19 * abs(sin(i * 3.41));
+            part(
+                land,
+                "gem",
+                i % 2 ? 0x585970 : 0x6d7081,
+                r * sin(a),
+                0,
+                r * cos(a),
+                3.4,
+                1.32 + 2.65 * sin(i) ** 2,
+                3.75,
+            );
+        }
+        for (let i = 0; i < 32; i++) {
+            const r = 4 + i * 0.72,
+                a = i * 3.78;
+            const radius = 0.48 + 1.19 * sin(i * 3.36) ** 2,
+                x = r * cos(a),
+                z = r * sin(a);
+            drum(land, 0x676879, x, 0.002, z, radius, 0.015);
+            for (let j = 0; j < 12; j++) {
+                const b = (tau * j) / 12;
+                part(
+                    land,
+                    "gem",
+                    j % 2 ? 0xa6a7b6 : 0xb4b2ba,
+                    x + radius * sin(b),
+                    0.015,
+                    z + radius * cos(b),
+                    0.235 * radius,
+                    0.124,
+                    0.257 * radius,
+                );
+            }
+        }
+        for (let j = 0; j < 230; j++) {
+            const x = 23 * sin(j * 3.2),
+                z = 23 * cos(j * 1.47);
+            part(land, "gem", j % 2 ? 0x575768 : 0xbdbbc3, x, 0.022, z, 0.077, 0.073, 0.122);
+        }
+        for (let i = 0; i < 4; i++) {
+            const x = [0, -14, -7, 13][i],
+                z = [12, 5, -12, -6][i];
+            const m = group(s.scene, x, 0, z);
+            for (let j = -1; j <= 1; j++) part(m, "gem", 0xffae4d, j * 0.55, 0.42, 0, 0.389, 0.58, 0.43);
+            ring(m, 0xffcd64, 0, 1.53, 0, 1.45, 0.072);
+            instanceParts(m);
+            stations.push(m);
+        }
+        for (const b of [-1, 1])
+            for (let j = -1; j <= 1; j++) {
+                drum(rig, ink, b * 1.44, 0.06, j * 1.38, 0.486, 0.42).rotation.z = PI / 2;
+                drum(rig, cream, b * 1.66, 0.06, j * 1.38, 0.286, 0.03).rotation.z = PI / 2;
+            }
+        rod(rig, cream, [1.18, 0, -1.7], [1.18, 2.65, -1.7], 0.044);
+        ball(rig, 0x73dcfa, 1.18, 2.68, -1.7, 0.149);
+    } else {
+        box(land, 0x19183a, 0, -0.34, 65, 240, 0.6, 375);
+        for (let j = 0; j < 85; j++) {
+            const x = (j % 2 ? 1 : -1) * (12 + abs(sin(j) * 21));
+            skyscraper(land, x, j * 2.85 - 24, 10 + abs(sin(j * 8)) * 23, j % 3 ? 0x31d6e9 : 0xed81ce);
+        }
+        for (let i = 0; i < 10; i++)
+            stations.push(
+                ring(s.scene, i % 2 ? 0x58edff : 0xfc79cc, 3 * sin(i * 3.7), 8 + 3 * cos(i), 14 + 16 * i, 4, 0.23),
+            );
+        ball(rig, blue, 0, 0.063, 0, 1.6, 0.2, 2.88);
+        ball(rig, cream, 0, 0.472, 2.19, 1.42, 0.45, 0.835);
+        panel(rig, ink, 0, 0.575, -1.89, 2.68, 0.66, 0.392);
+        for (let j = -4; j <= 4; j++) panel(rig, blue, j * 0.22, 0.632, -2.107, 0.091, 0.167, 0.056);
+        for (let j = 0; j < 84; j++) {
+            const z = j * 2.44 - 25;
+            box(land, 0x495c9f, 0, 0.004, z, 13, 0.04, 2.33);
+            for (const b of [-1, 1]) box(land, j % 4 === 0 ? 0xff5ecd : 0x5bdde6, b * 6.1, 0.062, z, 0.14, 0.107, 2.45);
+        }
+        for (const b of [-1, 1]) {
+            ball(rig, cream, b * 1.52, 0.31, -0.73, 1.66, 0.18, 1.1);
+            panel(rig, 0xff8c55, b * 2.63, 0.67, -1.19, 0.14, 1.12, 0.82).rotation.z = -b * 0.48;
+            drum(rig, ink, b * 1.75, 0.34, -2.57, 0.392, 0.55).rotation.x = PI / 2;
+            ring(rig, blue, b * 1.75, 0.34, -2.874, 0.334, 0.07);
+            ball(rig, 0x9dffff, b * 1.75, 0.34, -2.89, 0.194, 0.194, 0.42);
+            ball(rig, blue, b * 1.75, 0.35, -1.64, 0.32, 0.32, 1.19);
+        }
+    }
+    return {
+        ...s,
+        start(team) {
+            board(rig, team);
+            n = speed = 0;
+            rig.position.set(0, moon ? 0.44 : 9, 0);
+            rig.rotation.set(0, 0, 0);
+            stations.forEach((m) => (m.visible = true));
+        },
+        frame(o) {
+            const p = rig.position;
+            if (moon) {
+                rig.rotation.y -= o.x * o.dt * 1.78;
+                speed = damp(speed, o.y * 8, 3.8, o.dt);
+                p.x += sin(rig.rotation.y) * speed * o.dt;
+                p.z += cos(rig.rotation.y) * speed * o.dt;
+                const d = hypot(p.x, p.z);
+                if (d > 23) {
+                    p.x *= 23 / d;
+                    p.z *= 23 / d;
+                }
+                let next = Infinity,
+                    turn = 0;
+                for (const m of stations)
+                    if (m.visible) {
+                        m.rotation.y += o.dt;
+                        const dx = m.position.x - p.x,
+                            dz = m.position.z - p.z,
+                            gap = hypot(dx, dz);
+                        if (gap < 3.52) {
+                            n++;
+                            m.visible = false;
+                        } else if (gap < next) {
+                            next = gap;
+                            const a = Math.atan2(dx, dz) - rig.rotation.y;
+                            turn = Math.atan2(sin(a), cos(a));
+                        }
+                    }
+                o.look(rig, 9.68, 0.23);
+                const hint =
+                    n === 4
+                        ? "采样完成"
+                        : (abs(turn) < 0.32 ? "前进" : turn > 0 ? "左转" : "右转") + " " + Math.ceil(next) + " 米";
+                return ["驾驶月球车靠近金色岩石", "月岩 " + n + " / 4 · " + hint, n === 4];
+            }
+            p.z += o.dt * 6.42;
+            p.x = clamp(p.x - o.x * o.dt * 6, -6, 6);
+            p.y = clamp(p.y + o.y * o.dt * 6, 3, 14);
+            rig.rotation.z = o.x * 0.21;
+            for (const m of stations)
+                if (m.visible && m.position.z <= p.z) {
+                    if (m.position.distanceTo(p) < 3.14) n++;
+                    m.visible = false;
+                }
+            o.look(rig, 9.23, 0.28);
+            return ["上下左右驾驶飞船穿过星门", "穿过 " + n + " 道星门", p.z >= 169];
+        },
+    };
+}
+
+const builders = {
+    city: () => space(false),
+    moon: () => space(true),
+    safari,
+    ice: () => slide(true),
+    kart: () => motors(false),
+    bump: () => motors(true),
+    sub: ocean,
+    splash: () => slide(false),
+    hunt: treasure,
+};
+export function buildAdventure(id) {
+    const ride = builders[id]();
+    instanceParts(ride.land);
+    instanceParts(ride.rig);
+    return ride;
+}
+export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t, view) {
+    const look = (rig, d, h) =>
+        orbit(
+            camera,
+            rig.position.clone().add(vec(0, 1, 0)),
+            rig.rotation.y + yaw + (view ? 0.28 : PI),
+            view ? 0.55 : h + pitch - 0.33,
+            d * clamp(zoom, 0.9, 1.4),
+        );
+    const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, look });
+    team.forEach(({ actor }, i) =>
+        actor.animate(
+            t + i * 0.13,
+            Math.min(0.1, dt),
+            ride.walk ? Math.min(1, hypot(x, y)) : 0,
+            !ride.walk && !ride.standing,
+            0,
+            null,
+            0,
+            ride.walk || ride.standing ? "walk" : "trip",
+        ),
+    );
+    return status;
+}

@@ -7,14 +7,14 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=10">
+    <link rel="stylesheet" href="css/zootopia.css?v=11">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin>
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin fetchpriority="low">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=41"></script>
+    <script type="module" src="js/zootopia.js?v=42"></script>
 </head>
 <body>
     <main class="zoo">
@@ -102,8 +102,15 @@
         <section id="zoo-map-panel" class="zoo-panel" aria-labelledby="zoo-map-title" hidden>
             <button type="button" class="zoo-dismiss" aria-label="关闭地图">×</button>
             <h2 id="zoo-map-title">小镇地图</h2>
-            <nav class="trip-links">
+            <nav class="trip-links" id="shows"><button data-trip="fireworks">城堡烟花秀</button><button data-trip="parade">花车巡游</button></nav>
+            <nav class="trip-links" id="trip-routes" aria-label="全家自驾">
                 <button data-trip="garage">家庭汽车</button><button data-trip="camp">森林露营</button><button data-trip="dino">恐龙岛</button>
+                <button data-trip="cove">开去海盗岛</button><button data-trip="range">开去动物园</button><button data-trip="frost">开去冰雪山谷</button><button data-trip="future">开去未来城</button>
+            </nav>
+            <nav class="trip-links" id="quick-trails" aria-label="直接游玩">
+                <button data-trip="raft">激流勇进</button><button data-trip="sub">海底潜水艇</button><button data-trip="splash">水上乐园</button><button data-trip="hunt">海盗寻宝</button>
+                <button data-trip="safari">野生动物园</button><button data-trip="ice">冰雪滑道</button><button data-trip="kart">卡丁车</button><button data-trip="bump">碰碰车</button>
+                <button data-trip="city">未来城飞船</button><button data-trip="moon">月球探索</button>
             </nav>
             <canvas id="zoo-map-art" width="420" height="300" aria-label="标有设施和当前位置的小镇地图"></canvas>
             <p class="zoo-route-note">六个园区沿彩色步道可步行到达。沿湖岸都能钓鱼、潜水。开船请去云湾码头。</p>
@@ -147,7 +154,7 @@
             <div id="trip-pins"></div>
             <div id="trip-controls">
                 <div id="trip-dest"><button data-to="garage">车站</button><button data-to="camp">开去露营</button><button data-to="dino">开去恐龙岛</button></div>
-                <div><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-go"></button></div>
+                <div><button hidden id="trip-burst">放烟花</button><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-go"></button></div>
             </div>
             <section id="trip-panel" hidden class="zoo-panel">
                 <button id="trip-close" aria-label="关闭" class="trip-x">×</button>
@@ -162,15 +169,20 @@
                         <ellipse cx="216" cy="75" rx="56.5" ry="35.7"/>
                         <path d="M51 86H41V66H162"/>
                     </g>
-                    <g fill="#b94423" stroke="#fffbe0" stroke-width="1.5"><circle cx="42" cy="76" r="4"/><circle cx="51" cy="86" r="4"/><circle cx="178" cy="48" r="4"/><circle cx="270" cy="64" r="4"/></g>
+                    <g fill="#b94423" stroke="#fffbe0" stroke-width="1.5"><circle cx="42" cy="76" r="4"/><circle cx="51" cy="86" r="4"/><circle cx="178" cy="48" r="4"/><circle cx="270" cy="64" r="4"/><circle cx="260" cy="97" r="4"/><circle cx="244" cy="44" r="4"/><circle cx="193" cy="108" r="4"/><circle cx="168" cy="94" r="4"/></g>
                     <g font-size="12" font-weight="bold" fill="#164239"><text x="24" y="59">石桥小镇</text><text x="34" y="102">天际塔</text><text x="145" y="30">露营谷</text><text x="246" y="30">恐龙岛</text><text x="139" y="94">车站</text></g>
+                    <g fill="#183f50" font-size="11" font-weight="bold"><text x="251" y="121">海盗岛</text><text x="234" y="30">未来城</text><text x="146" y="116">动物园</text><text x="164" y="137">冰雪山谷</text></g>
                     <circle id="trip-marker" r="4.7" fill="#09385e" stroke="white" stroke-width="2"/>
                 </svg>
                 <strong>开车前往</strong>
-                <div class="trip-links"><button data-to="home">树屋</button><button data-to="tower">天际塔</button><button data-to="garage">车站</button><button data-to="camp">露营谷</button><button data-to="dino">恐龙岛</button></div>
+                <div class="trip-links"><button data-to="home">树屋</button><button data-to="tower">天际塔</button><button data-to="garage">车站</button><button data-to="camp">露营谷</button><button data-to="dino">恐龙岛</button><button data-to="cove">海盗岛</button><button data-to="range">动物园</button><button data-to="frost">冰雪山谷</button><button data-to="future">未来城</button></div>
                 <strong>森林露营 · 点选直达</strong><div class="trip-links" id="trip-camp"></div>
                 <strong>恐龙岛 · 点选直达</strong><div class="trip-links" id="trip-dino"></div>
-                <button id="trip-leave">开回风铃树屋</button>
+                <strong>海盗岛 · 点选直达</strong><div class="trip-links" id="trip-cove"></div>
+                <strong>野生动物园</strong><div class="trip-links" id="trip-range"></div>
+                <strong>冰雪山谷 · 赛车场</strong><div class="trip-links" id="trip-frost"></div>
+                <strong>星际未来城</strong><div class="trip-links" id="trip-future"></div>
+                <div class="trip-links"><button id="trip-leave">开回风铃树屋</button><button id="trip-backtown">直接返回出发地</button></div>
             </section>
         </div>
         <section id="zoo-guide" class="zoo-panel" aria-labelledby="zoo-guide-title" hidden>

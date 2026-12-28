@@ -7,7 +7,7 @@ import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=12";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=35";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=36";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -35,7 +35,7 @@ const stampNames = {
     tower: "登上中央天际塔 98 层",
     motor:"双岛自驾游",chop:"第一次采木",fish:"森林池塘钓鱼",cook:"篝火烤鱼",
     tent:"搭好帐篷",cabin:"建造森林木屋",plant:"种下小树",
-    feed:"喂长颈龙",dig:"发现化石",hatch:"孵出小三角龙",raft:"乘坐峡谷漂流艇"
+    feed:"喂长颈龙",dig:"发现化石",hatch:"孵出小三角龙",raft:"全家挑战激流勇进"
 };
 const flightActions = { takeoff: "正在起飞", cruise: "返回飞行站", landing: "自动返航中" };
 const flightLabels = { takeoff: "起飞", cruise: "巡航", landing: "返航" };
@@ -509,7 +509,7 @@ async function begin() {
     }
     let trip, loadingTrip=false, preparing, wildlife;
     function prepareRoads(){
-        return preparing??=import("./zootopia-trip.js?v=3").then(({createTrip})=>{
+        return preparing??=import("./zootopia-trip.js?v=4").then(({createTrip})=>{
             trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
             return trip;
         }).catch(e=>{preparing=null;throw e;});
@@ -541,7 +541,7 @@ async function begin() {
         world.outside.visible=true;
         walkYaw=player.rotation.y;
         jump.height=perch=sway=turning=0;
-        mode="walk";park.classList.remove("on-trip");
+        mode="walk";park.classList.remove("on-trip","in-show","in-adventure");
         get("map").textContent="地图";
         get("travel").textContent="家庭汽车";
         clearInput();orientCamera();
@@ -561,7 +561,7 @@ async function begin() {
         }
         loadingTrip=true;
         openPanel(null);
-        if(!trip)notice("正在准备家庭汽车…",12);
+        if(!trip)notice(id==="fireworks"||id==="parade"?"正在布置城堡舞台…":"正在准备旅行…",12);
         try {
             await prepareRoads();
             if(mode!=="walk"||room||jump.progress<1||treehouse?.active)return;
@@ -573,6 +573,7 @@ async function begin() {
             get("travel").textContent="开回树屋";
             get("status").hidden=true;
             if(!trip.enter(id,followedResidents())){returnFromTrip();return;}
+            park.classList.toggle("in-show",trip.performance);
             updateInterface();resize();
         } catch(error) {
             console.error(error);
@@ -2190,6 +2191,13 @@ async function begin() {
             if(!trip.paused) {
                 trip.tick(Math.min(trip.auto ? .85 : .36,frameTime),horizontal,forward,cameraYaw,tilt,zoom,weatherIndex);
                 if(messageUntil && activeTime>messageUntil)get("status").hidden=true;
+                park.classList.toggle("in-adventure",mode==="trip"&&!!trip.rideScene);
+                if(mode==="trip"&&trip.rideScene){
+                    get("status").hidden=true;
+                    renderer.render(trip.rideScene,camera);
+                    frameRequested=requestAnimationFrame(frame);
+                    return;
+                }
                 if(mode==="trip"){
                     const p=trip.position;
                     world.outside.visible=!trip.onRiver&&p.x<195;
@@ -2502,7 +2510,7 @@ async function begin() {
     });
     get("photo").addEventListener("click", () => {
         if (contextLost) return;
-        renderer.render(mode==="dive"?dive.scene:scene,camera);
+        renderer.render(mode==="dive"?dive.scene:mode==="trip"&&trip.rideScene?trip.rideScene:scene,camera);
         canvas.toBlob(blob => {
             if (!blob) return;
             const url = URL.createObjectURL(blob);

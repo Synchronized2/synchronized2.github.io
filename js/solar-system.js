@@ -1335,6 +1335,7 @@
     updatePlanetPositions(0);
     updateCamera();
     updateDate();
+    if (new URLSearchParams(location.search).get("focus") === "moon") focusMoon();
     animate(0);
     setTimeout(() => ui.loading.classList.add("done"), 4500);
 

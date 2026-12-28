@@ -378,7 +378,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo .trip-links button {background:#23695b;color:#fff9e9}
 #trip-panel .trip-links {justify-content:start}
 .trip-x {position:absolute;top:12px;right:12px}
-#trip-leave {margin-top:14px;width:100%}
+#trip-leave,#trip-backtown {margin-top:10px;flex:1}
 #trip-bag {font-size:12px}
 #zoo-map-panel .trip-links {margin:0 0 10px}
 @media(max-height:510px),(max-width:720px){
@@ -429,3 +429,19 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     .pet-titlebar strong{font-size:15px}
 }
 @media(max-width:375px){.pet-titlebar{left:10px;transform:none}.pet-titlebar strong{font-size:15px}}
+#trip-solar{pointer-events:auto;align-self:center;background:#313565;color:white;padding:10px;border-radius:20px;text-decoration:none;font-size:13px;font-weight:bold}
+#zoo-map-panel{touch-action:pan-y}
+#zoo-map-panel .trip-links{justify-content:start}
+.zoo #shows button,.zoo #trip-burst{background:#614184;color:#fff2ca;flex:1}
+.zoo #trip-burst{flex:initial}
+.zoo #quick-trails button{background:#ffebc1;color:#613e20}
+.zoo.in-show :is(#zoo-travel,#zoo-map,#zoo-joystick,#zoo-pad),.zoo.in-adventure #zoo-weather{display:none!important}
+#zoo-map-panel :is(#trip-routes,#quick-trails)::before{width:100%;font-size:12px;font-weight:bold;padding:3px 0}
+#trip-routes::before{content:"全家自驾"}
+#quick-trails::before{content:"直接游玩"}
+#zoo-map-panel .trip-links button{flex:auto;min-height:35px;padding-inline:9px}
+@media(max-width:580px){
+    .zoo.in-adventure #zoo-place{max-width:46vw;white-space:normal;font-size:11px}
+    .zoo.in-show #trip-controls{left:8px}
+    .zoo.in-show #trip-controls>div{justify-content:center}
+}

@@ -723,7 +723,7 @@ function buildBuildings(outside, kit, glowing, planks) {
     mesh(shelter, "box", roof, 0, 2.05, 0, 3.13, .17, 1.6, true).rotation.x = -.13;
     mesh(shelter, "box", colors.cream, 0, .43, -.44, 1.81, .15, .37);
     mesh(shelter, "sphere", glowing, 0, 1.85, .14, .11, .14, .11);
-    return { archWindow, door, heartWindow, chime, chimeTubes };
+    return { castle, archWindow, door, heartWindow, chime, chimeTubes };
 }
 
 function buildLandscape(outside, kit, glowing) {
@@ -2102,5 +2102,5 @@ export async function createWorld(scene, boyModel, progress) {
     seasons.setSeason(0);
     return { outside, seasons, ...landscape, ...harbor, boatSeats: harbor.seats, boatSeat: harbor.seat,
         aircraft, park, tower, glowing, wheel, carousel, rooms, player, residents, addFamily,
-        chime: building.chime, chimeTubes: building.chimeTubes };
+        castle: building.castle, chime: building.chime, chimeTubes: building.chimeTubes };
 }

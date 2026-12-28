@@ -4,7 +4,7 @@ import {east,linkZ} from "./zootopia-roads.js?v=1";
 import { instanceParts } from "./zootopia-art.js?v=3";
 const T=window.THREE;
 export const tau=Math.PI*2;
-export const stops={garage:0,camp:.84,dino:2.82};
+export const stops={garage:0,camp:.84,dino:2.82,cove:3.82,future:2.09,range:5.72,frost:5.14};
 export function road(t,offset=0) {
     const a=83*Math.cos(t), b=122*Math.sin(t), n=Math.hypot(a,b);
     return {x:east-122*Math.cos(t)-offset*a/n,z:-83*Math.sin(t)-offset*b/n,yaw:Math.atan2(a,b),n};
@@ -86,7 +86,7 @@ export function buildIsles(scene) {
             box(node,0xffca52,x,3.61,14,.47,.55,.47);
             pads[id].block(x,14,.25);
         }
-        const col={garage:0x166f80,camp:0xe17b35,dino:0x228761}[id];
+        const col={garage:0x166f80,camp:0xe17b35,dino:0x228761,cove:0xc2583e}[id]??0x3659a5;
         box(node,col,0,4.16,14,7.65,.58,.5);
         for(let i=-4;i<=4;i++) part(node,"gem",0xffedab,i*.72,4.18,14.26,i===0?.25:.115);
         // Low border planting and a ribbon of pennants frame each trailhead.

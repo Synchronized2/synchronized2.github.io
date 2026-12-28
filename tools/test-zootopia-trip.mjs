@@ -103,6 +103,26 @@ for(let mask=0;mask<8;mask++){
             go();tick(16,.3,1);
         }
     }
+    const {gates}=await import("../js/zootopia-adventure.js");
+    const visited=new Set();
+    for(const [id,[area,label]] of Object.entries(gates)){
+        if(mask===7&&!visited.has(area)){route(area);visited.add(area);}
+        visit(id);tick();
+        assert.equal(element("trip-go").textContent,label);
+        go();tick();
+        assert.equal(trip.phase,"adventure");
+        const ride=trip.rideScene;
+        for(let j=0;j<(mask===7?430:8);j++){
+            tick(1,Math.sin(.06*j),Math.cos(.05*j));
+            const pos=team.map(r=>r.actor.root.getWorldPosition(new THREE.Vector3()));
+            assert.ok(pos.every(p=>Number.isFinite(p.length())));
+            assert.ok(team.every(r=>ride.getObjectById(r.actor.root.id)));
+        }
+        click("look");tick();go();tick();
+        assert.equal(trip.phase,"foot");
+        assert.ok(!trip.rideScene);
+        if(mask===7) console.log("4 travelers:",id,"OK");
+    }
     if(mask===7){
         route("tower");
         assert.ok(trip.position.x<0);
@@ -189,3 +209,56 @@ for(const [i,id] of models.entries()){
     }
 }
 console.log("All four seated GLBs clear vehicle and raft footwells.");
+
+// The same character rigs move between the real town, each show and the
+// new ride stages. Verify replay, actual skinned shoe heights and restoration.
+const {buildAdventure,stepAdventure}=await import("../js/zootopia-adventure.js");
+const {festival}=await import("../js/zootopia-festival.js");
+const actors=models.map((id,i)=>{
+    const bytes=readFileSync(new URL("../models/characterkit-"+id+".glb",import.meta.url));
+    const model=parseBoy(new Uint8Array(bytes).buffer),pose=boyAnimator(model);
+    const root=new THREE.Group();
+    root.add(model.root);root.scale.setScalar([1.2,1.8,1.6,.8][i]/model.height);
+    return {id,actor:{root,animate(t,dt,pace,seated,turn,jump,wave,mode){pose(t,dt,pace,seated,turn,jump,mode);}}};
+});
+const mock={castle:new THREE.Group()};
+for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,ice:.295,kart:.636,bump:.645,moon:.295,city:.295,parade:.89})){
+    const activity=id==="parade"?festival(mock,true):buildAdventure(id);
+    activity.start(actors);
+    stepAdventure(activity,actors,camera,.02,0,0,0,.33,1,.02,0);
+    activity.scene.updateMatrixWorld(true);
+    for(const {actor:{root},id:person} of actors){
+        const local=root.parent.matrixWorld.clone().invert();
+        let low=Infinity;
+        root.traverse(o=>{
+            if(!o.isSkinnedMesh)return;
+            o.skeleton.update();
+            for(let j=0;j<o.geometry.attributes.position.count;j++){
+                pos.fromBufferAttribute(o.geometry.attributes.position,j);
+                o.boneTransform(j,pos);
+                low=Math.min(low,pos.applyMatrix4(o.matrixWorld).applyMatrix4(local).y);
+            }
+        });
+        assert.ok(Number.isFinite(low)&&low>floor,id+" "+person+" below floor at "+low);
+    }
+}
+console.log("Skinned feet clear all new seating floors.");
+const showTrip=createTrip({scene:town,camera,world:{...mock,player:boy.actor},notice(){},reset(){},stamp(){},exit(){showTrip.leave();}});
+for(const id of ["fireworks","parade"]){
+    const before=boy.actor.root.position.clone();
+    showTrip.enter(id,family);
+    for(let n=0;n<180;n++){
+        showTrip.tick(.2,0,0,.2,.33,1);
+        if(n===5)click("burst");
+        if(n===65)click("look");
+        assert.ok(Number.isFinite(camera.position.length()));
+        for(const r of [boy,...family])assert.ok(showTrip.rideScene.getObjectById(r.actor.root.id));
+    }
+    assert.equal(element("trip-again").hidden,false);
+    click("again");showTrip.tick(.1,0,0,0,.33,1);
+    assert.equal(element("trip-again").hidden,true);
+    go();
+    assert.equal(boy.actor.root.parent,outside);
+    assert.ok(before.equals(boy.actor.root.position));
+}
+console.log("Fireworks, family portrait, float parade, replay and exit passed.");

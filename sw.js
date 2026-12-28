@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v87-animal-friends";
+const CACHE_NAME = "solar-system-v88-castle-nights";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -24,10 +24,10 @@ const APP_SHELL = [
     "./js/beijing-studios.js",
     "./js/beijing-experiences.js",
     "./zootopia.html",
-    "./css/zootopia.css?v=10",
+    "./css/zootopia.css?v=11",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=41",
-    "./js/zootopia-world.js?v=35",
+    "./js/zootopia.js?v=42",
+    "./js/zootopia-world.js?v=36",
     "./js/zootopia-home.js?v=7",
     "./js/zootopia-household.js?v=5",
     "./js/zootopia-party.js?v=3",
@@ -67,7 +67,7 @@ const APP_SHELL = [
     "./css/main.css?v=17",
     "./css/solar-day-night.css?v=3",
     "./js/solar-day-night.js?v=3",
-    "./js/solar-system.js?v=17"
+    "./js/solar-system.js?v=18"
 ];
 
 self.addEventListener("install", (event) => {
