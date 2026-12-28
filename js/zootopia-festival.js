@@ -1,5 +1,6 @@
+import {atFloat,atPerson,crossing} from "./zootopia-traffic.js?v=1";
 import { linkZ, townClear } from "./zootopia-roads.js?v=2";
-import { group, box, ball, cone, drum, rod, sit, seat, tau, row, support, clearSteps } from "./zootopia-isles.js?v=5";
+import { shade, group, box, ball, cone, drum, rod, sit, seat, tau, row, support, clearSteps } from "./zootopia-isles.js?v=5";
 import { instanceParts } from "./zootopia-art.js?v=3";
 const T = window.THREE;
 const { sin, cos, PI } = Math;
@@ -19,6 +20,9 @@ function flower(g, x, y, z, c, s) {
     }
     ball(g, cream, x, y, z + 0.13, s * 0.78);
 }
+// Petals and trim cover only a few pixels on a phone. Keep the full
+// round mesh on balloons, passengers and the big themed ornaments.
+const trim=shade(new T.SphereGeometry(1,8,5));
 function float(parent, i) {
     const f = group(parent),
         c = paint[i];
@@ -118,6 +122,10 @@ function float(parent, i) {
     for(let j=0;j<28;j++)bulbs.setMatrixAt(j,matrix.makeTranslation(
         (j%14-6.5)*.36,1.022,j<14?1.68:-1.68));
     f.add(bulbs);
+    for(const m of f.children){
+        if(m.geometry?.type==="SphereGeometry"&&m.userData.solid&&
+            Math.max(m.scale.x,m.scale.y,m.scale.z)<.28)m.geometry=trim;
+    }
     instanceParts(f);
     return f;
 }
@@ -151,6 +159,7 @@ function touches(f,x,z,pad){
 export function festival(outside){
     const root=group(outside);
     root.name="风铃公路 · 花车巡游";
+    const zebra=crossing(root);
     const floats=names.map((name,i)=>{
         const f=float(root,i);
         f.name=name;
@@ -169,7 +178,8 @@ export function festival(outside){
         }
     }
     instanceParts(verge);
-    let west=-23,east=23,lap=0,phase=0,hold=0,riding=null,leaving=false;
+    const left=-18.4,right=21;
+    let west=left,east=right,lap=0,phase=0,hold=0,riding=null,leaving=false;
     let team=[],stop=null,brake=0;
     function place(){
         floats.forEach((f,i)=>onRoad(f,(phase+i*lap/4)%lap,west,east));
@@ -177,8 +187,8 @@ export function festival(outside){
     // A car left in the avenue keeps its parking place. Turn back before it.
     function route(car){
         const occupied=car && Math.abs(car.z-linkZ)<9 && Math.abs(car.x)<32;
-        const l=occupied&&car.x<=0?Math.max(-23,car.x+9):-23;
-        const r=occupied&&car.x>0?Math.min(23,car.x-9):23;
+        const l=occupied&&car.x<=0?Math.max(left,car.x+9):left;
+        const r=occupied&&car.x>0?Math.min(right,car.x-9):right;
         if(l===west&&r===east&&lap)return;
         west=l;east=r;
         lap=2*(east-west+bend);
@@ -187,7 +197,8 @@ export function festival(outside){
     }
     route(null);
     function blocked(x,z,pad=.4){
-        return root.visible && Math.abs(z-linkZ)<6 && floats.some(f=>touches(f,x,z,pad));
+        return root.visible && (Math.hypot(x-zebra.x,z-zebra.p.z)<pad+.39 ||
+            Math.abs(z-linkZ)<6 && floats.some(f=>touches(f,x,z,pad)));
     }
     function curb(p){
         return p.x>=west+1 && p.x<=east-1 && Math.abs(p.x)<=21 &&
@@ -202,7 +213,8 @@ export function festival(outside){
         // Meet a passing float on the pavement, never move the convoy.
         const candidates=floats.filter(f=>f.position.z<linkZ&&Math.abs(sin(f.rotation.y))<.04);
         const f=candidates.sort((a,b)=>Math.abs(a.position.x+5)-Math.abs(b.position.x+5))[0];
-        const x=clamp(f.position.x-1.45,Math.max(-20,west+1),Math.min(20,east-1));
+        let x=clamp(f.position.x-1.45,Math.max(-20,west+1),Math.min(20,east-1));
+        if(Math.abs(x-zebra.x)<2.96)x=zebra.x+(x>zebra.x?3:-3);
         hold=2.8;
         return {x,z:linkZ-6.05};
     }
@@ -236,25 +248,66 @@ export function festival(outside){
         if(x<west+1||x>east-1||Math.abs(x)>20)return;
         // Behind the castle only a few gaps between the gardens can fit
         // the entire party and a spectator camera.
-        if(side>0&&(x<7||x>15))return;
+        if(side>0&&(x<7||x>15)||Math.abs(x-zebra.x)<2.96)return;
         for(const dx of [-1.6,-.8,0,.8,1.6])for(const dz of [0,.95,1.86])
             if(!clear(x+dx,z+side*dz)||!townClear(x+dx,z+side*dz,.38))return;
         stop={x,z};brake=1.6;
     }
-    function tick(dt,walkers,clear){
+    // Reserve the turning arc for whoever got there first. A car joining
+    // the avenue waits before the turn, a float still on the straight
+    // waits before swinging across a car already committed to the merge.
+    function mergeConflict(h,pad){
+        const side=h.x<0?-1:1,edge=side<0?west:east;
+        const entry=side*(h.x-edge);
+        if(entry<7.82||entry>9.08+pad||Math.abs(h.z-linkZ)>4.8)return false;
+        return floats.some(f=>side*(f.position.x-edge)>-7.6 &&
+            (side*(f.position.z-linkZ)>=0 || Math.abs(sin(f.rotation.y))>.01));
+    }
+    function hazard(h,dir=0,pad=.12){
+        if(Math.abs(h.z-linkZ)>11||Math.abs(h.x)>36)return "";
+        if(atPerson(h,zebra.p,.51+pad))return "礼让行人";
+        const dx=zebra.x-h.x;
+        if(zebra.active && Math.abs(h.z-linkZ)<6.1 && (dir===0||dir*h.s*dx>0) &&
+            Math.abs(dx)<h.length+2.52+pad)return "礼让行人";
+        if(floats.some(f=>atFloat(h,f,pad)))return "礼让花车";
+        if(dir*h.s*h.x<0 && mergeConflict(h,pad))return "花车转弯";
+        return "";
+    }
+    function yieldToCar(h){
+        if(!h||Math.abs(h.z-linkZ)>9||Math.abs(h.x)>32)return false;
+        const side=h.x<0?-1:1,edge=side<0?west:east;
+        const entry=side*(h.x-edge);
+        for(const f of floats){
+            if(atFloat(h,f,.22))return true;
+            const along=side*(f.position.x-edge);
+            if(entry<7.82&&entry>-5.7 && Math.abs(h.z-linkZ)<4.95 &&
+                side*(f.position.z-linkZ)>0 && along>-1.96 && along<-.82 &&
+                side*(h.z-linkZ)<0 && side*h.s<-.58)return true;
+        }
+        return false;
+    }
+    function tick(dt,walkers,clear,car){
         // Give spectators a broad boarding window even on slower devices.
         const passing=walkers.length&&nearby(walkers[0]);
-        if(hold>0){hold=Math.max(0,hold-dt);return;}
+        if(hold>0){
+            zebra.tick(dt,floats,walkers,car);
+            hold=Math.max(0,hold-dt);return;
+        }
         // Small sweeps prevent a slow frame tunnelling through a pedestrian.
         while(dt>1e-6){
             if(leaving&&!stop)planExit(clear);
             const h=Math.min(.05,dt),old=phase;
+            zebra.tick(h,floats,walkers,car);
             const turn=Math.abs(sin((riding||floats[0]).rotation.y));
             const step=stop?Math.min(brake,h*Math.sqrt(9*brake)):h*(passing?1.04:speed)/(1+.84*turn);
             phase=(phase+step)%lap;
             place();
-            if(walkers.some(p=>blocked(p.x,p.z,.51))){
-                phase=old;place();return;
+            if(yieldToCar(car) || floats.some(f=>
+                zebra.active && Math.abs(f.position.x-zebra.x)<5.18 ||
+                walkers.some(p=>touches(f,p.x,p.z,.51)))){
+                phase=old;place();
+                if(dt>h)zebra.tick(dt-h,floats,walkers,car);
+                return;
             }
             if(stop && (brake-=step)<.0001)return release();
             dt-=h;
@@ -278,7 +331,7 @@ export function festival(outside){
             eye.x+=cos(angle)*over*.52;
         }
     }
-    return {root,floats,route,blocked,curb,nearby,watch,board,tick,camera,
+    return {root,floats,zebra,hazard,route,blocked,curb,nearby,watch,board,tick,camera,
         get riding(){return riding;},get leaving(){return leaving;},
         requestExit(){if(riding){leaving=true;hold=0;}},
         pose(i,t){return {outing:true,wave:sin(t*2+i*1.8)>.03,look:.35*sin(t*1.2+i*1.35)};}

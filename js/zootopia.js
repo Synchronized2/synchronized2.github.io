@@ -31,7 +31,7 @@ const labels = [...get("landmarks").children];
 const stampNames = {
     castle: "到六一城堡做客", treehouse: "进入风铃树屋并听风铃", wheel: "坐一次星愿摩天轮",
     carousel: "骑一次云朵木马",
-    dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
+    dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇",
     tower: "登上中央天际塔 98 层",
     motor:"大陆自驾游",chop:"第一次采木",fish:"森林池塘钓鱼",cook:"篝火烤鱼",
     tent:"搭好帐篷",cabin:"建造森林木屋",plant:"种下小树",
@@ -528,10 +528,10 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
-    const warmTravel=()=>import("./zootopia-trip.js?v=8");
+    const warmTravel=()=>import("./zootopia-trip.js?v=9");
     function prepareRoads(){
-        return preparing??=warmTravel().then(({createTrip})=>{
-            trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
+        return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
+            trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
             return trip;
         }).catch(e=>{preparing=null;throw e;});
     }
@@ -596,7 +596,7 @@ async function begin() {
             get("status").hidden=true;
             if(!trip.enter(id,followedResidents())){returnFromTrip();return;}
             watchingStreet=waiting=false;
-            if(parade)parade.root.visible=false;
+            parade.root.visible=true;
             updateInterface();resize();
         } catch(error) {
             console.error(error);
@@ -612,10 +612,10 @@ async function begin() {
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=import("./zootopia-festival.js?v=5").then(({festival})=>{
+        return paradeLoad??=import("./zootopia-festival.js?v=6").then(({festival})=>{
             parade=festival(world.outside);
             parade.route(trip?.parkedAt);
-            parade.root.visible=mode!=="trip";
+            parade.root.visible=true;
             return parade;
         }).catch(error=>{paradeLoad=null;paradeRetry=activeTime+12;throw error;});
     }
@@ -726,7 +726,7 @@ async function begin() {
         orientCamera();
         notice("点家庭汽车，可以带家人开车去露营和恐龙岛。", 4);
         if(!navigator.connection?.saveData){
-            const warm=()=>warmTravel().then(()=>prepareParade()).catch(()=>{});
+            const warm=()=>Promise.all([warmTravel(),prepareParade()]).catch(()=>{});
             if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:4000});
             else setTimeout(warm,1800);
         }
@@ -2669,20 +2669,6 @@ async function begin() {
         notice("画面已恢复");
         resize();
         schedule();
-    });
-    get("photo").addEventListener("click", () => {
-        if (contextLost) return;
-        renderer.render(mode==="dive"?dive.scene:mode==="trip"&&trip.rideScene?trip.rideScene:scene,camera);
-        canvas.toBlob(blob => {
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = "动物乌托邦-" + new Date().toISOString().slice(0, 10) + ".png";
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 2500);
-            stamp("photo");
-        }, "image/png");
     });
     for(const pending of companions)pending.then(({id,model})=>
         model?familyReady(id,model):familyFailed(id));

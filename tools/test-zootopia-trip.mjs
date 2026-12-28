@@ -342,3 +342,58 @@ assert.ok(emitter.geometry.drawRange.count>0);
 display.update(true,false,.2,false);assert.ok(!emitter.visible);
 display.update(false,true,.2,false);assert.ok(!emitter.visible);
 console.log("Castle fireworks: night only, manual launch, repeat, indoor and dawn passed.");
+
+// Share one real street between both vehicles and all four floats, including
+// slow frames, a turn from the opposite kerb and a return over the bridge.
+{
+    const {carHull,atFloat,atPerson}=await import("../js/zootopia-traffic.js");
+    const street=festival(outside);
+    const convoy=createTrip({scene:town,camera,townWalk:canWalk,height:walkHeight,parade:street,
+        world:{player:boy.actor,residents:family},notice(){},stamp(){},reset(){}});
+    const hull={};
+    let yielded=false,followed=false;
+    function check(){
+        const car=convoy.car,p=car.position;
+        if(Math.abs(p.x)>36||Math.abs(p.z-linkZ)>10)return;
+        assert.ok(street.root.visible,"parade hidden during drive");
+        carHull(hull,p.x,p.z,car.rotation.y,car.name==="家庭房车");
+        for(const f of street.floats)assert.ok(!atFloat(hull,f),"intersected "+f.name);
+        assert.ok(!atPerson(hull,street.zebra.p,.44),"intersected walker");
+        const label=element("zoo-place").textContent;
+        if(street.zebra.active&&label.includes(" · 0 km/h · 礼让行人"))yielded=true;
+        if(label.includes("礼让花车"))followed=true;
+    }
+    // Hold the accelerator throughout a crossing. The driver stops before
+    // the bars and sets off again without a second key press.
+    for(let n=0;n<600&&!street.zebra.active;n++)street.tick(.05,[],clearExit);
+    assert.ok(street.zebra.active);
+    boy.actor.root.position.set(-1,0,linkZ+6.05);
+    assert.ok(convoy.enter("garage",family));
+    for(let n=0;n<120;n++){
+        convoy.tick(.1,0,1,0,.33,1);
+        check();
+        if(street.zebra.active)assert.ok(convoy.car.position.x<street.zebra.x-4.7);
+    }
+    assert.ok(yielded&&convoy.car.position.x>street.zebra.x+5);
+    convoy.leave();
+    for(let i=0;i<6;i++){
+        const start=i%3===0?street.watch():i%3===1?{x:-16,z:5.2}:{x:0,z:16.7};
+        boy.actor.root.position.set(start.x,0,start.z);
+        assert.ok(convoy.enter("garage",family));
+        if(i)click("swap");
+        assert.equal(convoy.car.name,i%2?"家庭房车":"家庭越野车");
+        for(const id of ["camp",i%2?"tower":"home"]){
+            convoy.routeTo(id);
+            const step=[.08,.21,.61][i%3];
+            for(let n=0;n*step<90&&convoy.auto;n++){
+                convoy.tick(step,0,0,0,.33,1);
+                check();
+            }
+            assert.equal(convoy.phase,"foot","stalled on route to "+id);
+            if(id==="camp")go();
+        }
+        convoy.leave();
+    }
+    assert.ok(followed&&yielded,"expected following, full pedestrian stop and restart");
+    console.log("Shared traffic: SUV, RV, right-hand lanes, crossing and 6 round trips passed.");
+}

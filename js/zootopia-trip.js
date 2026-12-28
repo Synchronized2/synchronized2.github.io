@@ -1,3 +1,4 @@
+import {carHull,atPerson} from "./zootopia-traffic.js?v=1";
 import {east,aisle,home,towerBay,linkZ,crossing,highway,forestRoad,coast,townClear,treeClear,navigate} from "./zootopia-roads.js?v=2";
 import {createFormation} from "./zootopia-party.js?v=3";
 import {instanceParts} from "./zootopia-art.js?v=3";
@@ -49,7 +50,7 @@ function garage(p) {
     }
     instanceParts(g);
 }
-export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=()=>true,height=()=>0}) {
+export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,townWalk=()=>true,height=()=>0}) {
     const land=group(scene);
     // This road reaches the forest long after the town has been culled.
     const link=world.outside?.getObjectByName("风铃公路");
@@ -60,6 +61,16 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     const {pads,clear,near}=buildIsles(land);
     garage(pads.garage);
     const cars=[vehicle(scene,false),vehicle(scene,true)],bag=loadPack();
+    const hull={},probe={},pedestrians=[];
+    let traffic="",trafficUntil=0,braking=false;
+    // A tiny shared lamp per pair, no point lights or per-frame materials.
+    for(const [i,c] of cars.entries()){
+        c.root.name=i?"家庭房车":"家庭越野车";
+        const lamps=c.brakes=new T.InstancedMesh(new T.BoxGeometry(.32,.18,.035),
+            new T.MeshBasicMaterial({color:0xff3226}),2);
+        for(let j=0;j<2;j++)lamps.setMatrixAt(j,new T.Matrix4().makeTranslation(j?-.91:.91,1,i?-2.76:-2.05));
+        lamps.visible=false;c.root.add(lamps);
+    }
     const gear=Array.from({length:4},()=>makeProps(scene));
     const root=world.player.root;
     const spots=Object.fromEntries(Object.entries(trails).map(([key,[id,,x,z]])=>
@@ -103,6 +114,12 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(!clear(x,z,r))return false;
         return sites.every(q=>hypot(q.x-x,q.z-z)>14.65+r);
     }
+    function danger(x,z,yaw,dir=0,pad=.12,isRV=rv){
+        if(x>105)return "";
+        carHull(probe,x,z,yaw,isRV);
+        for(const p of pedestrians)if(atPerson(probe,p,.54+pad))return "礼让行人";
+        return parade?.hazard(probe,dir,pad)||"";
+    }
     function groundY(x,z){
         if(forestRoad(x,z))return .08;
         if(x<152)return highway(x,z)?.106:height(x,z);
@@ -125,7 +142,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     function dry(x,z){
         return x<152 ? crossing(x,z,.45)||townWalk(x,z)&&treeClear(x,z,.28) : clear(x,z);
     }
-    function pass(x,z){return !aroundCar(x,z)&&dry(x,z);}
+    function pass(x,z){return !aroundCar(x,z)&&!parade?.blocked(x,z)&&dry(x,z);}
     const formation=createFormation(pass,groundY,[]);
     function locate(p) {
         if(p.x<95)return "town";
@@ -134,20 +151,30 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         return Object.keys(pads).find(id=>gap(p,pads[id])<34)||"road";
     }
     function findBay(p){
-        if(parked && gap(p,car.root.position)<10 && drivable(car.root.position.x,car.root.position.z))
+        if(parked && gap(p,car.root.position)<10 && drivable(car.root.position.x,car.root.position.z)&&
+            !danger(car.root.position.x,car.root.position.z,car.root.rotation.y))
             return {...car.root.position,yaw:car.root.rotation.y};
         if(gap(p,{x:-16,z:5.2})<7)return home;
+        // Summon into a free gap in the right-hand lane beside the pavement.
+        if(parade&&abs(p.x)<25&&abs(p.z-linkZ)<10){
+            const side=p.z<linkZ?-1:1,z=linkZ+side*1.76,yaw=side*PI/2;
+            for(let i=0;i<=20;i++){
+                const x=p.x+(i%2?1:-1)*Math.ceil(i/2);
+                if(drivable(x,z)&&!danger(x,z,yaw,0,.5))return {x,z,yaw};
+            }
+        }
         if(gap(p,{x:0,z:28})<6 || gap(p,{x:0,z:16.7})<5)return towerBay;
         for(const id of Object.keys(pads))if(gap(p,pads[id])<18)return {...bays[id],yaw:bays[id].yaw+PI/2};
         for(let r=0;r<=24;r+=1.2)for(let i=0;i<24;i++){
             const a=i*PI/12,x=p.x+r*sin(a),z=p.z+r*cos(a);
-            if(drivable(x,z))return {x,z,yaw:abs(z-linkZ)<5?PI/2:PI};
+            const yaw=abs(z-linkZ)<5?PI/2:PI;
+            if(drivable(x,z)&&!danger(x,z,yaw,0,.32))return {x,z,yaw};
         }
         return null;
     }
     function summon(){
         const at=findBay(root.position);
-        if(!at||!drivable(at.x,at.z)){notice("这里太窄了，走到旁边的空地再上车。");return false;}
+        if(!at||!drivable(at.x,at.z)||danger(at.x,at.z,at.yaw)){notice("这里太窄了，走到旁边的空地再上车。");return false;}
         put(at.x,at.z,at.yaw);return true;
     }
     function hud() {
@@ -172,7 +199,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         }else if(drive) {
             label="停车下车";
             place=(rv?"家庭房车":"家庭越野车")+" · "+Math.round(abs(speed)*3.6)+" km/h";
-            place+=" · "+(names[locate(car.root.position)]||"环岛公路");
+            place+=" · "+(traffic||names[locate(car.root.position)]||"环岛公路");
             keys="↑↓ 前进倒车　·　←→ 自由转向　·　方向键接管导航";
         }else if(phase==="picnic") {
             place="房车野餐 · "+people.length+" 人";label="收棚上车";keys="拖动看家人　·　E 收棚上车";
@@ -244,12 +271,12 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     function board() {
         if(phase!=="picnic"&&!summon())return false;
         phase="drive";rvPicnic=false;car.awning.visible=false;seats(car.root);
-        speed=0;target=null;job=null;
+        speed=0;target=null;job=null;traffic="";car.brakes.visible=false;
         poseReset();hud();return true;
     }
     function disembark() {
         const p=car.root.position,a=car.root.rotation.y;
-        target=null;speed=0;route=[];
+        target=null;speed=0;route=[];car.brakes.visible=false;traffic="";
         const station=Object.keys(pads).find(k=>gap(bays[k],p)<2);
         // Start at the passenger door; on bridges try the other door or
         // either bumper. Reserve valid positions for the entire family.
@@ -273,7 +300,10 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     let steer=0;
     function drive(dt,x,y) {
         const p=car.root.position;
+        const before=speed;
         let a=car.root.rotation.y,ds=0,dx,dz;
+        if(t>trafficUntil)traffic="";
+        braking=false;
         if(abs(x)>.06||abs(y)>.06)target=null;
         if(target) {
             const q=route[0],d=gap(p,q);
@@ -295,8 +325,44 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             speed=T.MathUtils.damp(speed,y*(y<0?7:p.x<91?11:18),y?3.6:6,dt);
             if(abs(speed)<.035&&!y)speed=0;
             a-=x*dt*(1.76-.04*abs(speed))*(speed<-.1?-1:1);
+            // Ease into the right-hand lane on a straight approach. Any
+            // manual steering or reversing immediately releases the assist.
+            if(parade&&y>0&&abs(x)<.06&&p.x>-29&&p.x<43&&abs(p.z-linkZ)<4.5&&abs(sin(a))>.87){
+                const dir=Math.sign(sin(a)),dzLane=linkZ+dir*1.76-p.z;
+                a+=clamp(angle(Math.atan2(dir,clamp(dzLane*.45,-.46,.46))-a),-dt*1.5,dt*1.5);
+            }
             ds=speed*dt;dx=ds*sin(a);dz=ds*cos(a);
         }
+        // The same stopping distance applies to WASD, touch and navigation.
+        // Dynamic obstacles never cancel a destination. When the path clears
+        // the normal acceleration curve resumes from the actual road speed.
+        if(p.x<100){
+            const dir=Math.sign(ds);
+            const travel=abs(ds);
+            if(dir){
+                const vx=dx/travel,vz=dz/travel;
+                const range=Math.min(9,1.17+speed*speed/15);
+                for(let d=.35;d<range+.35;d+=.35){
+                    const obstruction=danger(p.x+d*vx,p.z+d*vz,a,dir,.18);
+                    if(!obstruction)continue;
+                    const limit=Math.sqrt(13*Math.max(0,d-1.12));
+                    if(limit<abs(speed)){
+                        traffic=obstruction;trafficUntil=t+.55;
+                        braking=true;
+                        const step=Math.min(travel,limit*dt);
+                        speed=dir*limit;ds=dir*step;dx=vx*step;dz=vz*step;
+                    }
+                    break;
+                }
+            }
+            // Also protect the swept tail when turning in place or reversing.
+            const contact=danger(p.x+dx,p.z+dz,a,dir,.125);
+            if(contact){
+                traffic=contact;trafficUntil=t+.55;speed=0;car.brakes.visible=true;
+                return;
+            }
+        }
+        car.brakes.visible=braking||abs(before)>abs(speed)+.01;
         if(aisle(p.x+dx,p.z+dz)&&p.x+dx<-7.15&&p.x+dx>-14.25){
             // Keep the rear corners clear of the wing in the narrow aisle.
             a=sin(a)>0?PI/2:-PI/2;
@@ -304,7 +370,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         }
         if(!drivable(p.x+dx,p.z+dz)){
             if(target||abs(speed)>1.4)notice("前方有障碍，倒车或原地转向吧。",1.7);
-            speed=0;target=null;car.root.rotation.y=a;return;
+            speed=0;target=null;car.brakes.visible=true;return;
         }
         steer=T.MathUtils.damp(steer,clamp(angle(car.root.rotation.y-a)/Math.max(.001,dt),-1,1),9,dt);
         car.steering.rotation.z=steer*.42;
@@ -390,6 +456,36 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(phase!=="drive"&&!board())return;
         get("panel").hidden=true;
         const start=car.root.position,end=bays[id];
+        // Keep through traffic off the centre line of the parade avenue.
+        // The west junction bends away from the coaster before the turn.
+        function townLeg(from,to){
+            const dir=Math.sign(to.x-from.x);
+            if(!parade || !(from.x<30&&to.x>35||to.x<30&&from.x>35||to.x< -25&&from.x> -24&&abs(from.z-linkZ)<9.9))
+                return navigate(from,to,drivable);
+            const lane=linkZ+dir*1.76;
+            const west={x:-26.4,z:lane}, eastGate={x:32,z:lane};
+            const nearAvenue=abs(from.z-linkZ)<9.9&&from.x>-26.4&&from.x<32;
+            const path=dir>0?[{x:-28.6,z:-14.3},west,eastGate]:[eastGate,west,{x:-28.6,z:linkZ}];
+            // A call from the opposite kerb must continue in its current
+            // lane to a turning space beyond the parade, never cut across it.
+            if(nearAvenue&&dir*(from.z-linkZ)<-.6){
+                if(dir>0)path.splice(0,1,{x:-26.4,z:linkZ-1.76},{x:-28.6,z:linkZ});
+                else path.unshift({x:32,z:linkZ+1.76},{x:34.4,z:linkZ});
+            }else if(nearAvenue){
+                const x=clamp(from.x+dir*4.8,-26.4,32);
+                path.splice(0,dir>0?2:1,{x,z:lane});
+            }
+            let prev=from;
+            const result=[];
+            for(const q of [...path,to]){
+                if(gap(prev,q)<.015)continue;
+                const straight=abs(prev.z-q.z)<.05&&abs(abs(q.z-linkZ)-1.76)<.01;
+                const segment=straight?[q]:navigate(prev,q,drivable);
+                if(!segment)return navigate(from,to,drivable);
+                result.push(...segment);prev=q;
+            }
+            return result;
+        }
         // Prefer the shortcut when it avoids the long way round the bay.
         if((start.x<213&&end.x>213&&end.z>5)||(end.x<213&&start.x>213&&start.z>5)||
             forestRoad(start.x,start.z)&&start.x>105){
@@ -398,7 +494,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             const path=[];
             let from=start;
             for(const via of stops){
-                const leg=navigate(from,via,drivable);
+                const leg=townLeg(from,via);
                 if(!leg){path.length=0;break;}
                 path.push(...leg);from=via;
             }
@@ -421,8 +517,8 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             const first=start.x>=213?road(junction):start,last=end.x>=213?road(junction):end;
             const gate={x:90,z:linkZ};
             if(first.x<78&&last.x>145||last.x<78&&first.x>145)
-                legs.push(navigate(first,gate,drivable),navigate(gate,last,drivable));
-            else legs.push(navigate(first,last,drivable));
+                legs.push(townLeg(first,gate),townLeg(gate,last));
+            else legs.push(townLeg(first,last));
             if(end.x>=213)legs.push(arc(junction,at(end)));
         }
         route=legs.every(Boolean)?legs.flat():navigate(start,end,drivable);
@@ -436,7 +532,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             if(!summon())return;
         }
         const pos=car.root.position,a=car.root.rotation.y;
-        if(!drivable(pos.x,pos.z,3.04)){notice("空地太小，换个宽敞的地方换车吧。");return;}
+        if(!drivable(pos.x,pos.z,3.04)||danger(pos.x,pos.z,a,0,.2,!rv)){notice("空地太小，换个宽敞的地方换车吧。");return;}
         rv=!rv;rvPicnic=false;car=cars[+rv];put(pos.x,pos.z,a);
         if(phase==="drive")seats(car.root);
         else if(gap(root.position,car.root.position)>8 || focus || aroundCar(root.position.x,root.position.z))disembark();
@@ -479,6 +575,11 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         btn.dataset.trail=id;btn.textContent=name;get(area).append(btn);
     }
     function enter(id,guests) {
+        pedestrians.length=0;
+        for(const r of world.residents||[])if(!guests.includes(r)){
+            r.actor.root.visible=true;
+            pedestrians.push(r.actor.root.position);
+        }
         people=[{actor:world.player,id:"boy"},...guests.map(({actor,id})=>({actor,id}))];
         friends=people.slice(1);
         for(const r of people) {
@@ -562,7 +663,8 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(phase==="foot"||phase==="drive") {
             for(let d=phase==="drive"?1.52:.8;d<dist;d+=.19){
                 const x=targetPos.x+dir.x*d,z=targetPos.z+dir.z*d;
-                if((phase==="foot"?!pass(x,z):!dry(x,z)||x<95&&!townClear(x,z,.35))&&targetPos.y+d*dir.y<8){
+                if((phase==="foot"?!pass(x,z):!dry(x,z)||x<95&&!townClear(x,z,.35)||
+                    targetPos.y+d*dir.y<4.8&&parade?.blocked(x,z,.24))&&targetPos.y+d*dir.y<8){
                     // Tilt over a nearby obstacle instead of moving into the boy.
                     if(phase==="drive"||d<3.42){
                         el=Math.max(el,phase==="drive"?Math.acos(clamp((d-.58)*cos(el)/dist,.3,.89)):Math.atan2(3.62,Math.max(.44,d-.28)));
@@ -622,7 +724,19 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             if(!job.finished&&!job.cooldown&&job.f>=1)finishJob();
         }
         const steps=Math.max(1,Math.ceil(dt/.025));
+        const origin=phase==="drive"?car.root.position:root.position;
+        const inTown=parade&&abs(origin.x)<120&&abs(origin.z-linkZ)<100;
+        if(parade){
+            // Restore a shortened parade circuit once the parked vehicle
+            // has left town and the change is safely out of sight.
+            if(!inTown&&parade.root.visible&&phase==="drive")parade.route(null);
+            parade.root.visible=!!inTown;
+        }
         for(let i=0;i<steps&&active;i++){
+            if(inTown){
+                const h=phase==="drive"?carHull(hull,origin.x,origin.z,car.root.rotation.y,rv):null;
+                parade.tick(dt/steps,pedestrians,pass,h);
+            }
             if(phase==="drive"){drive(dt/steps,x,y);if(phase!=="drive")break;}
             else if(phase==="foot")walk(dt/steps,x,y,heading+yaw);
             else if(phase==="river"){
