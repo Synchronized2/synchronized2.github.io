@@ -7,11 +7,11 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=7">
+    <link rel="stylesheet" href="css/zootopia.css?v=8">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin>
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=33"></script>
+    <script type="module" src="js/zootopia.js?v=34"></script>
 </head>
 <body>
     <main class="zoo">
@@ -55,9 +55,11 @@
             <button id="zoo-fish" type="button" aria-keyshortcuts="F"><span aria-hidden="true">🎣</span> 钓鱼</button>
             <button id="zoo-dive" type="button" aria-keyshortcuts="V"><span aria-hidden="true">🤿</span> 水下探险</button>
         </div>
+        <nav id="zoo-plan" aria-label="98 层户型，点房间直达" hidden></nav>
         <div id="zoo-actions" class="zoo-actions" hidden>
             <button id="zoo-action" type="button" hidden></button>
             <button id="zoo-pack" type="button" hidden>收起鱼竿</button>
+            <button id="zoo-free" type="button" hidden>家人自由活动</button>
             <button id="zoo-gather" type="button" hidden>一起坐沙发</button>
             <button id="zoo-view" type="button" hidden>乘客视角</button>
             <button id="zoo-companion" type="button" hidden>跟着我</button>
@@ -110,7 +112,7 @@
                 <button type="button" data-destination="pirate">灯塔海盗船</button>
                 <button type="button" data-destination="balloon">风车花田</button>
                 <button type="button" data-destination="jungle">雨林小火车</button>
-                <button type="button" data-destination="tower">中央天际塔 · 98 层观景</button>
+                <button type="button" data-destination="tower">中央天际塔 · 98 层云端大平层</button>
                 <button type="button" data-destination="fishing">湖边钓鱼</button>
                 <button type="button" data-destination="dive">水下探索</button>
             </div>
@@ -544,6 +546,9 @@
             }
         #family,#remote {position:fixed;left:30px;z-index:3;background:#fffaf1;color:#31574b;}
         #family {top:166px} #remote {top:222px}
+        #daily {position:fixed;left:30px;top:277px;z-index:3;background:#c9f6d9;color:#174537}
+        @media(max-width:700px),(max-height:510px) {#daily{left:12px;top:208px;padding:8px 12px;font-size:13px}}
+        @media(max-height:420px) {#daily{top:80px;left:284px}}
         #members {position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,94vw);max-height:86vh;overflow:auto;background:#fffaf2;color:#28483b;padding:18px;border-radius:24px;box-shadow:0 12px 45px #122d2740}
         #members * ,#members {touch-action:pan-y}
         #members p {font-size:14px;line-height:1.55}
@@ -588,12 +593,13 @@
         <button id="bag"></button>
         <button id="family" aria-keyshortcuts="G">家人</button>
         <button id="remote">开电视</button>
+        <button id="daily" hidden>家人自由活动</button>
         <section id="members" hidden aria-label="家人活动">
             <div class="member-title"><strong>一家人在家</strong><button id="close-family">收起</button></div>
             <p>选择全家活动会邀请园内的家人。单独点选可安排每个人。</p>
             <div class="together">
                 <button data-all="tv">一起看电视</button><button data-all="sit">一起坐沙发</button>
-                <button data-all="sleep">各自睡觉</button><button data-all="roam">自由活动</button>
+                <button data-all="sleep">各自睡觉</button><button data-all="roam">全家逛逛</button>
                 <button data-all="follow">跟着六一</button>
             </div>
             <div id="guest-list"></div>

@@ -346,3 +346,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 
 /* The apartment shares the WebGL canvas but has its own controls. */
 .zoo.in-treehouse > :not(#zoo-stage):not(#zoo-treehouse) { display: none !important; }
+
+#zoo-plan { position:absolute; inset:0; pointer-events:none; }
+#zoo-plan button {
+    position:absolute; transform:translate(-50%,-50%); pointer-events:auto;
+    background:#163e3beb; color:#fff9da; border:1px solid #f8e3a9; white-space:nowrap;
+    padding:7px 12px; box-shadow:0 2px 9px #1e382e50;
+}
+#zoo-plan button:hover, #zoo-plan button:focus-visible { background:#ad592b; }
+#zoo-free { background:#c9f6d9; color:#174537; }
+@media(max-width:740px),(max-height:550px){
+    #zoo-plan button { font-size:11px; padding:6px 8px; }
+}

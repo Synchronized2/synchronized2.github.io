@@ -1,4 +1,4 @@
-import { createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=2";
+import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=3";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
 export function createTreehouse(R, actor, exit, residents = [], tv = null) {
@@ -772,7 +772,9 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
             localStorage.setItem(saveKey, JSON.stringify([...found]));
         } catch {}
     }
+    const daily = createDailyLife(S,false);
     const family = createHousehold({
+        daily,
         scene: S,
         residents,
         player: P,
@@ -846,6 +848,17 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     function closeFamily() {
         $("members").hidden = true;
     }
+    function toggleDaily() {
+        if (!family.guests.size) return;
+        wantEveryone = false;
+        const running = [...family.guests.values()].some(g=>g.state==="daily");
+        for (const g of family.guests.values()) family.command(g,running ? "follow":"daily");
+        if (family.guests.has("father")) television(!running);
+        closeFamily();
+        toast(running ? "大家跟着六一啦！" :
+            [...family.guests.values()].map(g=>g.resident.name+daily.spots[g.id].label).join("，"));
+    }
+    $("daily").onclick = toggleDaily;
     function sendAll(what) {
         wantEveryone = what === "tv" ? "sit" : what;
         family.invite();
@@ -905,6 +918,9 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         refreshFamily();
     }
     function refreshFamily() {
+        $("daily").hidden = !family.guests.size;
+        const label = [...family.guests.values()].some(g=>g.state==="daily") ? "叫回家人" : "家人自由活动";
+        if ($("daily").textContent!==label) $("daily").textContent=label;
         if ($("members").hidden) return;
         for (const r of residents) {
             const label = $("status-" + r.id);
@@ -1090,7 +1106,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     function walk(x, z) {
         stand();
         clearInput();
-        path = route(x, z);
+        path = route(x,z,P,(u,v)=>!family.clearOfFamily(u,v));
         $("list").hidden = true;
         if (!path.length) toast("请换个位置");
     }
@@ -1245,6 +1261,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         $("knob").style.transform = "";
     }
     pad.onlostpointercapture = release;
+    const canMove = (x,z) => valid(x,z) && family.clearOfFamily(x,z);
     function move(dt) {
         let x = jx + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0),
             z = jy + (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0),
@@ -1278,12 +1295,12 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         dz *= len / l;
         let ox = P.x,
             oz = P.z;
-        if (valid(P.x + dx, P.z + dz)) {
+        if (canMove(P.x + dx, P.z + dz)) {
             P.x += dx;
             P.z += dz;
         } else {
-            if (valid(P.x + dx, P.z)) P.x += dx;
-            if (valid(P.x, P.z + dz)) P.z += dz;
+            if (canMove(P.x + dx, P.z)) P.x += dx;
+            if (canMove(P.x, P.z + dz)) P.z += dz;
         }
         let a = Math.atan2(dx, dz) - boy.rotation.y;
         boy.rotation.y += Math.atan2(sin(a), cos(a)) * min(1, dt * 18);
@@ -1408,7 +1425,11 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         $("panel").hidden = true;
         $("reset").onclick();
         $("hint").hidden = true;
-        for (const person of following) family.add(person);
+        for (const person of following) {
+            family.add(person);
+            family.command(family.guests.get(person.id),"follow");
+        }
+        refreshFamily();
         if (tv?.video) tv.video.addEventListener("error", videoError, { signal: events.signal });
         sync();
         if (following.length) toast(following.map((g) => g.name).join("、") + "一起进屋了");

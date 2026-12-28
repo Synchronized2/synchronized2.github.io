@@ -48,14 +48,14 @@ export function applyRest(node, spot) {
     node.rotation.set(spot.kind === "sleep" ? -halfPi : 0, spot.yaw, 0, "YXZ");
 }
 
-export function createHousehold({ scene, residents, player, resting, route, valid, doors, inDoor, toast }) {
+export function createHousehold({ scene, residents, player, resting, route, valid, doors, inDoor, toast, daily=null }) {
     const guests = new Map();
     const distance = (a, x, z) => Math.hypot(a.x - x, a.z - z);
-    function add(resident) {
+    function add(resident, start=null) {
         if (!resident || guests.has(resident.id) || resident.attached) return;
         const { actor, id } = resident,
             root = actor.root;
-        const entrance = doorSpots.find(
+        const entrance = start || doorSpots.find(
             ([x, z]) =>
                 valid(x, z) &&
                 distance(player, x, z) > 0.62 &&
@@ -109,17 +109,21 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             g.actor.animate(0, 0.4, 0, false, 0, null, 0, "walk");
         }
         guests.clear();
+        daily?.update(guests,0);
     }
     function invite(id) {
         for (const r of residents) if (!id || id === r.id) add(r);
     }
     function navigate(g, point, avoid = null) {
         g.goal = point;
-        g.path = route(...point, g.body.position, avoid);
+        // Reserve clearance around the stationary leader before setting off.
+        const avoidLeader = (x,z) => !resting() && distance(player,x,z)<.68;
+        g.path = route(...point, g.body.position, avoid || (g.state==="daily" ? avoidLeader:null));
+        if (!g.path.length && !avoid && g.state==="daily") g.path=route(...point,g.body.position);
         g.blocked = 0;
     }
     function command(g, state) {
-        if (!g || g.rest?.kind === state) return;
+        if (!g || (g.rest && g.state===state)) return;
         if (g.rest) {
             const [x, z] = g.stand;
             g.body.position.set(x, 0, z);
@@ -132,7 +136,8 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         g.goal = null;
         g.blocked = 0;
         g.yieldTime = 0;
-        if (state === "sleep" || state === "sit") navigate(g, restSpot(g.id, state).walk);
+        if (state==="daily") navigate(g,daily.spots[g.id].walk);
+        else if (state === "sleep" || state === "sit") navigate(g, restSpot(g.id, state).walk);
     }
     function occupied(x, z, ignore, radius = 0.51) {
         for (const other of guests.values()) {
@@ -142,7 +147,10 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         return false;
     }
     function choose(g) {
-        if (g.state === "roam") {
+        if (g.state==="daily") {
+            navigate(g,daily.spots[g.id].walk);
+            if (!g.path.length) g.wait=.65;
+        } else if (g.state === "roam") {
             for (let i = 0; i < stops.length; i++) {
                 const goal = stops[g.index++ % stops.length];
                 if (
@@ -176,9 +184,9 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         }
     }
     function arrive(g) {
-        if (g.state === "sleep" || g.state === "sit") {
-            const spot = restSpot(g.id, g.state);
-            if (distance(g.body.position, ...spot.walk) > 0.18) {
+        if (g.state==="daily" || g.state === "sleep" || g.state === "sit") {
+            const spot = g.state==="daily" ? daily.spots[g.id] : restSpot(g.id, g.state);
+            if (distance(g.body.position, ...spot.walk) > (g.state==="daily" ? .32:.18)) {
                 navigate(g, spot.walk);
                 return;
             }
@@ -201,7 +209,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         const dx = x - pos.x,
             dz = z - pos.z,
             gap = Math.hypot(dx, dz);
-        const travel = Math.min(gap, dt * (g.id === "sister" ? 1.26 : 1.56));
+        const travel = Math.min(gap, dt * (g.id === "sister" ? 1.26 : 1.56) * (daily?.speed || 1));
         let nx = pos.x + (dx * travel) / (gap || 1),
             nz = pos.z + (dz * travel) / (gap || 1);
         // Shorten the personal space of the leading walker at a tight turn.
@@ -211,7 +219,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             const close = (p, r) =>
                 distance(p, px, pz) < r && distance(p, px, pz) < distance(p, pos.x, pos.z) - 0.00001;
             for (const other of guests.values())
-                if (other !== g && !other.rest && close(other.body.position, radius)) return true;
+                if (other !== g && (!other.rest || other.state==="daily") && close(other.body.position, radius)) return true;
             return !resting() && close(player, 0.48);
         };
         if (!valid(nx, nz) || crowded(nx, nz)) {
@@ -269,9 +277,11 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                 0,
                 null,
                 0,
-                g.rest?.kind === "sleep" ? "sleep" : "home",
+                g.rest && g.state==="daily" ? daily.spots[g.id].pose :
+                    g.rest?.kind === "sleep" ? "sleep" : "home",
             );
         }
+        daily?.update(guests,time);
     }
     function unobstruct(camera, focus, inside) {
         const eye = camera.position;
@@ -290,6 +300,15 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                 body.visible = false;
         }
     }
+    function clearOfFamily(x,z) {
+        for (const g of guests.values()) {
+            if (g.state!=="daily" || !g.rest) continue;
+            const p=g.body.position;
+            const gap=distance(p,x,z);
+            if (gap<.51 && gap<distance(p,player.x,player.z)) return false;
+        }
+        return true;
+    }
     function atDoor(door) {
         return [...guests.values()].some((g) => !g.rest && inDoor(door, g.body.position.x, g.body.position.z));
     }
@@ -301,9 +320,11 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         tick,
         restore,
         atDoor,
+        clearOfFamily,
         unobstruct,
         status(id) {
             const g = guests.get(id);
+            if (g?.state==="daily") return g.rest ? daily.spots[id].label : "走动中";
             return !g
                 ? "园内"
                 : g.rest
@@ -315,4 +336,59 @@ export function createHousehold({ scene, residents, player, resting, route, vali
                     : names[g.state];
         },
     };
+}
+
+// Both homes share the same three activities. Each room supplies its own
+// approach points, stove height and cushion positions in local coordinates.
+export function createDailyLife(scene,deck) {
+    const cook = deck ? [4.95,-6.66] : [6.8,5.36];
+    const spots = {
+        father:{...(deck ? {walk:[-5.55,-1.77],pos:[-5.55,.19,-1.08],yaw:Math.PI} :
+            restSpot("father","sit")),kind:"sit",label:"看电视",pose:"home"},
+        mother:{kind:"cook",walk:cook,pos:[cook[0],0,cook[1]],yaw:Math.PI,label:"做饭",pose:"cook"},
+        sister:{...(deck ? {walk:[6.13,10.96],pos:[6.13,.48,11.73],yaw:Math.PI} :
+            restSpot("sister","sit")),kind:"sit",label:"看书",pose:"read"}
+    };
+    const book=new T.Group(), stove=new T.Group();
+    scene.add(book,stove);
+    book.visible=stove.visible=false;
+    book.position.set(...spots.sister.pos);
+    book.rotation.y=spots.sister.yaw;
+    stove.position.set(cook[0],deck ? 1.11:1.005,deck ? -7.78:4.65);
+    function part(parent,geo,col,x,y,z) {
+        const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col}));
+        m.position.set(x,y,z);
+        parent.add(m);
+        return m;
+    }
+    for(const side of [-1,1]) {
+        const page=new T.Group();
+        book.add(page);
+        page.position.set(side*.091,.272,.035);
+        page.rotation.set(.62,0,side*.24);
+        part(page,new T.BoxGeometry(.186,.016,.22),0x3b857d,0,0,0);
+        part(page,new T.BoxGeometry(.17,.018,.21),0xffefc4,0,.014,0);
+        for(let i=0;i<3;i++) part(page,new T.BoxGeometry(.1,.005,.013),i ? 0x6e9998:0xf38650,0,.028,i*.042-.04);
+        part(stove,new T.BoxGeometry(.13,.048,.06),0x59392d,side*.23,.12,0);
+    }
+    part(stove,new T.CylinderGeometry(.2,.16,.17,20),0xe4764d,0,.09,0);
+    part(stove,new T.CylinderGeometry(.18,.18,.012,20),0xf3b844,0,.18,0);
+    const spoon=part(stove,new T.CylinderGeometry(.018,.019,.55,9),0x8b5533,0,.32,.17);
+    spoon.rotation.x=.83;
+    const steam=[0,1,2].map(()=>part(stove,new T.SphereGeometry(.041,8,6),0xfffaec,0,0,0));
+    function update(guests,t) {
+        const busy=id=>guests.get(id)?.state==="daily" && !!guests.get(id).rest;
+        book.visible=busy("sister");
+        stove.visible=busy("mother");
+        if (book.visible) book.rotation.x=.058*Math.sin(t*2.4);
+        if (!stove.visible) return;
+        spoon.position.x=Math.sin(t*4)*.085;
+        spoon.rotation.z=.29*Math.sin(t*4);
+        steam.forEach((m,i)=>{
+            const u=(t*.67+i/3)%1;
+            m.position.set(.085*Math.sin(i*3+u*6),.22+.42*u,-.04);
+            m.scale.setScalar(Math.sin(u*Math.PI));
+        });
+    }
+    return {spots,update,speed:deck ? 1.95:1};
 }

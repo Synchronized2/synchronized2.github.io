@@ -262,7 +262,7 @@ export function boyAnimator({ root, clips }) {
         }
         waveLeft = Math.max(0, waveLeft - dt);
         if (has("swim")) actions.swim.timeScale = .55 + Math.min(pace, 1);
-        const layeredPose = !waterPose && (mode==="dive" || mode==="fishing" || mode==="glide");
+        const layeredPose = !waterPose && (mode==="dive" || mode==="fishing" || mode==="glide" || mode==="cook");
         const next = waterPose || (layeredPose && has("idle") ? "idle" : seated && has("sit") ? "sit" :
             airborne && has("jump") ? "jump" : pace > .08 && has(walkingAction) ? walkingAction :
             waveLeft > 0 && has("wave") ? "wave" : has("idle") ? "idle" : Object.keys(actions)[0]);
@@ -283,6 +283,7 @@ export function boyAnimator({ root, clips }) {
         }
         mixer.update(dt);
         layered = layeredPose;
+        if (mode==="read" && seated) layered=true;
         if (layered) limbs.forEach(({bone,saved},i)=>{
             if (!bone) return;
             saved.copy(bone.quaternion);
@@ -290,6 +291,10 @@ export function boyAnimator({ root, clips }) {
             if (mode==="dive") {
                 const stroke = sign*Math.sin(time*(3.3+pace*1.3));
                 turn.setFromAxisAngle(axis.set(1,0,0),i<2 ? -1.08+stroke*.48 : stroke*.29);
+            } else if (mode==="read") {
+                turn.setFromAxisAngle(axis.set(1,0,0),i<2 ? -.43 : 0);
+            } else if (mode==="cook") {
+                turn.setFromAxisAngle(axis.set(1,0,0),i===0 ? -1.04+.24*Math.sin(time*4) : i===1 ? -.51 : 0);
             } else if (mode==="glide") {
                 turn.setFromAxisAngle(axis.set(0,0,1),i<2 ? sign*.78 : sign*.08);
             } else {

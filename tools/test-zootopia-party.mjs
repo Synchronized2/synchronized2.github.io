@@ -124,13 +124,36 @@ const {createFishing} = await import("../js/zootopia-lake.js");
 const {createDive} = await import("../js/zootopia-dive.js");
 const {skyTower, fishingSpot} = await import("../js/zootopia-world.js");
 const scene = new THREE.Scene(), outside = new THREE.Group(), elevator = new THREE.Group();
-const player = new THREE.Group(), wings = new THREE.Group(), room = new THREE.Group();
-scene.add(outside, player, wings, elevator);
+const {createGlide} = await import("../js/zootopia-glide.js");
+const {buildPenthouse,deckRoutes,destinations,createDeckFamily} = await import("../js/zootopia-penthouse.js");
+const player = new THREE.Group(), room = new THREE.Group();
+scene.add(outside, player, elevator);
 room.position.x = 140;
-wings.add(new THREE.Mesh(),new THREE.Mesh());
+// The renderer isn't needed to exercise the floor's actual furniture footprints.
+function node(parent,x=0,y=0,z=0) {
+    const o=new THREE.Group();
+    parent.add(o);
+    o.position.set(x,y,z);
+    return o;
+}
+const suite=buildPenthouse(scene,{group:node,mesh:(parent,shape,color,x,y,z)=>node(parent,x,y,z)},skyTower);
+suite.build();
+const clear=(x,z)=>suite.clearDeck(x+skyTower.x,z+skyTower.z);
+const path=deckRoutes(clear);
+const rooms=[["中央长廊",0,0,0,6.5,0],...destinations];
+for(const [label,,,x,z] of rooms) {
+    assert.ok(clear(x,z),label+" blocked");
+    assert.ok(path(x,z,{x:0,z:6.5}).length,label+" unreachable");
+}
+assert.ok(!clear(-16.65,-6.61) && !clear(5.58,-4.95) && !clear(22,0));
+const glide=createGlide(scene,skyTower,walkHeight);
+let watching=false;
+const family=createDeckFamily(suite,skyTower,player,{video:{readyState:4},videoTexture:null,
+    startVideo(){watching=true;},stopVideo(){watching=false;},ensureVideoPlaying(){}});
+
 const world = {
     player:{root:player}, outside, rooms:{castle:{room}},
-    tower:{elevator, deckBounds:{minX:-7,minZ:-3,maxX:7,maxZ:3}, deckY:30, clearDeck:()=>true}
+    tower:{elevator,deckY:skyTower.deckY,...suite}
 };
 for (const [i,r] of group.entries()) {
     r.targetHeight = [1.8,1.6,.8][i];
@@ -139,7 +162,7 @@ for (const [i,r] of group.entries()) {
     r.actor.animate = ()=>{};
     outside.add(r.actor.root);
 }
-const trips = createOutings(scene,world,skyTower,wings);
+const trips = createOutings(scene,world,skyTower);
 const fishing = createFishing(scene,player,()=>{},{low:true});
 const dive = createDive(player,()=>{},{low:true});
 function separated(people, min) {
@@ -174,13 +197,36 @@ for (let mask=7;mask>=0;mask--) {
     assert.ok(bodies.every(o=>o.parent===elevator));
     separated(bodies,.68);
     scene.add(...bodies);
-    player.position.set(0,30.255,skyTower.z);
-    trips.indoors(false,false,Math.PI,0,.02,true);
-    separated(bodies,.68);
-    for (let h=30;h>0;h-=.1) {
-        player.position.set(11,h,36);
-        trips.fly(30-h,h);
+    for(const [label,,,x,z,yaw] of mask===7 ? rooms : rooms.slice(0,1)) {
+        player.position.set(x,skyTower.deckY+.255,z+skyTower.z);
+        trips.indoors(false,false,Math.PI+yaw,0,.02,true);
+        separated(bodies,.68);
+        if(!guests.length) continue;
+        family.start(guests);
+        assert.equal(watching,guests.some(r=>r.id==="father"));
+        for(let i=0;i<320;i++) family.tick(.08,i*.08);
+        for(const r of guests) {
+            const p=r.actor.root.parent.position;
+            const [tx,tz]={father:[-5.55,-1.08],mother:[4.95,-6.66],sister:[6.13,11.73]}[r.id];
+            assert.ok(Math.hypot(p.x-tx,p.z-tz)<.01,label+" failed "+r.id);
+        }
+        family.stop();
+        assert.ok(!watching && !family.active && bodies.every(body=>body.parent===scene));
+    }
+    glide.begin(player,guests);
+    const eye=new THREE.Vector3(), look=new THREE.Vector3();
+    for(let i=0;i<=520;i++) {
+        glide.update(i/520,.05,mask===7 ? 0 : Math.sin(i*.03),mask===7 ? 0 : -.6);
+        glide.camera(eye,look,.49,0,.42,1,false);
+        assert.ok(Number.isFinite(eye.length()) && eye.y>0);
         separated(bodies,.74);
+    }
+    assert.ok(glide.score<=glide.total);
+    if(mask===7) assert.equal(glide.score,glide.total);
+    glide.end();
+    for(const {position:p} of bodies) {
+        assert.ok(canWalk(p.x,p.z) && !inLake(p.x,p.z));
+        assert.equal(p.y,walkHeight(p.x,p.z));
     }
     finish();
     trips.begin(guests);
@@ -206,4 +252,4 @@ for (let mask=7;mask>=0;mask--) {
     dive.leave();
     finish();
 }
-console.log("Castle, elevator, glide, family catch and dive passed with all 8 follower combinations.");
+console.log("Castle, elevator, penthouse, daily activities, glide, family catch and dive passed with all 8 follower combinations.");

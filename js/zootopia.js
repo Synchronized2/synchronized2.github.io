@@ -1,11 +1,13 @@
+import { createGlide } from "./zootopia-glide.js?v=1";
+import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=1";
 import { createFormation, sail } from "./zootopia-party.js?v=3";
-import { createOutings, castleClear } from "./zootopia-outings.js?v=1";
-import { createTreehouse } from "./zootopia-home.js?v=3";
-import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=9";
+import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
+import { createTreehouse } from "./zootopia-home.js?v=4";
+import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=10";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=29";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=30";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -125,35 +127,10 @@ async function begin() {
     await progress("正在点亮小镇…");
     const seasonEffects = world.seasons;
     const player = world.player.root;
-    // A pair of low-poly wings gives the trip down from the 98F deck a
-    // readable glide cue. They fold away as soon as the player lands.
-    const wings = new T.Group();
-    wings.visible = false;
-    const wingMaterial = new T.MeshStandardMaterial({ color: 0xff9b82, roughness: .55,
-        side: T.DoubleSide, emissive: 0x3d1014, emissiveIntensity: .08 });
-    const wingShape = new T.Shape();
-    wingShape.moveTo(0, 0); wingShape.lineTo(1.12, .32); wingShape.lineTo(2.24, .20);
-    wingShape.lineTo(2.72, -.06); wingShape.lineTo(1.78, -.22); wingShape.lineTo(.72, -.08);
-    wingShape.closePath();
-    const wingGeometry = new T.ExtrudeGeometry(wingShape, { depth: .075, bevelEnabled: true,
-        bevelSize: .035, bevelThickness: .025, bevelSegments: 2 });
-    wingGeometry.translate(0, 0, -.0375);
-    const leftWing = new T.Mesh(wingGeometry, wingMaterial);
-    const rightWing = new T.Mesh(wingGeometry, wingMaterial);
-    leftWing.scale.x = -1;
-    leftWing.position.x = -.12;
-    rightWing.position.x = .12;
-    leftWing.rotation.x = rightWing.rotation.x = -.18;
-    leftWing.rotation.z = -.08;
-    rightWing.rotation.z = .08;
-    wings.add(leftWing, rightWing);
-    const wingPack = new T.Mesh(new T.SphereGeometry(.24, 10, 7),
-        new T.MeshStandardMaterial({ color: 0x5e6f9c, roughness: .74 }));
-    wingPack.position.set(0, -.08, .066);
-    wingPack.scale.set(.86, 1.16, .56);
-    wings.add(wingPack);
-    scene.add(wings);
-    const outing = createOutings(scene,world,skyTower,wings);
+    const glide = createGlide(scene, skyTower, walkHeight);
+    const suite = world.tower.penthouse;
+    const household = createDeckFamily(suite, skyTower, player, world.rooms.castle.interactive);
+    const outing = createOutings(scene,world,skyTower);
     let fishing, dive, shoreReturn;
     const shore = get("shore");
     const park = canvas.closest(".zoo");
@@ -221,7 +198,7 @@ async function begin() {
     let towerReturn = null;
     let glideProgress = 0;
     let glideStart = 0;
-    let glideLanding = null;
+    let overview = false, frontView = false;
     let roomSeated = false;
     let roomSeatReturn = null;
     let elapsed = 0, rideTime = 0, activeTime = 0;
@@ -534,8 +511,8 @@ async function begin() {
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
             mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? (outing.guests.length ? 0 : -.19) : arrivalYaw[destination] ?? .045;
-        if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? .26 : destination === "dock" ? .29 : destination === "airfield" ? .275 : .094;
+        if (mode === "dive" || mode === "fishing" || mode==="glide" || mode==="towerDeck") cameraYaw = 0;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "glide" ? .41 : mode === "towerDeck" ? .37 : room ? .26 : destination === "dock" ? .29 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = mode !== "tower";
@@ -584,6 +561,8 @@ async function begin() {
     });
     familyButtons.forEach(button => button.addEventListener("click", () => toggleFamilyResident(button.dataset.resident)));
     get("center").addEventListener("click", () => {
+        if (mode==="towerDeck") setPlan(false);
+        if (mode==="glide") frontView=false;
         orientCamera();
         if (mode !== "walk") updateCamera(1, true);
     });
@@ -703,7 +682,7 @@ async function begin() {
         scene.add(player);
         for (const r of outing.guests) scene.add(r.actor.root);
         player.visible = true;
-        player.position.set(skyTower.x + .35, world.tower.deckY + .255, skyTower.z);
+        player.position.set(skyTower.x, world.tower.deckY + .255, skyTower.z+6.5);
         walkYaw = Math.PI;
         player.rotation.set(0, walkYaw, 0);
         clearInput();
@@ -714,80 +693,90 @@ async function begin() {
         updateFieldOfView();
         updateCamera(1, true);
         stamp("tower");
-        notice("抵达第 98 层。WASD 走近四面落地窗，拖动可以环看游乐园。", 5);
+        notice("到家啦！点「户型全景」选房间，或沿长廊走到露台。", 5);
         canvas.focus({ preventScroll: true });
     }
+    const plan = get("plan");
+    const markers = destinations.map(([name,x,z,px,pz,yaw]) => {
+        const button = document.createElement("button");
+        button.textContent = name;
+        button.type = "button";
+        button.onclick = () => {
+            if (mode!=="towerDeck" || !overview) return;
+            player.position.set(skyTower.x+px,world.tower.deckY+.255,skyTower.z+pz);
+            cameraYaw = yaw;
+            tilt = .37;
+            zoom = 1;
+            walkYaw = yaw+Math.PI;
+            player.rotation.y = walkYaw;
+            if (!household.active) outing.indoors(false,false,walkYaw,elapsed,0,true);
+            setPlan(false);
+        };
+        plan.append(button);
+        return {button, point:new T.Vector3(skyTower.x+x,world.tower.deckY+.7,skyTower.z+z)};
+    });
+    function setPlan(value) {
+        overview = value;
+        plan.hidden = !value;
+        world.outside.visible = !value;
+        get("status").hidden = true;
+        clearInput();
+        updateCamera(1,true);
+        updateInterface();
+        canvas.focus({preventScroll:true});
+    }
+    get("free").onclick = () => {
+        if (mode!=="towerDeck") return;
+        if (household.active) {
+            household.stop();
+            outing.indoors(false,false,walkYaw,elapsed,0,true);
+            notice("大家又跟上六一啦！");
+        } else {
+            household.start(outing.guests);
+            notice("家人各忙各的，六一可以自己逛啦。");
+        }
+        updateInterface();
+        canvas.focus({preventScroll:true});
+    };
     function startTowerGlide() {
         if (mode !== "towerDeck" || towerProgress < 1) return;
-        world.tower.update(elapsed, null);
-        scene.add(player);
-        // Step just beyond the tower's east face before descending so the
-        // wings are visible against the island instead of inside the shaft.
-        const landingX = skyTower.x + 10.9;
-        const landingZ = skyTower.z + 2.8;
-        glideLanding = new T.Vector3(landingX, walkHeight(landingX, landingZ), landingZ);
-        player.position.set(landingX, world.tower.deckY + .22, landingZ);
-        player.rotation.set(0, Math.PI * .5, 0);
-        glideProgress = 0;
+        household.stop();
+        if (overview) setPlan(false);
         glideStart = activeNow();
-        wings.visible = true;
-        wings.rotation.order = "YXZ";
-        wings.rotation.y = Math.PI / 2;
+        frontView = false;
         mode = "glide";
-        cameraYaw = Math.PI * .5;
-        tilt = .18;
-        zoom = 1;
-        passenger = false;
         clearInput();
-        setAmbientMode("tower");
-        updateGlide(0,0,0);
+        orientCamera();
+        glide.begin(player,outing.guests);
         updateFieldOfView();
-        updateCamera(1, true);
-        notice("展开滑翔翼，从第 98 层慢慢降落。方向键可以轻轻调整落点。", 4.5);
-        canvas.focus({ preventScroll: true });
+        updateCamera(1,true);
+        notice("左右转向，上下调高度，穿过星环吧！",3);
+        canvas.focus({preventScroll:true});
     }
-    function updateGlide(dt, horizontal, forward) {
-        if (!glideLanding) return;
-        glideProgress = T.MathUtils.clamp((activeTime - glideStart) / 16,0,1);
-        const eased = T.MathUtils.smoothstep(glideProgress, 0, 1);
-        const startY = world.tower.deckY + .22;
-        const targetY = glideLanding.y + .22;
-        const drift = 2.15 * dt;
-        glideLanding.x = T.MathUtils.clamp(glideLanding.x + horizontal * drift, skyTower.x + 9.8, skyTower.x + 16.5);
-        glideLanding.z = T.MathUtils.clamp(glideLanding.z - forward * drift, skyTower.z - 5.2, skyTower.z + 10.5);
-        player.position.set(glideLanding.x, T.MathUtils.lerp(startY, targetY, eased), glideLanding.z);
-        player.rotation.y = Math.PI / 2 - horizontal * .36;
-        wings.rotation.y = player.rotation.y;
-        sway = T.MathUtils.damp(sway, Math.hypot(horizontal, forward), 4.5, dt);
-        wings.position.copy(player.position);
-        wings.position.y += .86 + Math.sin(elapsed * 2.1) * .025;
-        wings.position.x -= .23;
-        wings.rotation.z = Math.sin(elapsed * 1.35) * .055 + horizontal * .045;
-        wings.rotation.x = Math.cos(elapsed * 1.12) * .035 - forward * .04;
-        if (outing.guests.length) outing.fly(elapsed,player.position.y-glideLanding.y);
-        if (glideProgress >= 1) {
-            outing.end();
-            wings.visible = false;
-            player.position.y = glideLanding.y;
-            player.scale.setScalar(player.userData.baseScale ?? 1);
-            player.rotation.set(0, Math.PI * .5, 0);
-            mode = "walk";
-            towerReturn = null;
-            towerProgress = 0;
-            towerArrived = false;
-            glideLanding = null;
-            setAmbientMode("walk");
-            clearInput();
-            orientCamera();
-            cameraYaw = Math.PI/2;
-            tilt = .32;
-            updateFieldOfView();
-            updateCamera(1, true);
-            walkYaw = player.rotation.y;
-            regroup();
-            notice("安全落地，回到天际塔下方啦。", 3.5);
-        }
+    function updateGlide(dt,horizontal,forward) {
+        glideProgress = T.MathUtils.clamp((activeTime-glideStart)/glide.duration,0,1);
+        glide.update(glideProgress,dt,frontView ? -horizontal:horizontal,forward);
+        if (glideProgress>.125 && suite.lounge.visible) world.tower.update(elapsed,null);
+        if (glideProgress<1) return;
+        const family = outing.guests.length;
+        glide.end();
+        outing.end();
+        mode = "walk";
+        towerReturn = null;
+        towerProgress = 0;
+        towerArrived = false;
+        setAmbientMode("walk");
+        clearInput();
+        orientCamera();
+        cameraYaw = Math.PI;
+        tilt = .32;
+        walkYaw = player.rotation.y;
+        regroup();
+        updateFieldOfView();
+        updateCamera(1,true);
+        notice((family===3 ? "全家" : family ? "大家":"六一")+"安全着陆，穿过了 "+glide.score+" 个星环！",3.5);
     }
+
     function leaveTower() {
         if (mode === "towerDeck") {
             startTowerGlide();
@@ -1187,6 +1176,14 @@ async function begin() {
     }
     actionButton.addEventListener("click", interact);
     viewButton.addEventListener("click", () => {
+        if (mode==="towerDeck") { setPlan(!overview); return; }
+        if (mode==="glide") {
+            frontView = !frontView;
+            cameraYaw = 0;
+            updateCamera(1,true);
+            updateInterface();
+            return;
+        }
         passenger = !passenger;
         if (passenger) {
             rideViewYaw = cameraYaw;
@@ -1276,7 +1273,7 @@ async function begin() {
         if (nearLake && !hint) hint = "fishing";
         const distance = mode === "boat" ? distanceToDock() : 0;
         const moored = canMoor(distance);
-        const action = mode === "glide" ? "滑翔翼下降中" : mode === "tower" ? (towerProgress < 1 ?
+        const action = mode === "glide" ? "★ 星环 "+glide.score+" / "+glide.total : mode === "tower" ? (towerProgress < 1 ?
             "电梯上行 · 第 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" : "离开 98 层观景台") :
             mode === "towerDeck" ? (outing.guests.length ? "一起滑翔" : "展开滑翔翼") : mode === "flight" ? flightActions[flight.phase] :
             mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
@@ -1294,13 +1291,18 @@ async function begin() {
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
-        viewButton.hidden = (mode === "intro" || mode === "walk" || mode === "fishing" || (mode === "tower" && !outing.guests.length) || mode === "towerDeck" || mode === "glide");
+        viewButton.hidden = (mode === "intro" || mode === "walk" || mode === "fishing" || (mode === "tower" && !outing.guests.length));
         get("pack").hidden = mode !== "fishing";
-        const viewText = mode === "tower" ? (passenger ? "看家人" : "看风景") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
+        const viewText = mode==="towerDeck" ? (overview ? "回到六一" : "户型全景") :
+            mode==="glide" ? (frontView ? "看前方" : outing.guests.length ? "看家人" : "看六一") : mode === "tower" ? (passenger ? "看家人" : "看风景") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
         get("pad").hidden = true;
-        joystick.hidden = panelOpen || !["walk", "boat", "flight", "dive", "towerDeck", "glide"].includes(mode);
+        get("free").hidden = mode!=="towerDeck" || !outing.guests.length || overview || panelOpen;
+        const freeText = household.active ? "叫回家人" : "家人自由活动";
+        if (get("free").textContent!==freeText) get("free").textContent=freeText;
+        plan.hidden = panelOpen || !overview;
+        joystick.hidden = panelOpen || overview || !["walk", "boat", "flight", "dive", "towerDeck", "glide"].includes(mode);
         depthButtons.hidden = pearl.hidden = panelOpen || mode !== "dive";
         if (!pearl.hidden) {
             const clue = dive.clue(cameraYaw);
@@ -1315,9 +1317,9 @@ async function begin() {
         } else if (mode === "tower") {
             get("keys").textContent = "电梯上行中　·　拖动观察园区　·　到达后可自由行走";
         } else if (mode === "towerDeck") {
-            get("keys").textContent = "WASD / 方向键移动　·　拖动观察　·　E 展开滑翔翼";
+            get("keys").textContent = "WASD 移动　·　拖动观察　·　户型全景可直达各房间　·　E 滑翔";
         } else if (mode === "glide") {
-            get("keys").textContent = "左右键调整落点　·　方向键轻推　·　滑翔翼自动展开";
+            get("keys").textContent = "左右转向　·　上下调高度　·　自动降落";
         }
         const outdoorsOnTree = mode === "walk" && !room && (treeJump || player.position.y - jump.height - perch > 1.0);
         const name = outdoorsOnTree ? "风铃树屋 · " + (hint === "chime" ? "观景露台" : "旋梯") :
@@ -1327,7 +1329,7 @@ async function begin() {
             mode === "intro" && wideOverview ? "游乐岛全景" :
             mode === "flight" ? flightLabels[flight.phase] + " · 高度 " + Math.round(world.aircraft.plane.position.y) + " m" :
             mode === "tower" ? "电梯高度 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" :
-            mode === "towerDeck" ? "第 98 层 · 自由观景" : mode === "glide" ? "滑翔高度 " + Math.max(0, Math.round(player.position.y)) + " m" :
+            mode === "towerDeck" ? "98 层 · "+(overview ? "点房间直达" : roomName(player.position.x-skyTower.x,player.position.z-skyTower.z)) : mode === "glide" ? "滑翔高度 " + Math.max(0, Math.round(player.position.y)) + " m" :
             mode === "boat" ? "距码头 " + distance.toFixed(1) + " m · " + Math.abs(boatSpeed).toFixed(1) + " m/s" : name;
         const locationLabel = get("place");
         if (locationLabel.textContent !== location) locationLabel.textContent = location;
@@ -1363,7 +1365,8 @@ async function begin() {
         if (treehouse?.active) return;
         if (event.key === "Escape") {
             if (mapPanel.hidden && guide.hidden) {
-                if (mode === "towerDeck") leaveTower();
+                if (overview) setPlan(false);
+                else if (mode === "towerDeck") leaveTower();
                 else if (mode === "glide") notice("滑翔翼正在下降，请先安全落地。", 2.4);
                 else if (mode === "tower") notice("电梯正在上行，到达 98 层后按 E 滑翔。", 3);
                 else leaveLake();
@@ -1449,7 +1452,7 @@ async function begin() {
         });
     }
     canvas.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || drag) return;
+        if (event.button !== 0 || drag || overview) return;
         canvas.setPointerCapture(event.pointerId);
         drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     });
@@ -1530,6 +1533,7 @@ async function begin() {
         player.rotation.y = walkYaw;
     }
     function updateTowerDeck(dt, horizontal, forward) {
+        if (overview) return;
         const length = Math.hypot(horizontal, forward);
         if (!length) {
             sway = T.MathUtils.damp(sway, 0, 13, dt);
@@ -1539,14 +1543,14 @@ async function begin() {
         const dx = (Math.cos(cameraYaw) * horizontal - Math.sin(cameraYaw) * forward) / Math.max(1, length);
         const dz = (-Math.sin(cameraYaw) * horizontal - Math.cos(cameraYaw) * forward) / Math.max(1, length);
         const oldX = player.position.x, oldZ = player.position.z;
-        const speed = 3.35;
+        const speed = 4.85;
         const bounds = world.tower.deckBounds;
         const nextX = T.MathUtils.clamp(player.position.x + dx * speed * dt,
             skyTower.x + bounds.minX, skyTower.x + bounds.maxX);
         const nextZ = T.MathUtils.clamp(player.position.z + dz * speed * dt,
             skyTower.z + bounds.minZ, skyTower.z + bounds.maxZ);
-        if (world.tower.clearDeck(nextX, oldZ)) player.position.x = nextX;
-        if (world.tower.clearDeck(player.position.x, nextZ)) player.position.z = nextZ;
+        if (world.tower.clearDeck(nextX, oldZ) && household.clear(nextX,oldZ)) player.position.x = nextX;
+        if (world.tower.clearDeck(player.position.x, nextZ) && household.clear(player.position.x,nextZ)) player.position.z = nextZ;
         player.position.y = world.tower.deckY + .255;
         const traveled = Math.hypot(player.position.x - oldX, player.position.z - oldZ);
         sway = T.MathUtils.damp(sway, dt > 0 ? traveled / (dt * speed) : 0, 14, dt);
@@ -1706,12 +1710,20 @@ async function begin() {
                 wanted.set(look.x+Math.sin(cameraYaw)*1.67,look.y+.36,look.z-distance);
             } else world.tower.camera(towerProgress, true, wanted, look, camera.up, cameraYaw, tilt, zoom);
         } else if (mode === "glide") {
-            const distance = (outing.guests.length ? Math.max(8.4,(4.82 + 4.45*T.MathUtils.smoothstep(anchor.y,1,6))/camera.aspect) : Math.max(6.6,5.9/camera.aspect))*zoom;
-            look.copy(anchor);
-            look.y += outing.guests.length ? 2.1 : .72;
-            wanted.set(look.x + Math.sin(cameraYaw) * distance,
-                look.y + 1.35 + Math.sin(tilt) * distance,
-                look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
+            glide.camera(wanted,look,camera.aspect,cameraYaw,tilt,zoom,frontView);
+        } else if (mode==="towerDeck") {
+            if (overview) {
+                const distance = Math.max(21,25/camera.aspect)/Math.tan(camera.fov*Math.PI/360)+4;
+                look.set(skyTower.x,world.tower.deckY,skyTower.z+.8);
+                wanted.set(0,.965,.262).multiplyScalar(distance).add(look);
+            } else {
+                const distance = Math.max(6.5,4.25/camera.aspect)*zoom;
+                look.copy(anchor);
+                look.y+=1.04;
+                wanted.set(Math.sin(cameraYaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(cameraYaw)*Math.cos(tilt))
+                    .multiplyScalar(distance).add(look);
+                wanted.y+=.41;
+            }
         } else if (mode === "flight") {
             const { plane, view } = world.aircraft;
             if (passenger) {
@@ -1796,7 +1808,7 @@ async function begin() {
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
             if (familyWalk) wanted.y += 1.38;
-            if ((room || mode==="towerDeck") && outing.guests.length) {
+            if (room && outing.guests.length) {
                 wanted.y += camera.aspect < .85 ? 1.76 : 1.11;
                 if (room) look.z += .38;
             }
@@ -1820,16 +1832,7 @@ async function begin() {
                 keepBuildingsOutsideCamera(look, wanted);
             }
         }
-        if (mode === "towerDeck") {
-            const bounds = world.tower.deckBounds;
-            // The camera stays inside the same glass-room envelope as the
-            // character, so neither the avatar nor the view can pass through
-            // a window wall when the player walks into a corner.
-            wanted.x = T.MathUtils.clamp(wanted.x, skyTower.x + bounds.minX + .18, skyTower.x + bounds.maxX - .18);
-            wanted.z = T.MathUtils.clamp(wanted.z, skyTower.z + bounds.minZ + .18, skyTower.z + bounds.maxZ - .18);
-            wanted.y = T.MathUtils.clamp(wanted.y, world.tower.deckY + .72, world.tower.deckY + 3.55);
-        }
-        const blend = snap || mode === "tower" || passenger || mode === "park" ? 1 : 1 - Math.exp(-dt * 12);
+        const blend = snap || mode==="tower" || mode==="glide" || overview || passenger || mode==="park" ? 1 : 1-Math.exp(-dt*12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
@@ -1844,6 +1847,12 @@ async function begin() {
         camera.lookAt(lastLook);
         camera.updateMatrixWorld();
         sky.centerOn(camera);
+        if (suite.lounge.visible) suite.cutaway(camera.position,anchor,overview);
+        if (overview) for (const {button,point} of markers) {
+            projected.copy(point).project(camera);
+            button.style.left = (50+50*projected.x)+"%";
+            button.style.top = (50-50*projected.y)+"%";
+        }
     }
 
     function drawMap() {
@@ -2002,7 +2011,7 @@ async function begin() {
         for (const r of world.residents) {
             const root = r.actor.root;
             if (mode==="tower" && outing.guests.includes(r)) {root.visible=!passenger;continue;}
-            if (r.attached) {root.visible=true;continue}
+            if (r.attached || household.active && outing.guests.includes(r)) {root.visible=true;continue}
             rigBounds.radius = r.targetHeight*.7;
             rigBounds.center.copy(root.position);
             rigBounds.center.y += r.targetHeight*.5;
@@ -2146,7 +2155,8 @@ async function begin() {
             room ? roomSeated : mode !== "walk" && mode !== "tower" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
             mode === "walk" ? jump : null, 0, room ? "indoors" : mode);
-        if (room || mode==="towerDeck") outing.indoors(!!room,roomSeated,walkYaw,elapsed,dt);
+        if (household.active) household.tick(dt,elapsed);
+        else if (room || mode==="towerDeck") outing.indoors(!!room,roomSeated,walkYaw,elapsed,dt);
         if (!room) {
             const sinceChime = elapsed - chimeAt;
             const ring = Math.max(0, 1 - sinceChime / 2.2);
@@ -2240,8 +2250,8 @@ async function begin() {
         scene.background.copy(sky.horizon);
         scene.fog.color.copy(sky.horizon);
         if (room) scene.fog.density = 0;
-        fill.intensity = T.MathUtils.lerp(fill.intensity, room ? 1.06 : light.ambient, fade);
-        fill.color.lerp(desiredColor.setHex(room ? weather[0].fill : light.fill), fade);
+        fill.intensity = T.MathUtils.lerp(fill.intensity, room ? 1.06 : mode==="towerDeck" ? Math.max(.95,light.ambient) : light.ambient, fade);
+        fill.color.lerp(desiredColor.setHex(room || mode==="towerDeck" ? weather[0].fill : light.fill), fade);
         sun.intensity = T.MathUtils.lerp(sun.intensity, room ? .22 : light.sun, fade);
         sun.color.lerp(desiredColor.setHex(room ? weather[0].color : light.color), fade);
         sun.shadow.autoUpdate = false;
@@ -2275,7 +2285,7 @@ async function begin() {
     function finishFrame(dt) {
         updateCamera(dt);
         cullOutside();
-        seasonEffects.update(camera, elapsed, sky.night, !room && mode !== "dive", renderer.getPixelRatio());
+        seasonEffects.update(camera, elapsed, sky.night, !room && mode !== "dive" && mode !== "towerDeck", renderer.getPixelRatio());
         updateInterface();
         if (mode === "intro") {
             const occupied = [];

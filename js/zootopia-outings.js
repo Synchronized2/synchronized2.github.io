@@ -16,7 +16,7 @@ export function castleClear(x, z) {
 
 // Keep the outdoor follower set intact. Only the invited actors change
 // scene, and only their temporary slots are in room/deck coordinates.
-export function createOutings(scene, world, tower, wings) {
+export function createOutings(scene, world, tower) {
     const player = world.player.root;
     const origin = world.rooms.castle.room.position.x;
     const castle = createFormation((x,z) => castleClear(x-origin,z), () => .045, [],
@@ -24,8 +24,7 @@ export function createOutings(scene, world, tower, wings) {
     const bounds = world.tower.deckBounds;
     const deck = createFormation((x,z) => x >= tower.x + bounds.minX && x <= tower.x + bounds.maxX &&
         z >= tower.z + bounds.minZ && z <= tower.z + bounds.maxZ && world.tower.clearDeck(x,z),
-        () => world.tower.deckY + .255, []);
-    const packs = new Map();
+        () => world.tower.deckY + .255, [], [[-1.23,-.23],[1.23,-.23],[.51,1.19]]);
     let guests = [], walkers = [], seated = false;
     function begin(group) {
         guests = group;
@@ -47,12 +46,10 @@ export function createOutings(scene, world, tower, wings) {
             const p = r.safeGroundPosition;
             body.position.set(p.x,0,p.z);
             r.blockedTime = 0;
-            if (packs.has(r)) packs.get(r).visible = false;
         }
         guests = [];
         walkers = [];
         seated = false;
-        wings.scale.setScalar(1);
     }
     function sit(body, id) {
         const [z, lift, forward] = seats[id];
@@ -88,36 +85,5 @@ export function createOutings(scene, world, tower, wings) {
             actor.root.visible = true;
         }
     }
-    function fly(time, height) {
-        // Wings fold before the group closes ranks. Keep the little sister
-        // on a higher, separate flight path until the final approach.
-        const spread = T.MathUtils.smoothstep(height,.35,4.4);
-        const open = T.MathUtils.smoothstep(height,1,4.4);
-        wings.scale.setScalar(.72*open);
-        for (const [i,r] of guests.entries()) {
-            if (!packs.has(r)) {
-                const pack = wings.clone();
-                const material = pack.children[0].material.clone();
-                material.color.setHex([0x56bbff,0xffcf57,0xc396ff][i]);
-                pack.children[0].material = pack.children[1].material = material;
-                scene.add(pack);
-                packs.set(r,pack);
-            }
-            const body = r.actor.root, pack = packs.get(r);
-            const side = [-1,1,0][i];
-            body.position.copy(player.position);
-            body.position.x += side ? .35 + .42*spread : 1.24 + .64*spread;
-            body.position.z += side ? side*(1.67 + 2.71*spread) : .8*(1-spread);
-            body.position.y += spread*((side ? 1.23 : 3.45) + .13*Math.sin(time*2+i*1.9));
-            body.rotation.copy(player.rotation);
-            pack.visible = true;
-            pack.scale.setScalar(open*(r.id==="sister" ? .47 : .69));
-            pack.position.copy(body.position);
-            pack.position.y += .67*r.targetHeight;
-            pack.position.x -= .17*r.targetHeight;
-            pack.rotation.copy(wings.rotation);
-            pack.rotation.z += .055*Math.sin(time*2+i*1.9);
-        }
-    }
-    return { begin, end, indoors, lift, fly, get guests(){return guests;} };
+    return { begin, end, indoors, lift, get guests(){return guests;} };
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v78-outing-time";
+const CACHE_NAME = "solar-system-v79-sky-home";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
     "./",
@@ -23,15 +23,17 @@ const APP_SHELL = [
     "./js/beijing-studios.js",
     "./js/beijing-experiences.js",
     "./zootopia.html",
-    "./css/zootopia.css?v=7",
+    "./css/zootopia.css?v=8",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=33",
-    "./js/zootopia-world.js?v=29",
-    "./js/zootopia-home.js?v=3",
-    "./js/zootopia-household.js?v=2",
+    "./js/zootopia.js?v=34",
+    "./js/zootopia-world.js?v=30",
+    "./js/zootopia-home.js?v=4",
+    "./js/zootopia-household.js?v=3",
     "./js/zootopia-party.js?v=3",
-    "./js/zootopia-outings.js?v=1",
-    "./js/zootopia-boy.js?v=9",
+    "./js/zootopia-outings.js?v=2",
+    "./js/zootopia-penthouse.js?v=1",
+    "./js/zootopia-glide.js?v=1",
+    "./js/zootopia-boy.js?v=10",
     "./js/zootopia-music.js?v=3",
     "./js/zootopia-lake.js?v=5",
     "./js/zootopia-dive.js?v=5",
