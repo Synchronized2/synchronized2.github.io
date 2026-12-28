@@ -1677,33 +1677,33 @@ function buildTreehousePlanRoom(scene, kit, building) {
     const ceilingMat = new T.MeshStandardMaterial({ color: 0xd2c3ad, roughness: .94, side: T.DoubleSide });
     mesh(room, "box", ceilingMat, 0, 2.72, 0, 9.82, .08, 10.62);
 
-    // Walkable cells mirror the plan rooms. Door-sized connectors are explicit
-    // so the player can move between rooms but cannot walk through a partition.
-    const planRooms = [
-        [-4.70, .02, -2.56, 4.08],   // living room
-        [-4.70, -1.64, -5.15, -2.88], // older room
-        [-1.38, 3.10, -5.15, -1.98], // second bedroom
-        [.30, 4.70, -1.72, -.48],    // kitchen
-        [1.66, 4.70, -.20, 1.00],    // bathroom
-        [.30, 4.70, 1.20, 4.08],     // master bedroom
-        [-4.70, .02, 4.30, 5.14]     // balcony
-    ];
-    const passages = [
-        [-2.08, -2.74, .58, .34], // older room door
-        [-.62, -1.84, .58, .34],  // second bedroom door
-        [.18, .32, .34, .72],     // living / kitchen hall
-        [1.03, -.34, .72, .34],   // kitchen / bath door
-        [2.12, 1.08, .72, .34],   // bath / master door
-        [.18, 4.57, .34, .78],    // living / master door
-        [-1.05, 4.22, 1.18, .34], // living / balcony door
-        [.28, 5.18, 1.12, .42]    // exterior entrance
-    ];
-    const inRect = (x, z, rect, pad = .12) =>
-        x > rect[0] - pad && x < rect[1] + pad && z > rect[2] - pad && z < rect[3] + pad;
-    const walkable = (x, z) =>
-        planRooms.some(rect => inRect(x, z, rect)) ||
-        passages.some(([cx, cz, width, depth]) =>
-            Math.abs(x - cx) < width / 2 + .12 && Math.abs(z - cz) < depth / 2 + .12);
+    // Use the rendered partitions, open doors, trim and panels for both
+    // movement and the camera. Keep the exit on this side of the threshold.
+    room.updateMatrixWorld(true);
+    const toLocal = room.position.clone().negate();
+    const solids = [new T.Box3(new T.Vector3(L, 0, south - .07), new T.Vector3(R, wallHeight, south + .07))];
+    room.traverse(node => {
+        if (!node.isMesh) return;
+        const box = new T.Box3().setFromObject(node).translate(toLocal);
+        if (box.max.y > .1) solids.push(box);
+    });
+    const walls = solids.filter(box => box.min.y < 1.3).map(box => box.clone().expandByScalar(.22));
+    const walkable = (x, z) => x > L && x < (z < kitchenTop ? northR : R) && z > top && z < south &&
+        !walls.some(({ min, max }) => x >= min.x && x <= max.x && z >= min.z && z <= max.z);
+
+    // A small margin protects the camera's near plane, including at door posts.
+    const blockers = solids.map(box => box.expandByScalar(.15));
+    const ray = new T.Ray();
+    const hit = new T.Vector3();
+    function cameraDistance(pivot, direction, distance) {
+        ray.origin.copy(pivot).sub(room.position);
+        ray.direction.copy(direction);
+        for (const box of blockers) {
+            if (box.containsPoint(ray.origin)) return 0;
+            if (ray.intersectBox(box, hit)) distance = Math.min(distance, hit.distanceTo(ray.origin));
+        }
+        return distance;
+    }
     const tvScreen = new T.MeshStandardMaterial({ color: 0x183846, emissive: 0x0a5d86, emissiveIntensity: 0, roughness: .36 });
     const tvGlow = { material: { emissiveIntensity: 0 } };
     const sofa = new T.Object3D();
@@ -1716,7 +1716,7 @@ function buildTreehousePlanRoom(scene, kit, building) {
         videoPath: "", video: null, startVideo() {}, ensureVideoPlaying() {}, stopVideo() {},
         sofa, sofaPulse: 0, bookGlow, bookPulse: 0, bookIndex: 0, layout: "treehouse-floorplan",
         bookTitles: []
-    }, walkable, firstPerson: true, ceilingY: 2.68 };
+    }, walkable, cameraDistance, firstPerson: true, ceilingY: 2.68 };
 }
 function buildStumpTrail(outside, kit) {
     const { mesh, group, batch } = kit;

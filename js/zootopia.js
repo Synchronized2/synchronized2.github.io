@@ -2,7 +2,7 @@ import { loadBoy, loadFamilyNPCs } from "./zootopia-boy.js?v=6";
 import { createFishing } from "./zootopia-lake.js?v=2";
 import { createDive } from "./zootopia-dive.js?v=2";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=23";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=24";
 import { airfield, createFlight } from "./zootopia-flight.js?v=5";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -464,9 +464,9 @@ async function begin() {
     const arrivalYaw = { fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.094, tower: Math.PI };
     function orientCamera(destination) {
         cameraYaw = mode === "wheel" ? wheelCameraYaw : mode === "carousel" ? carouselCameraYaw :
-            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? (room === "treehouse" ? (treehouseFirstPerson ? .35 : -.70) : -.19) : arrivalYaw[destination] ?? .045;
+            mode === "boat" ? boatYaw + Math.PI : mode === "flight" ? 0 : mode === "tower" ? Math.PI : room ? (room === "treehouse" ? -.27 : -.19) : arrivalYaw[destination] ?? .045;
         if (mode === "dive" || mode === "fishing") cameraYaw = 0;
-        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? (room === "treehouse" ? (treehouseFirstPerson ? .32 : .34) : .26) : destination === "airfield" ? .275 : .094;
+        tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "towerDeck" ? .36 : room ? (room === "treehouse" ? .29 : .26) : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
         player.visible = !(room === "treehouse" && treehouseFirstPerson);
@@ -538,13 +538,8 @@ async function begin() {
         world.outside.visible = false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
-        // Start in the open living-room lane. The sofa collision volume sits
-        // near the old spawn point and could trap the avatar before the first
-        // input, making the whole interior appear immobile.
-        if (id === "treehouse") player.position.set(origin - 3.10, .02, .92);
+        if (id === "treehouse") player.position.set(origin - 3.10, .058, .92);
         else player.position.set(origin, .02, 3.32);
-        walkYaw = Math.PI;
-        player.rotation.y = walkYaw;
         roomLight.position.set(origin - 1.18, 1.3, -4.8);
         roomLight.visible = true;
         if (id === "castle" && world.rooms[id].interactive.video) {
@@ -556,6 +551,8 @@ async function begin() {
         music.setContext("room", seasonEffects.index);
         clearInput();
         orientCamera();
+        walkYaw = Math.PI + (id === "treehouse" ? cameraYaw : 0);
+        player.rotation.y = walkYaw;
         updateFieldOfView();
         updateCamera(1, true);
         stamp(id);
@@ -1069,8 +1066,6 @@ async function begin() {
     viewButton.addEventListener("click", () => {
         if (room === "treehouse") {
             treehouseFirstPerson = !treehouseFirstPerson;
-            player.visible = !treehouseFirstPerson;
-            orientCamera();
             updateCamera(1, true);
             updateInterface();
             return;
@@ -1379,9 +1374,8 @@ async function begin() {
             const roomData = world.rooms[room];
             const local = x - roomData.room.position.x;
             if (Math.abs(local) > 5.03 || Math.abs(z) > 5.39) return null;
-            if (roomData.walkable && !roomData.walkable(local, z)) return null;
-            if (!roomData.walkable && local > 3.80 && Math.abs(z - .1) < 1.8) return null;
-            return (!roomData.walkable || Math.hypot(local + 1.44, z - .65) > .89) ? .045 : null;
+            if (roomData.walkable) return roomData.walkable(local, z) ? .058 : null;
+            return local > 3.80 && Math.abs(z - .1) < 1.8 ? null : .045;
         } : (x, z, height) => {
             if (treeJump) {
                 if (!canWalk(x, z)) return null;
@@ -1511,6 +1505,29 @@ async function begin() {
         jump.height = Math.max(0, height - below);
     }
 
+    const treehouseDirection = new T.Vector3();
+    let treehouseDistance = 0;
+    function positionTreehouseCamera(dt, snap) {
+        const apartment = world.rooms.treehouse;
+        const eye = Math.min(anchor.y + 1.04, apartment.ceilingY - .22);
+        wanted.set(anchor.x, eye, anchor.z);
+        const horizontal = Math.cos(tilt);
+        treehouseDirection.set(Math.sin(cameraYaw) * horizontal, Math.sin(tilt), Math.cos(cameraYaw) * horizontal);
+
+        // Retract immediately, then ease back along the requested heading.
+        // Blending world positions instead can cut through a corner or the head.
+        const limit = treehouseFirstPerson ? 0 : apartment.cameraDistance(wanted, treehouseDirection, 2.7 * zoom);
+        treehouseDistance = snap ? limit : Math.min(limit, T.MathUtils.damp(treehouseDistance, limit, 10, dt));
+
+        // In tight spaces use eye level without drawing the avatar over the lens.
+        // Separate thresholds prevent flicker while moving along a wall.
+        const minDistance = T.MathUtils.clamp(.72 / camera.aspect, 1.22, 1.48);
+        player.visible = treehouseDistance >= minDistance + (snap || player.visible ? 0 : .16);
+        const pullback = treehouseDistance * T.MathUtils.smoothstep(treehouseDistance, .45, minDistance);
+        wanted.addScaledVector(treehouseDirection, pullback);
+        look.copy(wanted).addScaledVector(treehouseDirection, -1);
+    }
+
     function updateCamera(dt, snap = false) {
         if (mode === "dive") {
             dive.cameraPose(camera, cameraYaw, tilt, zoom, passenger);
@@ -1595,25 +1612,11 @@ async function begin() {
             const dx = Math.sin(azimuth), dz = Math.cos(azimuth);
             wanted.set(anchor.x, anchor.y + .85, anchor.z);
             look.set(wanted.x + dx * 6, wanted.y - (.12 + tilt) * 5, wanted.z + dz * 6);
-        } else if (room === "treehouse" && treehouseFirstPerson) {
-            // The apartment is explored from the child's eye level. The
-            // camera never rises above the room shell and the player model is
-            // hidden so the view stays genuinely first person.
-            const origin = world.rooms[room].room.position.x;
-            const eye = anchor.y + 1.08;
-            wanted.set(anchor.x, eye, anchor.z);
-            const distance = 8;
-            look.set(
-                wanted.x + Math.sin(cameraYaw) * Math.cos(tilt) * distance,
-                eye - Math.sin(tilt) * distance,
-                wanted.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance
-            );
-            wanted.x = T.MathUtils.clamp(wanted.x, origin - 4.72, origin + 4.72);
-            wanted.z = T.MathUtils.clamp(wanted.z, -5.18, 5.18);
-            wanted.y = Math.min(world.rooms[room].ceilingY - .42, wanted.y);
-            player.visible = false;
+        } else if (room === "treehouse") {
+            positionTreehouseCamera(dt, snap);
+            snap = true;
         } else {
-            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? (room === "treehouse" ? 3.15 : 3.4) : 5.15) * zoom;
+            const distance = (mode === "wheel" ? 5.9 : mode === "boat" ? 6.4 : room ? 3.4 : 5.15) * zoom;
             look.copy(anchor);
             look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
@@ -1622,91 +1625,9 @@ async function begin() {
                 const origin = world.rooms[room].room.position.x;
                 wanted.x = T.MathUtils.clamp(wanted.x, origin - 5.2, origin + 5.2);
                 wanted.z = T.MathUtils.clamp(wanted.z, -5.6, 5.6);
-                wanted.y = Math.min(room === "treehouse" ? 2.26 : 3.99, wanted.y);
+                wanted.y = Math.min(3.99, wanted.y);
                 look.x -= Math.sin(cameraYaw) * .65;
                 look.z -= Math.cos(cameraYaw) * .65;
-                if (room === "treehouse" && !treehouseFirstPerson && world.rooms[room].walkable) {
-                    // Keep the third-person orbit in the same room as the
-                    // player. When a requested angle faces a wall, try nearby
-                    // angles instead of accepting a wall-filling view.
-                    const roomData = world.rooms[room];
-                    const roomOrigin = roomData.room.position.x;
-                    const startX = anchor.x - roomOrigin;
-                    const startZ = anchor.z;
-                    const desiredX = wanted.x - roomOrigin;
-                    const desiredZ = wanted.z;
-                    const orbitDistance = Math.min(2.95, Math.hypot(desiredX - startX, desiredZ - startZ));
-                    const requestedAngle = Math.atan2(desiredZ - startZ, desiredX - startX);
-                    const clear = (x, z) =>
-                        roomData.walkable(x, z) &&
-                        roomData.walkable(x + .38, z) &&
-                        roomData.walkable(x - .38, z) &&
-                        roomData.walkable(x, z + .38) &&
-                        roomData.walkable(x, z - .38);
-                    const offsets = [0, .35, -.35, .70, -.70, 1.05, -1.05, 1.40, -1.40, Math.PI];
-                    let chosen = null, chosenLength = 0;
-                    for (const offset of offsets) {
-                        const angle = requestedAngle + offset;
-                        const targetX = startX + Math.cos(angle) * orbitDistance;
-                        const targetZ = startZ + Math.sin(angle) * orbitDistance;
-                        let safeX = startX;
-                        let safeZ = startZ;
-                        for (let i = 1; i <= 32; i++) {
-                            const t = i / 32;
-                            const sampleX = startX + (targetX - startX) * t;
-                            const sampleZ = startZ + (targetZ - startZ) * t;
-                            if (!clear(sampleX, sampleZ)) break;
-                            safeX = sampleX;
-                            safeZ = sampleZ;
-                        }
-                        const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
-                        // Several angles may be clear for different lengths.
-                        // Keep the longest one so the first frame never lands
-                        // beside a wall with the camera pressed into the head.
-                        if (safeLength > chosenLength) {
-                            chosen = { x: safeX, z: safeZ };
-                            chosenLength = safeLength;
-                        }
-                    }
-                    if (!chosen || chosenLength < 1.25) {
-                        // A valid room still deserves a readable third-person
-                        // distance. Search a full ring before accepting a
-                        // close fallback, which avoids the giant-hair view on
-                        // narrow phone layouts.
-                        for (let i = 0; i < 16; i++) {
-                            const angle = i * Math.PI / 8;
-                            const targetX = startX + Math.cos(angle) * 2.20;
-                            const targetZ = startZ + Math.sin(angle) * 2.20;
-                            let safeX = startX, safeZ = startZ;
-                            for (let step = 1; step <= 32; step++) {
-                                const t = step / 32;
-                                const sampleX = startX + (targetX - startX) * t;
-                                const sampleZ = startZ + (targetZ - startZ) * t;
-                                if (!clear(sampleX, sampleZ)) break;
-                                safeX = sampleX;
-                                safeZ = sampleZ;
-                            }
-                            const safeLength = Math.hypot(safeX - startX, safeZ - startZ);
-                            if (safeLength > chosenLength) {
-                                chosen = { x: safeX, z: safeZ };
-                                chosenLength = safeLength;
-                            }
-                        }
-                    }
-                    if (!chosen) chosen = { x: startX, z: startZ };
-                    wanted.x = roomOrigin + chosen.x;
-                    wanted.z = chosen.z;
-                    const viewDx = chosen.x - startX;
-                    const viewDz = chosen.z - startZ;
-                    const viewLength = Math.hypot(viewDx, viewDz);
-                    if (viewLength > .01) {
-                        look.x = anchor.x - viewDx / viewLength * .65;
-                        look.z = anchor.z - viewDz / viewLength * .65;
-                    } else {
-                        look.x = anchor.x;
-                        look.z = anchor.z;
-                    }
-                }
             } else if (mode === "walk") {
                 keepBuildingsOutsideCamera(look, wanted);
             }
@@ -1726,7 +1647,7 @@ async function begin() {
         const range = camera.position.distanceTo(lastLook);
         // Scale both haze and depth precision with the actual camera distance,
         // including the flight from the island view down to the player.
-        const near = range > 30 ? 1 : .08;
+        const near = room === "treehouse" ? .04 : range > 30 ? 1 : .08;
         if (near !== camera.near) {
             camera.near = near;
             camera.updateProjectionMatrix();
