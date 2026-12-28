@@ -3,10 +3,10 @@ const T = window.THREE;
 const halfPi = Math.PI / 2;
 const assignments = {
     // Each sofa slot has its own walk-in point, foot anchor and seat-height correction.
-    father: { z: 8.82, x: 1.16, lift: 0.1, bed: [6.51, 9.3, -halfPi, 1.8, 0.955, 5.2, 9.2] },
-    boy: { z: 9.52, x: 1.12, lift: 0.29, bed: [4.94, 1.11, 0, 1.2, 0.91, 4.95, 2.56] },
-    sister: { z: 10.18, x: 1.12, lift: 0.37, bed: [2.51, 1.53, halfPi, 0.8, 0.885, 2.66, 2.64] },
-    mother: { z: 10.86, x: 1.16, lift: 0.14, bed: [6.6, 10.2, -halfPi, 1.6, 0.94, 5.2, 10.35] },
+    father: { z: 8.82, x: 1.245, lift: 0.136, bed: [6.51, 9.3, -halfPi, 1.8, 0.955, 5.2, 9.2] },
+    boy: { z: 9.52, x: 1.198, lift: 0.34, bed: [4.94, 1.11, 0, 1.2, 0.91, 4.95, 2.56] },
+    sister: { z: 10.18, x: 1.166, lift: 0.425, bed: [2.51, 1.53, halfPi, 0.8, 0.885, 2.66, 2.64] },
+    mother: { z: 10.86, x: 1.298, lift: 0.182, bed: [6.6, 10.2, -halfPi, 1.6, 0.94, 5.2, 10.35] },
 };
 const doorSpots = [
     [1.7, 4.98],
@@ -119,7 +119,7 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         g.blocked = 0;
     }
     function command(g, state) {
-        if (!g) return;
+        if (!g || g.rest?.kind === state) return;
         if (g.rest) {
             const [x, z] = g.stand;
             g.body.position.set(x, 0, z);
@@ -274,18 +274,19 @@ export function createHousehold({ scene, residents, player, resting, route, vali
         }
     }
     function unobstruct(camera, focus, inside) {
-        const eye = camera.position,
-            ray = focus.clone().sub(eye),
-            length = ray.length();
-        ray.normalize();
+        const eye = camera.position;
+        const dx = focus.x - eye.x, dz = focus.z - eye.z;
+        const lengthSq = Math.max(0.0001, dx * dx + dz * dz);
         for (const { body, resident, rest } of guests.values()) {
             body.visible = true;
             if (!inside || rest?.kind === "sleep") continue;
-            const p = body.position.clone().sub(eye);
-            const d = Math.max(0, Math.min(length, p.dot(ray)));
-            p.addScaledVector(ray, -d);
-            const bottom = body.position.y;
-            if (Math.hypot(p.x, p.z) < 0.31 && -p.y > -0.08 && -p.y < resident.targetHeight + 0.08)
+            // Closest point on the camera boom to the vertical body axis.
+            // Projecting the feet in 3D alone misses an adult's head.
+            const x = body.position.x - eye.x, z = body.position.z - eye.z;
+            const t = Math.max(0, Math.min(1, (x * dx + z * dz) / lengthSq));
+            const height = eye.y + (focus.y - eye.y) * t - body.position.y;
+            const radius = 0.32 + 0.12 * (1 - t);
+            if (Math.hypot(x - t * dx, z - t * dz) < radius && height > -0.08 && height < resident.targetHeight + 0.08)
                 body.visible = false;
         }
     }

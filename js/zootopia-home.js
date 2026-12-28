@@ -1,4 +1,4 @@
-import { createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=1";
+import { createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=2";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
 export function createTreehouse(R, actor, exit, residents = [], tv = null) {
@@ -292,12 +292,12 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     block(6.05, 11.94, 1.87, 0.34);
     rug(1.93, 9.95, 2.36, 2.73);
     // Four separate cushions and an unobstructed aisle between sofa and coffee table.
-    block(0.68, 9.84, 1, 2.98);
-    soft(0xb68f69, 0.68, 0.255, 9.84, 1, 0.4, 2.98, 0.13);
+    block(0.64, 9.84, 0.92, 2.98);
+    soft(0xb68f69, 0.64, 0.255, 9.84, 0.92, 0.4, 2.98, 0.13);
     soft(cream, 0.31, 0.62, 9.84, 0.31, 1.04, 2.98, 0.14);
     for (let i = 0; i < 4; i++) {
         const z = 8.82 + i * 0.68;
-        soft(0xffedd4, 0.81, 0.455, z, 0.76, 0.18, 0.67, 0.08);
+        soft(0xffedd4, 0.765, 0.455, z, 0.67, 0.18, 0.67, 0.08);
         soft(i === 1 || i === 2 ? 0xf2d6b2 : 0xd1d3b3, 0.48, 0.83, z, 0.19, 0.66, 0.66, 0.09).rotation.z = 0.08;
     }
     for (let i of [-1, 1]) soft(cream, 0.7, 0.57, 9.84 + i * 1.43, 1, 0.55, 0.16, 0.075);
@@ -814,6 +814,10 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         toast("视频未能播放，请检查网络或浏览器是否支持 AV1");
     }
     function goRest(kind) {
+        if (seat && (sleep ? "sleep" : "sit") === kind) {
+            familyView = !sleep && !firstPerson;
+            return;
+        }
         stand();
         clearInput();
         const spot = restSpot("boy", kind);
@@ -923,7 +927,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         const aspect = W / H;
         indoor.aspect = aspect;
         // Fit the nearest head and the screen edges even in portrait.
-        indoor.fov = sleep ? (aspect < 0.85 ? 88 : 70) : max(55, (2 * Math.atan(0.924 / aspect) * 180) / pi);
+        indoor.fov = sleep ? (aspect < 0.85 ? 88 : 70) : max(58, (2 * Math.atan(0.952 / aspect) * 180) / pi);
         indoor.updateProjectionMatrix();
         if (sleep) {
             indoor.position.set(5.33, 2.58, 2.91);
@@ -931,7 +935,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         } else {
             const balcony = doors.find((o) => o.name === "阳台");
             balcony.open = true;
-            indoor.position.set(2.12, 1.83, 12.89);
+            indoor.position.set(2.04, 1.90, 13.06);
             indoor.lookAt(2.14, 0.91, 9.66);
         }
         indoor.updateMatrixWorld();

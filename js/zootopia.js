@@ -1,5 +1,5 @@
 import { createFormation, sail } from "./zootopia-party.js?v=2";
-import { createTreehouse } from "./zootopia-home.js?v=2";
+import { createTreehouse } from "./zootopia-home.js?v=3";
 import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=8";
 import { createFishing } from "./zootopia-lake.js?v=3";
 import { createDive } from "./zootopia-dive.js?v=3";
