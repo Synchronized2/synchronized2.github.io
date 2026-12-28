@@ -1,5 +1,5 @@
-import {createFriends,companionPanel} from "./zootopia-pets.js?v=1";
-import {east,highway,townClear} from "./zootopia-roads.js?v=1";
+import {createFriends,companionPanel} from "./zootopia-pets.js?v=2";
+import {east,highway,townClear} from "./zootopia-roads.js?v=2";
 const T=window.THREE;
 const {random,cos,sin,hypot,PI}=Math;
 const between=(a,b)=>a+random()*(b-a);

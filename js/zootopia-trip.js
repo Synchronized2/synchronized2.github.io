@@ -1,16 +1,16 @@
-import {east,aisle,home,towerBay,linkZ,crossing,highway,townClear,treeClear,navigate} from "./zootopia-roads.js?v=1";
+import {east,aisle,home,towerBay,linkZ,crossing,highway,forestRoad,coast,townClear,treeClear,navigate} from "./zootopia-roads.js?v=2";
 import {createFormation} from "./zootopia-party.js?v=3";
 import {instanceParts} from "./zootopia-art.js?v=3";
-import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit} from "./zootopia-isles.js?v=4";
-import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=5";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=2";
-import {festival} from "./zootopia-festival.js?v=1";
+import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=5";
+import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=6";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=3";
+import {festival} from "./zootopia-festival.js?v=2";
 const shows={fireworks:["castle","城堡烟花秀"],parade:["castle","花车巡游"]};
 const trails={...activities,...gates};
 const T=window.THREE;
 const {PI,sin,cos,hypot,abs}=Math;
 const clamp=T.MathUtils.clamp;
-const names={home:"风铃树屋",tower:"天际塔",town:"石桥小镇",bridge:"风铃跨海桥",garage:"风铃车站",camp:"森林露营谷",dino:"远古恐龙岛",cove:"海盗岛",future:"星际未来城",range:"野生动物园",frost:"冰雪山谷"};
+const names={home:"风铃树屋",tower:"天际塔",town:"石桥小镇",bridge:"风铃湾大桥",forest:"林间大道",garage:"风铃车站",camp:"森林露营谷",dino:"远古恐龙岛",cove:"海盗岛",future:"星际未来城",range:"野生动物园",frost:"冰雪山谷"};
 const gap=(p,q)=>hypot(p.x-q.x,p.z-q.z);
 
 const angle=x=>Math.atan2(sin(x),cos(x));
@@ -31,6 +31,24 @@ function garage(p) {
         box(g,0xffefbf,x,1.53,-4.61,.97,.56,.08);
         box(g,0x304c5b,x,1.53,-4.55,.81,.4,.08);p.block(x,-5,.81);
     }
+    // Pump hoses, round gauges, striped canopy and shed rafters.
+    for(const x of [-3,0,3]){
+        for(const b of [-1,1]){
+            const a=x+.531*b;
+            rod(g,0x273c43,[a,1.32,-4.87],[a,.576,-4.56],.036);
+            rod(g,0x273c43,[a,.576,-4.56],[a,.405,-4.69],.034);
+            box(g,0xffa244,a,1.23,-4.566,.104,.354,.132);
+        }
+        for(let j=-1;j<=1;j++)box(g,0x70dfc6,x+j*.182,1.517,-4.489,.112,.18,.039);
+        box(g,0x244555,x,.115,-5,1.591,.23,.93);
+    }
+    for(const x of [-5,5])for(const z of [-6,1]){
+        drum(g,0xe79239,x,.362,z,.365,.728);
+        rod(g,0x215450,[x,2.833,z],[x*.68,4.11,z],.12);
+    }
+    for(let i=-7;i<=7;i++){
+        box(g,i%2?0xffc456:0xd74b36,i*.737,4.76,-2.5,.736,.24,8.423);
+    }
     instanceParts(g);
 }
 export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=()=>true,height=()=>0}) {
@@ -38,6 +56,9 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     // This road reaches the forest long after the town has been culled.
     const link=world.outside?.getObjectByName("风铃公路");
     if(link)scene.add(link);
+    const continent=world.outside?.getObjectByName("风铃大陆");
+    if(continent)scene.add(continent);
+    get("shore").setAttribute("points",coast.map(([x,z])=>[54+x*.463,75+z*.43].join(",")).join(" "));
     const {pads,clear,near}=buildIsles(land);
     garage(pads.garage);
     const cars=[vehicle(scene,false),vehicle(scene,true)],bag=loadPack();
@@ -61,6 +82,9 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     let ride,done=false,rideTime=0;
     function prepare(id){
         if(!built.has(id)){decorate(id,pads[id]);built.add(id);}
+        // Register solid props before choosing a landing slot, even on direct visits.
+        if(id==="camp")camp??=buildCamp(pads.camp);
+        if(id==="dino")dino??=buildDino(pads.dino);
     }
     function startRide(id){
         if(!rides.has(id))rides.set(id,shows[id]?festival(world,id==="parade"):buildAdventure(id));
@@ -78,12 +102,11 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         hypot(m.actor.root.position.x-x,m.actor.root.position.z-z)<r+.52);
     function drivable(x,z,r=rv?3.04:2.74) {
         if(x<152)return townClear(x,z,r)&&!busy(x,z,r);
-        if(x>554-r || abs(z)>149-r || !clear(x,z,r))return false;
-        const u=abs(x-east);
-        if(u<21+r&&abs(abs(z)-83*Math.sqrt(1-(u/122)**2))>4.25-r)return false;
+        if(!clear(x,z,r))return false;
         return sites.every(q=>hypot(q.x-x,q.z-z)>14.65+r);
     }
     function groundY(x,z){
+        if(forestRoad(x,z))return .08;
         if(x<152)return highway(x,z)?.106:height(x,z);
         return abs(hypot((x-east)/122,z/83)-1)<.05?.045:0;
     }
@@ -108,7 +131,8 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     const formation=createFormation(pass,groundY,[]);
     function locate(p) {
         if(p.x<95)return "town";
-        if(p.x<147)return "bridge";
+        if(p.x<155&&abs(p.z-linkZ)<6)return "bridge";
+        if(forestRoad(p.x,p.z))return "forest";
         return Object.keys(pads).find(id=>gap(p,pads[id])<34)||"road";
     }
     function findBay(p){
@@ -143,7 +167,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             write(get("look"),view?"看前方":"看家人");
             return;
         }
-        let label,keys,place=names[zone]||"双岛环线";
+        let label,keys,place=names[zone]||"风铃大陆";
         if(foot) {
             focus=Object.keys(spots).find(id=>gap(spots[id],root.position)<1.67);
             label=gates[focus]?gates[focus][1]:focus?taskInfo(focus,bag).name:parked&&gap(car.root.position,root.position)<10?"全家上车":"叫车上车";
@@ -204,16 +228,20 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(info.need)notice(info.need);
     }
     function seats(parent,raft=false) {
+        clearSteps(parent);
         if(!raft)car.boosters.forEach(b=>b.visible=false);
         people.forEach(({id,actor},i)=>{
-            const [x,z]=seat(i);
-            const height=.996+(i>=2?.18:0);
+            const slot=row(people,i);
+            const [x,z]=seat(slot);
+            const height=.996+(slot>=2?.18:0);
             const lift=id==="sister"?.29:id==="boy"?.085:0;
             if(!raft && lift) {
-                const pad=car.boosters[i];
+                const pad=car.boosters[slot];
                 pad.scale.y=lift;pad.position.y=height+lift*.5;pad.visible=true;
             }
-            sit(actor,id,parent,x,raft?.542:height+lift,z);
+            const y=raft?.542:height+lift;
+            support(parent,i,id,x,y,z,raft?.122:.585);
+            sit(actor,id,parent,x,y,z);
         });
     }
     function board() {
@@ -245,6 +273,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         }
         notice("车停好了，这里太窄，请挪一点再下车。");return false;
     }
+    let steer=0;
     function drive(dt,x,y) {
         const p=car.root.position;
         let a=car.root.rotation.y,ds=0,dx,dz;
@@ -280,6 +309,8 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             if(target||abs(speed)>1.4)notice("前方有障碍，倒车或原地转向吧。",1.7);
             speed=0;target=null;car.root.rotation.y=a;return;
         }
+        steer=T.MathUtils.damp(steer,clamp(angle(car.root.rotation.y-a)/Math.max(.001,dt),-1,1),9,dt);
+        car.steering.rotation.z=steer*.42;
         put(p.x+dx,p.z+dz,a);
         for(const w of car.wheels)w.rotation.x+=ds/.42;
     }
@@ -358,11 +389,25 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         hud();
     }
     function routeTo(id) {
-        if(ride||phase==="river")back();
+        if(ride||phase==="river"||job)back();
         land.visible=true;
         if(phase!=="drive"&&!board())return;
         get("panel").hidden=true;
         const start=car.root.position,end=bays[id];
+        // Prefer the shortcut when it avoids the long way round the bay.
+        if((start.x<213&&end.x>213&&end.z>5)||(end.x<213&&start.x>213&&start.z>5)||
+            forestRoad(start.x,start.z)&&start.x>105){
+            const turn={x:89,z:32},eastEnd={x:end.x>350||start.x>350?462.6:237.4,z:32};
+            const stops=start.x<213?[turn,eastEnd,end]:end.x<213?[eastEnd,turn,end]:[end];
+            const path=[];
+            let from=start;
+            for(const via of stops){
+                const leg=navigate(from,via,drivable);
+                if(!leg){path.length=0;break;}
+                path.push(...leg);from=via;
+            }
+            if(path.length){route=path;target=id;hud();return;}
+        }
         // For long journeys follow the exact road centreline over the two
         // narrow bridges. Only plan a local path to the nearest on-ramp.
         const at=p=>Math.atan2(-p.z/83,(east-p.x)/122);
@@ -407,9 +452,10 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             if(!dry(u,v)||!drivable(u,v,.48)){notice("棚子这边有障碍，挪到空地再展开吧。");return;}
         }
         rvPicnic=car.awning.visible=true;
-        phase="picnic";
+        phase="picnic";clearSteps(car.root);
         people.forEach(({actor,id},i)=>{
             const [x,z]=picnicSeats[i];
+            support(car.root,i,id,x,.505,z,.089,z>0?PI:0);
             sit(actor,id,car.root,x,.505,z,z>0?PI:0);
         });
         poseReset();
@@ -459,6 +505,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     function leave(here=false) {
         if(river)river.g.visible=false;
         if(rvPicnic){car.awning.visible=false;rvPicnic=false;}
+        if(continent)continent.visible=true;
         target=null;route=[];speed=0;
         for(const {actor,restore:r} of people) {
             const body=actor.root;
@@ -491,20 +538,27 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             tilt=view?.59:rv&&!rafting?.53:.445;
             if(rafting)tilt+=Math.max(0,m.rotation.x*(view?-.82:.82));
             targetPos.y+=.94;
-            if(view)dist=6.46;
+            if(view){dist=5.7;targetPos.y+=rafting?.046:.54;tilt=rafting?.54:.375;}
+            if(rv&&!view&&!rafting)tilt=Math.max(tilt,.702);
         }else if(job){
-            const [id,,x,z]=activities[job.id],p=pads[id].pos(x,z);
-            targetPos.set(p.x,job.id==="feed"?2.26:1,p.z);
-            base=pads[id].yaw+.41;
-            if(job.id==="feed"||job.id==="cabin")dist=10;
-            tilt=.39;
+            const [id,,x,z]=activities[job.id],site=pads[id];
+            const large=job.id==="cabin"||job.id==="tent";
+            const feed=job.id==="feed";
+            const p=site.pos(x,z+(large?1.44:feed?-.51:job.id==="fish"?.62:1.01));
+            targetPos.set(p.x,feed?2.32:large?1.59:job.id==="chop"?1.88:.93,p.z);
+            dist=large?10.6:feed?9.4:job.id==="chop"?8.74:6.71;
+            tilt=large?.28:feed?.22:.434;
+            base=site.yaw+(large?-.229:feed?1.26:job.id==="fish"?.441:.776);
         }else{
             targetPos.copy(root.position);targetPos.y+=1.16;base=0;
         }
         if(phase==="foot")base=heading;
+        const tall=camera.aspect<.85;
         const az=base+yaw;
         let el=clamp(tilt+pitch-.33,.13,1.19);
-        dist*=zoom*(camera.aspect<.85?1.24:1);
+        dist*=zoom*(tall?1.18:1);
+        if(job)dist=Math.max(dist,tall?8.36:5.5);
+        if(phase==="foot"&&tall)dist=Math.max(dist,5.51);
         if(phase==="drive")dist=Math.max(view?5.9:6.7,dist);
         if(rafting) {
             // At side angles lift over the canyon wall and keep the boom above the water.
@@ -513,7 +567,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         }
         const dir=three(sin(az)*cos(el),sin(el),cos(az)*cos(el));
         if(phase==="foot"||phase==="drive") {
-            for(let d=.8;d<dist;d+=.19){
+            for(let d=phase==="drive"?1.52:.8;d<dist;d+=.19){
                 const x=targetPos.x+dir.x*d,z=targetPos.z+dir.z*d;
                 if((phase==="foot"?!pass(x,z):!dry(x,z)||x<95&&!townClear(x,z,.35))&&targetPos.y+d*dir.y<8){
                     // Tilt over a nearby obstacle instead of moving into the boy.
@@ -531,6 +585,9 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             const p=r.actor.root.getWorldPosition(point);p.y+=.83;
             const u=p.sub(targetPos).dot(dir);
             r.actor.root.visible=phase!=="foot"||r===people[0]||u<.1||u>dist||p.addScaledVector(dir,-u).lengthSq()>.32;
+        }
+        for(const pad of sites)if(pad.node.visible){
+            pad.gantry.visible=!(phase==="foot"&&gap(root.position,pad)<15&&gap(root.position,pad)>7);
         }
         const occupied=[];
         for(const {label,p} of pins) {
@@ -558,6 +615,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
             const steps=Math.ceil(dt/.04)||1;
             for(let i=0;i<steps;i++){
                 if(!done)rideTime+=dt/steps;
+                ride.skipPose=i<steps-1;
                 state=stepAdventure(ride,people,camera,done?0:dt/steps,x,y,yaw,pitch,zoom,rideTime,view);
                 done=done||state[2];
             }
@@ -584,6 +642,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         }
         if(!active)return;
         if(link)link.visible=phase!=="river";
+        if(continent)continent.visible=phase!=="river";
         const p=phase==="drive"||phase==="picnic"?car.root.position:root.position;
         if(phase!=="river"){
             land.visible=p.x>34;
@@ -597,14 +656,19 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         people.forEach(({actor,id,moving,hand},i)=>{
             const k=job?.id,tool=k==="fish"?"fish":k==="chop"&&id==="sister"?"feed":
                 k==="tent"||k==="cabin"?(job.reward.wood?"build":"snack"):k==="plant"?"feed":k;
-            const pose=phase==="picnic"?"eat":!job||job.finished?"trip":k==="fish"?"fishing":k==="chop"||k==="dig"?"play":"cook";
+            const pose=phase==="picnic"?"eat":k==="cook"&&job.finished?"cook":seated?{
+                outing:true,driver:i===0&&phase==="drive",
+                turning:phase==="drive"?steer:x,
+                brace:phase==="river"?Math.max(0,river.boat.rotation.x):0,
+                look:i===0?0:.31*sin(t*.8+i)
+            }:!job||job.finished?"trip":k==="fish"?"fishing":k==="chop"||k==="dig"?"play":"cook";
             actor.animate(t+i*.13,Math.min(.1,dt),phase==="foot"?moving||0:0,seated,0,null,0,pose);
-            if(job&&hand&&!job.finished) {
+            if(job&&hand&&(!job.finished||k==="cook")) {
                 const prop=gear[i];
                 prop.g.visible=true;hand.getWorldPosition(prop.g.position);
                 prop.g.rotation.y=actor.root.rotation.y;
-                prop.g.scale.setScalar(id==="sister"?.69:id==="boy"?.86:1);
-                prop.show(tool,job.f);
+                prop.g.scale.setScalar(k==="fish"?1:id==="sister"?.69:id==="boy"?.86:1);
+                prop.show(tool,job.f,t+i*.163);
             }
         });
         cameraAt(yaw,pitch,zoom);hud();
@@ -613,6 +677,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     land.visible=false;
     function outside(visible,p){
         if(link)link.visible=visible;
+        if(continent)continent.visible=visible;
         land.visible=visible&&p.x>34;
         if(land.visible)near(p.x,p.z);
         car.root.visible=visible&&parked;

@@ -1,10 +1,43 @@
-// One horizontal coordinate system for the original town and both islands.
+// One coastline drives the terrain mesh, travel map and clearance tests.
+// Two long tidal inlets frame the wooded isthmus at z=32.
+export const coast=[
+    [-110,-23],[-101,-58],[-77,-67],[-59,-89],[-31,-85],[-9,-98],[27,-88],[50,-92],
+    [79,-75],[99,-52],[106,-29],[108,-10],[119,4],[134,6],[146,-6],[150,-42],
+    [174,-63],[158,-104],[186,-132],[222,-121],[255,-146],[289,-136],[307,-151],
+    [332,-136],[332,-98],[334,-70],[327,-42],[335,-9],[343,10],[357,13],[370,1],
+    [362,-44],[369,-71],[368,-99],[389,-139],[422,-150],[447,-122],[489,-132],
+    [522,-106],[508,-77],[549,-47],[538,-11],[552,20],[521,46],[536,81],
+    [506,110],[482,106],[462,135],[419,120],[401,146],[370,126],[369,94],
+    [366,66],[355,48],[336,54],[334,76],[334,113],[305,145],[267,136],[253,116],
+    [220,132],[191,105],[168,115],[159,76],[133,62],[115,73],[99,57],[78,70],
+    [61,92],[32,87],[11,101],[-21,94],[-44,81],[-72,87],[-103,62],[-99,31],[-116,14]
+];
+const edges=coast.map(([x,z],i)=>{
+    const [u,v]=coast[(i+1)%coast.length],dx=u-x,dz=v-z;
+    return {x,z,v,dx,dz,min:Math.min(v,z),max:Math.max(v,z),inv:1/(dx*dx+dz*dz)};
+});
+export function mainland(x,z,r=0) {
+    let inside=false;
+    for(const e of edges) {
+        if(z<e.min-r||z>e.max+r)continue;
+        const u=x-e.x,v=z-e.z;
+        if((e.z>z)!==(e.v>z)&&u<v*e.dx/e.dz)inside=!inside;
+        if(r>0){
+            const t=Math.min(1,Math.max(0,(u*e.dx+v*e.dz)*e.inv));
+            if((u-t*e.dx)**2+(v-t*e.dz)**2<r*r)return false;
+        }
+    }
+    return inside;
+}
+export const forestRoad=(x,z,margin=0)=>
+    Math.abs(x-89)<4.6+margin && z>=-20-margin && z<=32+margin ||
+    x>=84.5-margin && x<=464+margin && Math.abs(z-32)<4.6+margin;
 export const east=350, linkZ=-19.5;
 export const home={x:-28.6,z:2.5,yaw:Math.PI}, towerBay={x:-6,z:25.5,yaw:-Math.PI/2};
-export const highway=(x,z)=>x>=-32&&x<=232&&Math.abs(z-linkZ)<4.85 ||
+export const highway=(x,z)=>forestRoad(x,z)||x>=-32&&x<=232&&Math.abs(z-linkZ)<4.85 ||
     x>=-32.5&&x<=-24.8&&z>=linkZ&&z<=28 ||
     z>=21.5&&z<=27.5&&x>=-29&&x<=.4;
-export const crossing=(x,z,pad=0)=>x>89&&x<161&&Math.abs(z-linkZ)<4.47-pad;
+export const crossing=(x,z,pad=0)=>x>96-pad&&x<155+pad&&Math.abs(z-linkZ)<4.47-pad;
 // The strip between the tower and the parked plane is a straight aisle.
 export const aisle=(x,z)=>x>=-16&&x<=-5.9&&Math.abs(z-25.5)<.16;
 const trees=new Map();
@@ -42,7 +75,8 @@ for(const [x,z,r=.59] of fixed){
 export function townClear(x,z,r) {
     if(aisle(x,z))r=Math.min(2.1,r);
     if(crossing(x,z,r))return true;
-    if((x/(103-r))**2+(z/(91-r))**2>=1 || !treeClear(x,z,r))return false;
+    if(!mainland(x,z,r+.55)||!treeClear(x,z,r))return false;
+    if(x>98-r&&x<154+r&&Math.abs(Math.abs(z-linkZ)-4.86)<r+.27)return false;
     if(((x-22)/(14.6+r))**2+((z-16)/(13+r))**2<1)return false;
     for(const [l,h,a,b] of boxes){
         const dx=Math.max(0,x-h,l-x), dz=Math.max(0,z-b,a-z);
@@ -59,6 +93,7 @@ export function navigate(start,end,valid) {
     const step=1.5;
     const cache=new Map(),heap=[];
     const cost=(x,z)=>{
+        if(forestRoad(x,z))return 1+Math.min(Math.abs(x-89),Math.abs(z-32))*.11;
         if(highway(x,z))return 1+Math.min(Math.abs(z-linkZ),Math.abs(x+28.65),Math.abs(z-25.4))*.1;
         const ring=Math.abs(Math.hypot((x-east)/122,z/83)-1);
         return ring<.05?1+ring*9:2.65;

@@ -1,5 +1,5 @@
 // Trailheads live on the drivable loop. Build each ride only on first use.
-import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau } from "./zootopia-isles.js?v=4";
+import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau, row, support, clearSteps, shade, wheel } from "./zootopia-isles.js?v=5";
 import { instanceParts } from "./zootopia-art.js?v=3";
 const T = window.THREE;
 const { sin, cos, PI, abs, hypot } = Math,
@@ -40,6 +40,7 @@ const bevel = new T.BoxGeometry(1, 1, 1, 6, 6, 6);
         pos.setXYZ(i, inner.x, inner.y, inner.z);
     }
 }
+shade(bevel);
 function panel(g, c, x, y, z, w, h, d) {
     const m = box(g, c, x, y, z, w, h, d);
     m.geometry = bevel;
@@ -68,7 +69,7 @@ function trimKart(g, c, round) {
     contact(g, 0.017, 3.18, 3.68);
     panel(g, ink, 0, 1.14, -0.41, 0.78, 0.85, 0.24);
     panel(g, c, 0, 1.49, -0.41, 0.73, 0.16, 0.255);
-    rod(g, ink, [0, 0.46, 0.69], [0, 1.26, 0.6], 0.055);
+
     if (round) {
         ball(g, c, 0, 0.52, 0.832, 0.651, 0.124, 0.23);
         ring(g, cream, 0, 0.476, 0, 0.91, 0.05).rotation.x = PI / 2;
@@ -139,6 +140,21 @@ function stands(land, round) {
         land.remove(b);
     }
     if (round) {
+        for(let j=0;j<48;j++){
+            const a=j*tau/48,x=sin(a),z=cos(a);
+            const c=colors[j%4];
+            panel(land,ink,12.96*x,.812,12.96*z,1.79,.21,.481).rotation.y=a;
+            for(let i=-1;i<=1;i++){
+                const k=a+.04*i;
+                ball(land,c,12.84*sin(k),.937,12.84*cos(k),.112);
+            }
+            if(j%3===0){
+                drum(land,ink,13.83*x,3.39,13.83*z,.16,6.8);
+                for(let i=0;i<3;i++)drum(land,c,13.83*x,4.8+i*.55,13.83*z,.236,.259);
+                ball(land,c,13.83*x,6.85,13.83*z,.419);
+            }
+        }
+        for(const r of [13.75,14.17])ring(land,gold,0,6.54,0,r,.145).rotation.x=PI/2;
         for (const r of [4, 8.8, 10.65]) ring(land, 0x88c3dc, 0, 0.013, 0, r, 0.04).rotation.x = PI / 2;
         for (let i = 0; i < 8; i++) {
             const a = (tau * i) / 8;
@@ -154,12 +170,15 @@ function stands(land, round) {
     }
 }
 function flume(ice, at, land, rig) {
+    const arches=[];
     for (let j = 1; j < 50; j++) {
         const f = j / 51;
         for (const b of [-1, 1]) {
             const { p, a } = at(f, (ice ? 6.52 : 5.52) * b);
             if (ice) {
                 const h = 4 + 3 * sin(j * j) ** 2;
+                part(land,"gem",0x6c94c4,p.x,p.y*.37-1,p.z,3.271,p.y*.72+1.5,3.461);
+                ball(land,0xf5fcff,p.x,p.y-.49,p.z,2.24,.819,2.68);
                 if (j % 2) {
                     drum(land, 0x694633, p.x, p.y - 1.3, p.z, 0.22, 4.64);
                     for (let k = 0; k < 3; k++) {
@@ -170,11 +189,18 @@ function flume(ice, at, land, rig) {
             } else {
                 const m = at(f, 4.29 * b).p;
                 if (j % 4 === 0) {
+                    for(const h of [-1,1]){
+                        const q=at(f,4.37*h).p;
+                        drum(land,blue,q.x,q.y+.482,q.z,.25,1.06);
+                    }
+                    const arch=group(land);
+                    arches.push({arch,f});
                     for (let k = 0; k <= 13; k++) {
                         const d = (k / 13 - 0.5) * PI;
                         const q = at(f, 4.37 * sin(d)).p;
-                        ball(land, colors[(j / 4 + k) % 4], q.x, q.y + 1 + 4.6 * cos(d), q.z, 0.58);
+                        ball(arch, colors[(j / 4 + k) % 4], q.x, q.y + 1 + 4.6 * cos(d), q.z, 0.58);
                     }
+                    instanceParts(arch);
                     break;
                 }
                 drum(land, cream, m.x, m.y + 1.9, m.z, 0.075, 2.12);
@@ -216,6 +242,7 @@ function flume(ice, at, land, rig) {
         }
         for (let i = -1; i <= 1; i++) ball(rig, red, i * 0.79, 0.44, -2.23, 0.146, 0.13, 0.105);
     }
+    return arches;
 }
 
 function palm(g, x, z, s) {
@@ -236,6 +263,17 @@ function chest(g, x, z) {
         box(base, gold, s * 0.64, 0.46, 0, 0.14, 0.96, 1.18);
         box(lid, gold, s * 0.64, 0.22, 0.56, 0.14, 0.47, 1.17);
     }
+    for(const side of [-1,1]) {
+        for(let j=0;j<3;j++) box(base,0x6f342a,0,.14+.279*j,.568*side,1.788,.043,.024);
+        for(const x of [-.641,.641])for(let j=0;j<3;j++)ball(base,cream,x,.181+j*.289,side*.591,.034);
+        box(base,ink,side*.953,.556,0,.077,.116,.432);
+        for(let j=-3;j<=3;j++){
+            const a=j*.399;
+            box(lid,side>0?gold:0xb76632,.639*side,.367+.236*cos(a),.56+.535*sin(a),.156,.099,.236).rotation.x=-a*.6;
+        }
+    }
+    ball(lid,wood,0,.379,.56,.911,.209,.552);
+    ball(base,ink,0,.764,.661,.062,.079,.023);
     box(base, gold, 0, 0.75, 0.61, 0.36, 0.36, 0.08);
     for (let i = 0; i < 15; i++)
         part(base, "gem", colors[i % 4], sin(i * 8) * 0.66, 0.87 + 0.04 * cos(i), 0.35 * cos(2 * i), 0.15);
@@ -250,16 +288,40 @@ function ring(g, c, x, y, z, r, t) {
     return m;
 }
 function ship(g) {
-    ball(g, wood, 0, 1, 0, 4.2, 1.36, 1.74);
-    box(g, cream, 0, 2, 0, 6.1, 0.17, 2.23);
-    for (const x of [-2, 0, 2]) {
-        drum(g, wood, x, 4.1, 0, 0.11, 7 - abs(x));
-        const sail = ball(g, x ? cream : red, x, 4.9 - abs(x) * 0.45, 0, 1.08, 1.76, 0.26);
-        sail.rotation.z = x * 0.07;
-        box(g, ink, x, 7.17 - abs(x) * 0.5, 0, 1.14, 0.65, 0.1);
-        ball(g, gold, x, 7.17 - abs(x) * 0.5, 0.06, 0.2, 0.2, 0.06);
+    // Clinker hull, curved canvas, yards, shrouds and a stern cabin.
+    for(let j=-9;j<=9;j++){
+        const u=j/9,x=j*.436,y=.62*u*u,w=1.54-1.12*Math.abs(u)**2.64;
+        for(let k=0;k<4;k++)box(g,[0x553124,0x854229,0xa35431,0xca7338][k],
+            x,.19+y+k*.428,0,.454,.439,w*(1.4+k*.2));
+        box(g,cream,x,1.814+y,0,.452,.14,2*w+.13);
+        for(const side of [-1,1]){
+            box(g,gold,x,.82+y,side*w*.87,.443,.097,.08);
+            if(j%2===0)ball(g,ink,x,1.34+y,side*w,.148,.148,.112);
+        }
     }
-    for (let j = -2; j <= 2; j++) ball(g, ink, j, 1.39, 1.56 - 0.053 * j * j, 0.23);
+    for(const x of [-1.96,.34,2.34]){
+        const h=x===.34?7.7:6.19;
+        drum(g,wood,x,h/2,0,.113,h);
+        for(let i=0;i<2;i++){
+            const w=1.97-i*.35,top=h-.69-(h-2.91)*i*.5,len=(h-2.91)*.47;
+            const canvas=new T.PlaneGeometry(w,len,8,8),p=canvas.attributes.position;
+            for(let j=0;j<p.count;j++){
+                const v=p.getY(j)/len;
+                p.setXYZ(j,p.getX(j)*(1.008-.19*v),p.getY(j),.13+.39*cos(PI*v));
+            }
+            canvas.computeVertexNormals();
+            const sail=new T.Mesh(canvas,new T.MeshStandardMaterial({color:i?red:cream,side:T.DoubleSide}));
+            sail.position.set(x,top-len*.5,0);g.add(sail);
+            rod(g,wood,[x-w*.61,top,0],[x+w*.61,top,0],.062);
+            ball(g,i?cream:gold,x,top-len*.5,.51,.238,.238,.042);
+        }
+        for(const b of [-1,1])rod(g,ink,[x,h-.5,0],[x+.52,2.11,b*1.17],.024);
+        box(g,ink,x+.464,h-.171,0,.948,.482,.055);
+        ball(g,gold,x+.424,h-.172,.031,.159,.159,.044);
+    }
+    box(g,wood,-3.159,2.365,0,1.09,.86,1.432);
+    box(g,red,-3.159,2.82,0,1.23,.114,1.534);
+    for(let j=-1;j<=1;j++)box(g,gold,-3.159+.293*j,2.46,.727,.181,.304,.064);
 }
 export function decorate(id, p) {
     const g = group(p.node);
@@ -372,13 +434,33 @@ export function decorate(id, p) {
     }
     instanceParts(g);
 }
+// A gradient sky that follows the camera. All colours here are in linear
+// space. No panoramas or extra downloads on the first visit.
+function atmosphere(scene,horizon,top) {
+    const sky=new T.Mesh(new T.SphereGeometry(510,24,14),new T.ShaderMaterial({
+        side:T.BackSide,depthWrite:false,
+        uniforms:{lo:{value:new T.Color(horizon)},hi:{value:new T.Color(top)}},
+        vertexShader:`varying vec3 dir;
+        void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
+        fragmentShader:`varying vec3 dir;uniform vec3 lo,hi;
+        void main(){ vec3 d=normalize(dir);
+          float b=pow(max(0.,dot(d,normalize(vec3(.41,.31,1.)))),32.);
+          gl_FragColor=vec4(mix(lo,hi,smoothstep(-.11,.57,d.y))+.18*b*lo,1.);
+          #include <encodings_fragment>
+        }`
+    }));
+    sky.renderOrder=-4;sky.frustumCulled=false;scene.add(sky);
+}
 function stage(bg, density) {
     const scene = new T.Scene();
+    const zenith=({[0xffdfae]:0x469cbb,[0x88d9f0]:0x3086d5,[0x97e0ef]:0x208ac4,
+        [0xc3def7]:0x5361b7,[0x117f9c]:0x67ffed,[0x242054]:0x080924,[0xa0d7ef]:0x526bcd})[bg];
+    if(zenith)atmosphere(scene,bg,zenith);
     scene.background = new T.Color(bg);
     scene.fog = new T.FogExp2(bg, density);
-    const sun = new T.DirectionalLight(0xffedcf, 1.33);
+    const sun = new T.DirectionalLight(0xffedcf, 1.66);
     sun.position.set(7, 14, 6);
-    scene.add(new T.HemisphereLight(0xfff6ee, 0xaebed5, 1.15), sun);
+    scene.add(new T.HemisphereLight(0xfff6ee, 0x9289af, .88), sun);
     return { scene, land: group(scene), rig: group(scene) };
 }
 function cabin(g, paint) {
@@ -402,21 +484,15 @@ function benchHeight(i) {
 // Distances measured from each seated CharacterKit pelvis to the soles.
 // Refit the platform when a different family member takes the same seat.
 function seatWithStep(person, rig, i, x, height, z, floor) {
-    const drop = { boy: .196, father: .39, mother: .346, sister: .109 }[person.id];
-    const key = "footrest-" + i;
-    let m = rig.getObjectByName(key);
-    if (!m) {
-        m = panel(rig, ink, x, 0, z + .307, .568, 1, .406);
-        m.name = key;
-    }
-    m.scale.y = height - drop - floor - .006;
-    m.position.y = floor + m.scale.y / 2;
-    m.visible = true;
+    support(rig,i,person.id,x,height,z,floor);
     sit(person.actor, person.id, rig, x, height, z);
 }
 function board(rig, team) {
-    for (const m of rig.children) if (m.name.startsWith("footrest-")) m.visible = false;
-    team.forEach((person, i) => seatWithStep(person, rig, i, seat(i)[0], benchHeight(i), seat(i)[1], .295));
+    clearSteps(rig);
+    team.forEach((person,i)=>{
+        const j=row(team,i),[x,z]=seat(j);
+        seatWithStep(person,rig,i,x,benchHeight(j),z,.295);
+    });
 }
 function orbit(cam, at, az, tilt, d) {
     const h = clamp(tilt, 0.15, 1.3);
@@ -444,10 +520,29 @@ function ocean() {
                 0.12,
             );
     }
+    // Reef fans, sponge chimneys, sand ripples and striped shoals.
+    for(let i=0;i<70;i++){
+        const x=(i%2?1:-1)*(6.9+2.67*abs(sin(i))),z=i*1.54-7;
+        for(let k=-1;k<=1;k++) {
+            const h=.66+.416*cos(i*2+k);
+            drum(land,i%2?0xe79053:0xc96493,x+k*.36,h*.5,z,.191,h);
+            drum(land,0xffc278,x+k*.36,h,z,.234,.082);
+            drum(land,0x834366,x+k*.36,h+.047,z,.136,.02);
+            ball(land,k?0x19896f:0x5aaf59,x+k*.42,h,z+.55,.143,.93,.086).rotation.z=k*.36;
+        }
+        for(let k=-2;k<=2;k++){
+            ball(land,0xf5d69c,3*sin(i)+k*.74,-.042,z+.18*sin(k+i),.581,.018,.104);
+        }
+    }
     const fish = Array.from({ length: 25 }, (_, i) => {
         const f = group(scene);
         ball(f, colors[i % 4], 0, 0, 0, 0.58, 0.32, 0.21);
         cone(f, colors[i % 4], -0.56, 0, 0, 0.31, 0.46).rotation.z = -PI / 2;
+        for(const j of [-1,1]){
+            ball(f,cream,j*.186,0,0,.066,.312,.209);
+            ball(f,colors[i%4],-.051,-.04,j*.21,.187,.064,.103);
+        }
+        ball(f,colors[i%4],-.093,.296,0,.187,.128,.066);
         for (const b of [-1, 1]) ball(f, ink, 0.32, 0.07, b * 0.16, 0.057);
         instanceParts(f);
         return f;
@@ -466,7 +561,7 @@ function ocean() {
     for (let i = -1; i <= 1; i++) ball(rig, cream, i, 0.63, 2.56 - 0.15 * i * i, 0.2);
     const glass = new T.Mesh(
         new T.SphereGeometry(1, 24, 14, 0, tau, 0, PI / 2),
-        new T.MeshPhongMaterial({ color: 0x8feaff, opacity: 0.221, transparent: true, depthWrite: false }),
+        new T.MeshPhongMaterial({ color: 0x8feaff, opacity: 0.132, transparent: true, depthWrite: false }),
     );
     glass.scale.set(1.97, 2.35, 2.79);
     glass.position.y = 0.72;
@@ -479,6 +574,22 @@ function ocean() {
         panel(rig, ink, b * 0.71, 0.63, -2.27, 0.73, 0.22, 0.14);
         for (let i = 0; i < 4; i++) panel(rig, blue, b * (0.46 + 0.156 * i), 0.65, -2.35, 0.054, 0.14, 0.045);
         panel(rig, red, b * 1.57, 0.88, -1.63, 0.15, 0.82, 0.57).rotation.x = -0.39;
+    }
+    const fans=[];
+    for(const b of [-1,1]){
+        const fan=group(rig,b*1.47,.42,-2.354);
+        for(let i=0;i<3;i++){
+            const a=i*tau/3;
+            ball(fan,cream,.161*sin(a),.161*cos(a),0,.093,.177,.039).rotation.z=-a;
+        }
+        ball(fan,red,0,0,-.045,.108);
+        instanceParts(fan);fans.push(fan);
+        for(let j=-1;j<=1;j++){
+            drum(rig,cream,b*1.809,.45,j*.88,.221,.06).rotation.z=PI/2;
+            drum(rig,blue,b*1.856,.45,j*.88,.154,.051).rotation.z=PI/2;
+        }
+        for(let j=0;j<7;j++)ball(rig,cream,b*1.694,.831,j*.39-1.17,.039);
+        marker(rig,b*.741,.677,2.534,.212,0xc3ffff);
     }
     rod(rig, gold, [0, 0.41, -2], [0, 2.47, -2], 0.121);
     rod(rig, cream, [0, 2.47, -2], [0, 2.47, -1.56], 0.15);
@@ -507,6 +618,7 @@ function ocean() {
             hoops.forEach((h) => (h.visible = true));
         },
         frame(o) {
+            fans.forEach((fan,i)=>fan.rotation.z=(i?1:-1)*o.t*8);
             bubbles.position.y = 0.31 * sin(o.t * 5);
             z += o.dt * 3.6;
             x = clamp(x - o.x * o.dt * 5, -4, 4);
@@ -585,7 +697,19 @@ function slide(ice) {
             path.push(q.x, q.y + (abs(lane) > 4.5 ? 1.17 : 0), q.z);
         }
         if (i) for (let j = k; j < k + 3; j++) faces.push(j - 4, j, j + 1, j - 4, j + 1, j - 3);
-        if (i % 9 === 0) drum(land, cream, p.x, p.y * 0.5 - 0.24, p.z, 0.51, p.y);
+        if(i%9===0){
+            drum(land, cream, p.x, p.y*.5-.21,p.z,.54,p.y+.5);
+            const l=at(f,-4.42).p,r=at(f,4.42).p;
+            rod(land,blue,[l.x,l.y-.212,l.z],[r.x,r.y-.212,r.z],.218);
+            for(const tip of [l,r])rod(land,cream,[p.x,Math.max(.1,p.y-3.7),p.z],
+                [tip.x,tip.y-.31,tip.z],.139);
+        }
+        if(i%2===1){
+            for(const side of [-1,1]) {
+                const u=side*(3.22+.49*sin(i)),l=at(f,u).p,r=at((i-.68)/171,u).p;
+                rod(land,ice?0x96d5f4:0xbaffff,[l.x,l.y+.042,l.z],[r.x,r.y+.042,r.z],.049);
+            }
+        }
         if (i < 171 && i % 3 === 0)
             for (const side of [-1, 1]) {
                 const a = at(f, side * 4.62).p,
@@ -622,7 +746,19 @@ function slide(ice) {
         const { p } = at(0.09 + i * 0.09, 2.12 * sin(2 * i));
         return part(s.scene, "gem", ice ? 0x6266fc : 0xffae16, p.x, p.y + 1.06, p.z, 0.51, 0.84, 0.51);
     });
-    flume(ice, at, land, rig);
+    const arches=flume(ice, at, land, rig);
+    for(const b of [-1,1]){
+        if(ice){
+            for(let j=-1;j<=1;j++){
+                panel(rig,cream,b*.754,.72,-2.057,.103,.465,.04).rotation.z=j*PI/3;
+            }
+            panel(rig,ink,0,.192,-1.994,2.54,.151,.157);
+        }else{
+            for(let j=-2;j<=2;j++)ball(rig,cream,.492*j,.698,-1.954,.098);
+            rod(rig,ink,[b*1.39,.913,-1.76],[b*1.39,.913,1.76],.044);
+            for(let j=-2;j<=2;j++)rod(rig,cream,[b*1.39,.932,.77*j],[b*1.39,.643,.77*j],.042);
+        }
+    }
     const spray = group(rig);
     for (let j = 0; j < 48; j++)
         ball(
@@ -660,6 +796,10 @@ function slide(ice) {
             spray.position.y = 0.12 * sin(o.t * 10);
             spray.scale.z = 0.91 + 0.14 * sin(o.t * 15);
             o.look(rig, 8.9, 0.43 + Math.max(0, h));
+            for(const a of arches){
+                const gap=(a.f-f)*(o.view?-1:1);
+                a.arch.visible=gap>0||gap<-.085;
+            }
             return ["左右转弯，向前加速", "碰到 " + n + " 颗水晶", f >= 1];
         },
     };
@@ -728,12 +868,16 @@ function treasure() {
         walk: true,
         frame(o) {
             const p = rig.position;
-            if (abs(o.x) + abs(o.y) > 0.02) for (const a of rig.children) a.rotation.y = Math.atan2(o.x, -o.y);
+            if(abs(o.x)+abs(o.y)>.02)for(const a of rig.children){
+                const d=Math.atan2(o.x,-o.y)-a.rotation.y;
+                a.rotation.y+=Math.atan2(sin(d),cos(d))*(1-Math.exp(-13*o.dt));
+            }
             for (const k of ["x", "z"]) {
                 const v = p[k];
-                p[k] += o.dt * 5.4 * (k === "x" ? o.x : -o.y);
+                p[k] += o.dt * 5.4 * (k === "x" ? o.x : -o.y)/Math.max(1,hypot(o.x,o.y));
                 if (
-                    hypot(p.x, p.z) > 11.65 ||
+                    rig.children.some(({position:q})=>hypot(p.x+q.x,p.z+q.z)>11.41 ||
+                        (abs(abs(p.x+q.x)-11.7)<1.27 && p.z+q.z>-.88 && p.z+q.z<3.41)) ||
                     lids.some((q) => abs(p.x - q.x) < 1.95 && p.z - q.z < 1.3 && p.z - q.z > -2.64)
                 )
                     p[k] = v;
@@ -747,7 +891,7 @@ function treasure() {
                         b.lid.rotation.x = -1.28;
                     } else nearest = Math.min(nearest, dist);
                 }
-            orbit(o.camera, vec(p.x, 0.42, p.z), 0, 0.89, 16 * o.zoom);
+            orbit(o.camera,vec(p.x,.62,p.z+.4),0,clamp(.88+o.pitch-.33,.74,1.19),12.4*clamp(o.zoom,.69,1.35));
             return [
                 "走到宝箱旁边，和家人一起打开它",
                 "宝箱 " + n + " / 4" + (n < 4 && isFinite(nearest) ? " · 最近 " + Math.ceil(nearest) + " 米" : ""),
@@ -792,10 +936,23 @@ function animal(parent, species) {
     } else {
         ball(g, long ? cream : ink, 0, h - 0.1, 1.63, 0.32, 0.21, 0.29);
         for (let i = -3; i <= 3; i++) {
-            if (long) ball(g, wood, 0.55, 1.21 + 0.22 * sin(i * 4), i * 0.21, 0.11, 0.19, 0.1);
+            if (long) for(const side of [-1,1]) ball(g,wood,side*(.568-.012*i*i),1.21+.22*sin(i*4),i*.21,.111,.172,.102);
             else ball(g, ink, 0, 1.27, i * 0.273, 0.626 - 0.023 * i * i, 0.738 - 0.026 * i * i, 0.069);
         }
     }
+    for(const b of [-1,1]){
+        ball(g,0xffffff,b*.321,h+.105,1.562,.023);
+        if(elephant){
+            ball(g,0xd29c9d,b*.93,h+.223,1.121,.294,.423,.083).rotation.z=-b*.44;
+            rod(g,cream,[b*.22,h-.12,1.52],[b*.265,h-.29,1.881],.065);
+        }else{
+            ball(g,long?wood:cream,b*.136,h-.093,1.893,.043);
+            ball(g,0xcf925d,b*.367,h+.324,1.136,.096,.191,.04).rotation.z=-b*.57;
+        }
+    }
+    rod(g,c,[0,1.5,-.76],[.153,.81,-1.38],.07);
+    ball(g,ink,.16,.733,-1.42,.086,.192,.086);
+    if(!elephant)for(let k=0;k<7;k++)ball(g,long?wood:ink,0,h-.21-k*(long?.36:.071),long?.725-k*.039:.86-k*.106,.089,.244,.176);
     ball(g, c, 0, h, 1.22, 0.47, 0.45, 0.48);
     instanceParts(g);
     return g;
@@ -812,8 +969,34 @@ function safari() {
         ball(land, i % 2 ? 0x809535 : 0x7a9e46, x, 5.45, z, 3.23, 1.43, 2.73);
         part(land, "gem", 0x8b8559, x, 0.18, z, 1.67, 1.12, 1.3);
     }
+    for(let i=0;i<147;i++){
+        const z=i*.711-7;
+        for(const b of [-1,1]){
+            ball(land,0xcca161,b*1.47,.027,z,.224,.007,.412);
+            if(i%2)ball(land,i%3?0xc68f52:0xf6d492,b*(2.42+sin(i)*.84),.027,z,.163,.014,.097);
+        }
+    }
+    for(let j=0;j<14;j++){
+        const b=j%2?1:-1,x=b*(9+sin(j)),z=j*7;
+        drum(land,0x92ab4e,x,.013,z,2.95,.031,2.38);
+        for(let k=-2;k<=2;k++){
+            const h=2.8+.55*sin(j+k);
+            rod(land,wood,[x,0,z],[x+k*.83,h,z+.49*cos(k)],.138);
+            ball(land,k%2?0x658731:0x878e36,x+k*.93,h,z+.49*cos(k),1.546,.606,1.47);
+        }
+    }
     const herd = Array.from({ length: 9 }, (_, i) => animal(s.scene, i % 3));
     cabin(rig, 0x548a53);
+    wheel(rig,.57,1.105,.754,.135);
+    rod(rig,ink,[.57,1.105,.754],[.57,.895,1.587],.046);
+    for(const b of [-1,1]){
+        for(const k of [-1,1]){
+            drum(rig,cream,b*1.619,.21,k*1.2,.236,.045).rotation.z=PI/2;
+            drum(rig,ink,b*1.649,.21,k*1.2,.119,.042).rotation.z=PI/2;
+        }
+        box(rig,red,b*.994,.624,-1.867,.348,.138,.064);
+        panel(rig,ink,b*.856,.241,-1.877,.889,.158,.252);
+    }
     box(rig, 0x598447, 0, 0.65, 1.96, 2.8, 0.78, 0.79);
     for (const b of [-1, 1])
         for (const k of [-1, 1]) drum(rig, ink, b * 1.45, 0.21, k * 1.2, 0.445, 0.32).rotation.z = PI / 2;
@@ -856,11 +1039,12 @@ function safari() {
                 g.position.set(b * (6.45 + 0.54 * cos(o.t + j)), 0, 5 + j * 10 + 1.71 * sin(0.66 * o.t + j));
                 g.rotation.y = -b * 1.07 + 0.23 * sin(o.t + j);
             });
-            const focus = vec(o.view ? 0 : side * 2.8, 1.56, o.view ? z : z + (5 + i * 10 - z) * 0.52);
+            const pan=-cos(PI*(z-5)/10);
+            const focus=vec(o.view?0:pan*2.76,1.56,o.view?z:z+1.61);
             orbit(
                 o.camera,
                 focus,
-                o.yaw + (o.view ? 0.31 : side * 0.54 + PI),
+                o.yaw + (o.view ? 0.31 : pan * 0.54 + PI),
                 o.pitch + 0.083,
                 o.zoom * (o.view ? 8 : 14.2),
             );
@@ -892,7 +1076,9 @@ function buggy(parent, i, round) {
     }
     panel(g, c, 0, 0.69, -.116, .76, .65, .407);
     panel(g, ink, 0, 0.995, -0.124, 0.74, 0.122, 0.408);
-    ring(g, ink, 0, 1.298, 0.616, 0.151, 0.032).rotation.x = -0.64;
+    const helm=wheel(g,0,1.38,.238,.124);
+    helm.name="helm";
+    rod(helm.parent,ink,[0,0,0],[0,-.74,.14],.033);
     trimKart(g, c, round);
     instanceParts(g);
     return g;
@@ -957,7 +1143,13 @@ function motors(round) {
                 r.v.set(0, 0, 0);
                 r.speed = 0;
                 r.angle = 0;
-                seatWithStep(team[i], r.g, i, 0, 1.056, 0, round ? .511 : .35);
+                const id=team[i].id;
+                const helm=r.helm=r.g.getObjectByName("helm");
+                const [y,z,size]={boy:[.334,.23,1],father:[.494,.29,1.24],mother:[.453,.32,1.18],sister:[.25,.195,.76]}[id];
+                helm.parent.position.set(0,1.056+y,z);
+                helm.scale.setScalar(size);
+                clearSteps(r.g);
+                seatWithStep(team[i], r.g, i, 0, 1.056, 0, round ? .516 : .35);
             });
         },
         frame(o) {
@@ -982,6 +1174,7 @@ function motors(round) {
                     g.rotation.y = Math.atan2(v.x, v.z);
                     r.angle += (r.speed * dt) / lane;
                 }
+                r.helm.rotation.z=damp(r.helm.rotation.z,.45*(i?.36*sin(o.t*2+i):o.x),8,dt);
                 p.addScaledVector(v, dt);
             }
             for (let j = 0; j < 4; j++) {
@@ -1001,10 +1194,10 @@ function motors(round) {
             if (round) {
                 orbit(
                     o.camera,
-                    first.g.position.clone().multiplyScalar(o.view ? 1 : 0.86),
+                    first.g.position.clone().multiplyScalar(o.view ? 1 : 0.86).add(vec(0,o.view?1.21:.21,0)),
                     o.view ? first.g.rotation.y : first.g.rotation.y + PI + o.yaw,
-                    o.view ? 0.41 : 0.75,
-                    o.view ? 10 : 14,
+                    o.view ? 0.41 : clamp(.75+o.pitch-.33,.51,1.17),
+                    (o.view ? 5.53 : 13.5)*clamp(o.zoom,.86,1.23),
                 );
                 return [
                     "前后驾驶，左右转向，碰到家人会弹开",
@@ -1036,7 +1229,13 @@ function stars(g) {
 }
 function skyscraper(g, x, z, h, c) {
     drum(g, ink, x, h / 2, z, 1.6, h);
-    for (let i = 0; i < h; i += 2.36) drum(g, c, x, i, z, 1.67, 0.27);
+    for (let i = 0; i < h; i += 2.36) {
+        drum(g, c, x, i, z, 1.67, 0.27);
+        if(i<h-2)for(let j=0;j<7;j++){
+            const a=j*tau/7;
+            box(g,j%3===0?0xffcd62:0x53aab9,x+1.612*sin(a),i+.852,z+1.612*cos(a),.481,.63,.043).rotation.y=a;
+        }
+    }
     cone(g, cream, x, h + 1.6, z, 1.68, 3.2);
     ball(g, c, x, h + 3.2, z, 0.25);
 }
@@ -1045,11 +1244,41 @@ function space(moon) {
         { rig, land } = s;
     stars(land);
     cabin(rig, cream);
+    for(const b of [-1,1]) {
+        for(let j=-2;j<=2;j++){
+            panel(rig,moon?gold:0x368dc4,b*1.485,.529,j*.617,.046,.323,.436);
+            for(let k=-1;k<=1;k++)box(rig,ink,b*1.514,.53,j*.617+.096*k,.034,.213,.038).rotation.x=.38;
+        }
+        if(moon){
+            for(let j=-1;j<=1;j++){
+                drum(rig,ink,b*1.687,.06,j*1.38,.191,.045).rotation.z=PI/2;
+                for(let i=0;i<6;i++){
+                    const a=i*tau/6;
+                    ball(rig,gold,b*1.715,.064+.142*sin(a),j*1.38+.142*cos(a),.033);
+                }
+            }
+        }else{
+            for(let k=0;k<5;k++)panel(rig,0x1b6282,b*(2.02+.1*k),.502,-.871,.048,.036,.884-.111*k);
+            marker(rig,b*.91,.543,2.813,.124,blue);
+        }
+    }
     const stations = [];
     let n, speed;
     if (moon) {
         drum(land, 0x878894, 0, -0.25, 0, 96, 0.5);
         const earth = ball(land, 0x2875d6, -11, 23, 85, 11);
+        // Keep the textured globe independent of the opaque scenery batch.
+        earth.userData.solid=false;
+        for(let i=0;i<5;i++){
+            const x=9+4*i,z=31-i*1.51;
+            ball(land,cream,x,1.245,z,2.38,2.61,2.34);
+            drum(land,ink,x,1.47,z,2.41,.68);
+            drum(land,blue,x,1.49,z,2.446,.165);
+            for(const b of [-1,1]){
+                rod(land,ink,[x+b*1.32,0,z-2.8],[x+b*1.32,2.32,z-2.8],.083);
+                box(land,0x24528c,x+b*1.32,2.34,z-2.8,1.71,.093,1.6).rotation.x=.64;
+            }
+        }
         contact(rig, -0.41, 5.42, 6.37);
         panel(rig, cream, 0, 0.43, 1.98, 2.96, 0.54, 0.71);
         panel(rig, 0x52576a, 0, 0.55, -1.89, 2.95, 0.66, 0.42);
@@ -1233,6 +1462,7 @@ const builders = {
 };
 export function buildAdventure(id) {
     const ride = builders[id]();
+    ride.kind=id;
     instanceParts(ride.land);
     instanceParts(ride.rig);
     return ride;
@@ -1241,13 +1471,13 @@ export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t,
     const look = (rig, d, h) =>
         orbit(
             camera,
-            rig.position.clone().add(vec(0, 1, 0)),
+            rig.position.clone().add(vec(0, view ? 1.21:1, 0)),
             rig.rotation.y + yaw + (view ? 0.28 : PI),
-            view ? 0.55 : h + pitch - 0.33,
-            (view ? Math.min(6.75, d) : d) * clamp(zoom, 0.9, 1.4),
+            view ? clamp(.37+pitch-.33,.235,.92) : Math.max(h + pitch - 0.33, .21),
+            (view ? (ride.kind==="city"?7.35:ride.kind==="kart"?4.4:5.89) : d) * clamp(zoom, 0.86, 1.4),
         );
     const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, look });
-    team.forEach(({ actor }, i) =>
+    if(!ride.skipPose)team.forEach(({ actor }, i) =>
         actor.animate(
             t + i * 0.13,
             Math.min(0.1, dt),
@@ -1256,7 +1486,14 @@ export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t,
             0,
             null,
             0,
-            ride.walk || ride.standing ? "walk" : "trip",
+            ride.walk ? "walk" : {
+                outing:true, still:ride.standing,
+                driver:ride.kind==="kart" || ride.kind==="bump" || (ride.kind==="safari"&&i===0),
+                wave:ride.kind==="parade" && sin(t*1.9+i*1.7)>.04,
+                turning:ride.kind==="kart"||ride.kind==="bump" ? (i?.36*sin(t*2+i):x) : x*.52,
+                look:ride.kind==="safari" ? -.75*cos(PI*(t*2.35-5)/10) : .26*sin(t*.83+i*2),
+                brace:Math.max(0,ride.rig.rotation.x)
+            },
         ),
     );
     return status;

@@ -1,6 +1,6 @@
 // One familiar animal per species. Trust and the choice of where to live
 // outlast any particular rendering of the transient woodland population.
-import {treeClear} from "./zootopia-roads.js?v=1";
+import {treeClear} from "./zootopia-roads.js?v=2";
 const T=window.THREE;
 const {sin,cos,hypot,PI}=Math;
 const key="zoo-animal-friends-v1";

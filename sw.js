@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v89-river-map";
+const CACHE_NAME = "solar-system-v90-windchime";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -26,26 +26,26 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=12",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=43",
-    "./js/zootopia-world.js?v=36",
+    "./js/zootopia.js?v=44",
+    "./js/zootopia-world.js?v=37",
     "./js/zootopia-home.js?v=7",
     "./js/zootopia-household.js?v=5",
     "./js/zootopia-party.js?v=3",
     "./js/zootopia-outings.js?v=2",
     "./js/zootopia-penthouse.js?v=3",
     "./js/zootopia-glide.js?v=1",
-    "./js/zootopia-boy.js?v=12",
+    "./js/zootopia-boy.js?v=13",
     "./js/zootopia-music.js?v=3",
     "./js/zootopia-lake.js?v=5",
     "./js/zootopia-dive.js?v=5",
-    "./js/zootopia-roads.js?v=1",
+    "./js/zootopia-roads.js?v=2",
     "./js/zootopia-art.js?v=4",
     "./js/zootopia-art.js?v=3",
     "./js/zootopia-flight.js?v=7",
     "./js/zootopia-carousel.js?v=6",
     "./js/zootopia-sky.js?v=4",
     "./js/zootopia-seasons.js?v=4",
-    "./js/zootopia-island.js?v=9",
+    "./js/zootopia-island.js?v=10",
     "./js/zootopia-parks.js?v=8",
     "./js/zootopia-rail.js?v=4",
     "./images/zootopia-preview.webp?v=2",
@@ -116,6 +116,22 @@ self.addEventListener("fetch", (event) => {
             if (response.status === 200 && !response.headers.get("content-type")?.includes("text/html")) {
                 cache.put(requestUrl.href, response.clone()).catch(() => {});
             }
+            return response;
+        })());
+        return;
+    }
+    // Only content-versioned park modules use cache-first. The page itself
+    // remains network-first so it always advertises the current graph.
+    if(requestUrl.origin===self.location.origin &&
+        /^\/js\/zootopia(?:-[a-z]+)?\.js$/.test(requestUrl.pathname) &&
+        /^\?v=\d+$/.test(requestUrl.search)){
+        event.respondWith((async()=>{
+            const cache=await caches.open(CACHE_NAME);
+            const hit=await cache.match(event.request);
+            if(hit)return hit;
+            const response=await fetch(event.request);
+            if(response.ok&&response.headers.get("content-type")?.includes("javascript"))
+                cache.put(event.request,response.clone()).catch(()=>{});
             return response;
         })());
         return;

@@ -3,11 +3,11 @@ import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.j
 import { createFormation, sail } from "./zootopia-party.js?v=3";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
 import { createTreehouse } from "./zootopia-home.js?v=7";
-import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=12";
+import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=13";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=36";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=37";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
 import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -33,7 +33,7 @@ const stampNames = {
     carousel: "骑一次云朵木马",
     dock: "驾驶小船回到码头", airfield: "驾驶双翼机飞回小镇", photo: "拍下旅途中的一幕",
     tower: "登上中央天际塔 98 层",
-    motor:"双岛自驾游",chop:"第一次采木",fish:"森林池塘钓鱼",cook:"篝火烤鱼",
+    motor:"大陆自驾游",chop:"第一次采木",fish:"森林池塘钓鱼",cook:"篝火烤鱼",
     tent:"搭好帐篷",cabin:"建造森林木屋",plant:"种下小树",
     feed:"喂长颈龙",dig:"发现化石",hatch:"孵出小三角龙",raft:"全家挑战激流勇进"
 };
@@ -115,6 +115,8 @@ async function begin() {
         return lamp;
     });
 
+    // Overlap the GLB transfers with town construction. The buttons only
+    // get enabled once each model has parsed and attached successfully.
     const progress = async label => {
         startButton.textContent = label;
         await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -129,6 +131,8 @@ async function begin() {
         return null;
     });
     const failedModels = new Set();
+    const companions=["father","mother","sister"].map(id=>
+        loadCharacter(id).then(model=>({id,model}),()=>({id})));
     const world = await createWorld(scene, boy, progress);
     performance.mark("park-built");
     await progress("正在点亮小镇…");
@@ -501,7 +505,11 @@ async function begin() {
         if (panel) {
             focusAfterPanel = trigger;
             panel.querySelector(".zoo-dismiss").focus();
-            if (panel === mapPanel) drawMap();
+            if (panel === mapPanel) {
+                drawMap();
+                // Fetch the optional stage graph while the map is open.
+                warmTravel().catch(()=>{});
+            }
         } else {
             focusAfterPanel?.focus();
             focusAfterPanel = null;
@@ -512,8 +520,9 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
+    const warmTravel=()=>import("./zootopia-trip.js?v=6");
     function prepareRoads(){
-        return preparing??=import("./zootopia-trip.js?v=5").then(({createTrip})=>{
+        return preparing??=warmTravel().then(({createTrip})=>{
             trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
             return trip;
         }).catch(e=>{preparing=null;throw e;});
@@ -582,7 +591,7 @@ async function begin() {
         } catch(error) {
             console.error(error);
             if(mode==="trip")returnFromTrip();
-            notice("双岛加载遇到问题，请再点一次自驾。",4);
+            notice("旅行地图加载遇到问题，请再点一次自驾。",4);
         } finally {loadingTrip=false;}
     }
     for(const b of mapPanel.querySelectorAll("[data-trip]"))b.onclick=()=>enterTrip(b.dataset.trip);
@@ -630,7 +639,12 @@ async function begin() {
         canvas.focus({ preventScroll: true });
         orientCamera();
         notice("点家庭汽车，可以带家人开车去露营和恐龙岛。", 4);
-        import("./zootopia-wildlife.js?v=2").then(({createWildlife})=>{
+        if(!navigator.connection?.saveData){
+            const warm=()=>warmTravel().catch(()=>{});
+            if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:4000});
+            else setTimeout(warm,1800);
+        }
+        import("./zootopia-wildlife.js?v=3").then(({createWildlife})=>{
             wildlife=createWildlife(scene,canWalk,walkHeight,{
                 canvas,camera,park,environment:animalContext,notice,clear:clearInput,goHome:bringPetHome
             });
@@ -2068,7 +2082,7 @@ async function begin() {
         camera.aspect = width / height;
         updateFieldOfView();
         const pixelCap = mode === "intro" ? 1 : quality.low ? 1.05 : quality.mobile ? 1.3 : 1.55;
-        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt((mode === "intro" ? Math.min(550000,pixelBudget) : pixelBudget) / (width * height))));
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelCap, Math.sqrt((mode === "intro" ? Math.min(mobileDevice?290000:470000,pixelBudget) : pixelBudget) / (width * height))));
         renderer.setSize(width, height, false);
         if (mode === "intro") {
             introControls = [get("weather").parentElement, startButton, get("overview"), get("hint")]
@@ -2162,7 +2176,7 @@ async function begin() {
             frameRequested = requestAnimationFrame(frame);
             return;
         }
-        if (mode === "intro" && frameTime < .032 && !startButton.disabled) {
+        if (mode === "intro" && frameTime < .066 && !startButton.disabled) {
             frameRequested = requestAnimationFrame(frame);
             return;
         }
@@ -2238,7 +2252,7 @@ async function begin() {
             if (treeJump) updateTreeJump(dt, moveX, moveZ);
             else updateWalking(dt, moveX, moveZ);
             if(!room && player.position.x>45&&!preparing)prepareRoads().catch(()=>{});
-            if(!room && player.position.x>96 && Math.abs(player.position.z+19.5)<4.3 && !loadingTrip && jump.progress===1)
+            if(!room && player.position.x>96 && !loadingTrip && jump.progress===1)
                 enterTrip("walk");
         } else if (mode === "tower") {
             towerProgress = T.MathUtils.clamp((activeTime - towerStart) / world.tower.duration,0,1);
@@ -2526,9 +2540,8 @@ async function begin() {
             stamp("photo");
         }, "image/png");
     });
-    // The boy has finished loading. Overlap companion downloads with
-    // the first paint instead of waiting on costly shader compilation.
-    loadFamilyNPCs(familyReady, familyFailed);
+    for(const pending of companions)pending.then(({id,model})=>
+        model?familyReady(id,model):familyFailed(id));
     setLevel(Math.max(level,2));
     updateCamera(1, true);
     schedule();

@@ -258,11 +258,56 @@ export function boyAnimator({ root, clips }) {
         bone: root.getObjectByName(name), saved: new T.Quaternion()
     }));
     const turn = new T.Quaternion(), axis = new T.Vector3(1,0,0);
+    // Trip poses use shoulder-local targets. Restore the mixer pose before every
+    // sample, including the first frame back on foot after leaving a vehicle.
+    const upper = ["Spine","Head","UpperArm.R","Forearm.R","UpperArm.L","Forearm.L"].map(name=>({
+        bone:root.getObjectByName(name), saved:new T.Quaternion()
+    }));
+    const joint = (i,x,y,z) => upper[i].bone.quaternion.premultiply(
+        turn.setFromEuler(angles.set(x,y,z,"YXZ")));
+    const angles = new T.Euler(), delta = new T.Vector3(), aim = new T.Vector3();
+    const local = new T.Quaternion(), inverse = new T.Quaternion();
+    const arms = [-1,1].map((side,i)=>{
+        const arm=upper[2+i*2].bone, elbow=upper[3+i*2].bone;
+        const wrist=root.getObjectByName(i?"Hand.L":"Hand.R");
+        return {arm,elbow,wrist,side};
+    });
+    const usable=upper.every(j=>j.bone)&&arms.every(a=>a.wrist);
+    let styled=false;
+    function align(bone,child,x,y,z) {
+        // The two arms have mirrored bind axes. Solve in the parent frame.
+        inverse.copy(bone.parent.quaternion).invert();
+        aim.set(x,y,z).applyQuaternion(inverse).normalize();
+        delta.copy(child.position).applyQuaternion(bone.quaternion).normalize();
+        bone.quaternion.premultiply(local.setFromUnitVectors(delta,aim));
+    }
+    function ridePose(time,{turning=0,look=0,wave=false,driver=false,brace=0,still=false}) {
+        for(const j of upper)j.saved.copy(j.bone.quaternion);
+        const bob=Math.sin(time*2.71);
+        joint(0,-.017+.013*bob+.078*brace,.038*turning,-.07*turning);
+        joint(1,still?-.28+.047*bob:.021*bob-.044*brace,look+.105*Math.sin(time*1.41)-.17*turning,.03*bob);
+        for(const {arm,elbow,wrist,side} of arms) {
+            const high=wave && side<0;
+            const steer=side*turning;
+            if(still&&!high)continue;
+            const reach=driver?.91:.52+brace*.19;
+            align(arm,elbow,side*(high?.76:.17),high?.46:driver?-.44+.19*steer:-.91,high?.34:reach);
+            // Transform the desired forearm direction through both parent joints.
+            inverse.copy(arm.parent.quaternion).invert();
+            aim.set(side*(high?.51*Math.sin(time*5.2):-.14),high?1:driver?.15+.19*steer:.01+brace*.16,
+                high?.19:1).normalize().applyQuaternion(inverse);
+            aim.applyQuaternion(local.copy(arm.quaternion).invert());
+            delta.copy(wrist.position).applyQuaternion(elbow.quaternion).normalize();
+            elbow.quaternion.premultiply(local.setFromUnitVectors(delta,aim));
+        }
+    }
     let layered = false;
     let waveDelay = 1.4, waveLeft = 0, activeAction = "idle";
     // The parent Object3D owns world movement, collision, jumping and seat
     // attachments. CharacterKit clips only pose the local rig.
     return function animate(time, dt, pace, seated, turning, jump, mode) {
+        if(styled)for(const j of upper)j.bone.quaternion.copy(j.saved);
+        styled=false;
         if (layered) for (const {bone,saved} of limbs) if (bone) bone.quaternion.copy(saved);
         const airborne = jump && jump.progress < 1;
         const waterPose = mode === "fishing" && has("fish") ? "fish" : mode === "dive" && has("swim") ? "swim" : null;
@@ -324,6 +369,10 @@ export function boyAnimator({ root, clips }) {
             }
             bone.quaternion.premultiply(turn);
         });
+        if(usable && mode?.outing && (seated || mode.still)) {
+            ridePose(time,mode);
+            styled=true;
+        }
         const land = (jump?.landing || 0) ** 2;
         root.scale.set(1, 1 - land * .09, 1);
         root.rotation.z = -.075 * turning;

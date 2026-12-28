@@ -1,4 +1,4 @@
-import {highway,linkZ,trunk} from "./zootopia-roads.js?v=1";
+import {highway,linkZ,trunk,mainland,coast} from "./zootopia-roads.js?v=2";
 import { parks, trails } from "./zootopia-parks.js?v=8";
 
 const T = window.THREE;
@@ -11,7 +11,7 @@ const blocked = [
 ];
 
 export function insidePark(x,z) {
-    if ((x/103)**2+(z/91)**2>1) return false;
+    if(!mainland(x,z,.66)||x>98&&x<155&&Math.abs(Math.abs(z-linkZ)-4.86)<.67)return false;
     const beach = Math.abs(x-65);
     if ((beach/15)**2+((z-17)/11)**2<1 && !(beach<1.85 && z>=23)) return false;
     return !blocked.some(([cx,cz,w,h])=>h ? Math.abs(cx-x)<w && Math.abs(cz-z)<h :
@@ -34,8 +34,14 @@ export function buildIsland(outside,kit,glowing,water) {
     const land=group(outside);
     // Keep the original lake and river cutouts. A separate island apron starts
     // just inside the old shoreline, beneath its edge.
-    const apron = new T.Shape();
-    apron.absellipse(0,0,109,97,0,tau,false);
+    const terrain=group(land);
+    terrain.name="风铃大陆";
+    const outline=offset=>new T.Shape(coast.map(([x,z],i)=>{
+        const a=coast[(i+coast.length-1)%coast.length],b=coast[(i+1)%coast.length];
+        const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+        return new T.Vector2(x+offset*(b[1]-a[1])/length,-z+offset*(b[0]-a[0])/length);
+    }));
+    const apron=outline(0);
     const hole = new T.Path();
     hole.moveTo(-64,-62);
     hole.lineTo(-64,61);
@@ -52,12 +58,11 @@ export function buildIsland(outside,kit,glowing,water) {
     }
     grass.setAttribute("color",new T.Float32BufferAttribute(greens,3));
     const meadow = kit.seasons.surface(new T.MeshStandardMaterial({vertexColors:true}), "meadow");
-    mesh(land,grass,meadow,0,-.046,0,1,1,1);
-    const shore = new T.Shape();
-    shore.absellipse(0,0,114,102,0,tau,false);
+    mesh(terrain,grass,meadow,0,-.046,0,1,1,1);
+    const shore=outline(3.42);
     shore.holes.push(hole);
-    mesh(land,new T.ShapeGeometry(shore,64).rotateX(-Math.PI/2),0xf2ca81,0,-.105,0,1,1,1);
-    mesh(land,new T.PlaneGeometry(610,610).rotateX(-Math.PI/2),water,0,-.49,0,1,1,1);
+    mesh(terrain,new T.ShapeGeometry(shore).rotateX(-Math.PI/2),0xf2ca81,0,-.105,0,1,1,1);
+    mesh(terrain,new T.PlaneGeometry(1250,830).rotateX(-Math.PI/2),water,200,-.49,0,1,1,1);
     // Close the west end of the original stream.
     mesh(land,"box",0x9c8766,-25.06,-.25,8,.123,.421,4.02);
     let seed=7429;
@@ -86,7 +91,7 @@ export function buildIsland(outside,kit,glowing,water) {
     for(let i=0;i<410;i++){
         const a=random()*tau,r=.24+Math.sqrt(random())*.78;
         const x=Math.sin(a)*r*102,z=Math.cos(a)*r*90;
-        if(highway(x,z)||Math.abs(x)<26&&Math.abs(z)<29 || (x>8&&x<39&&z>-1&&z<31) || !clearForTree(x,z))continue;
+        if(!mainland(x,z,1)||highway(x,z)||Math.abs(x)<26&&Math.abs(z)<29 || (x>8&&x<39&&z>-1&&z<31) || !clearForTree(x,z))continue;
         const g=patch(x,z),h=1.85+random()*4;
         if (x>36&&z>0||z>42&&x>-25&&x<43) palm(x,z,h);
         else {
@@ -103,7 +108,7 @@ export function buildIsland(outside,kit,glowing,water) {
         const a=tau*i/62;
         const x=142*Math.sin(a),z=133*Math.cos(a);
         const h=5+random()*18;
-        if(x>110 && Math.abs(z-linkZ)<33)continue;
+        if(x>69)continue;
         batch(patch(x,z),"pebble",i%3?0x688e7a:0x688281,x,-2,z,9+random()*11,h,9+random()*10,a);
         if(h>18)batch(patch(x,z),"pebble",0xe2e5cf,x,h*.64,z,6,h*.26,6,a);
     }
@@ -144,6 +149,16 @@ export function buildIsland(outside,kit,glowing,water) {
     slab(-16,25.4,26,5.7,.088);
     slab(-24.5,2.7,7,5.6,.089);
     slab(100,linkZ,262,9.9,.091);
+    // The old ferry road stays open. The southern fork reaches the ring
+    // twice and is independent of all three bridges.
+    slab(89,6.5,9.2,51,.067,0xa26f52);
+    slab(274.25,32,379.5,9.2,.073,0xa26f52);
+    for(let x=94;x<462;x+=5.5)slab(x,32,2.5,.14,.082,0xffda8e);
+    for(let z=-11;z<28;z+=5.5)slab(89,z,.14,2.5,.082,0xffda8e);
+    for(const side of [-1,1]) {
+        slab(89+side*4.29,6.5,.16,42,.084,0xffeab8);
+        slab(276,32+side*4.29,363,.16,.084,0xffeab8);
+    }
     for(let i=-24;i<230;i+=6)slab(i,linkZ,3,.145,.101,0xffdf7c);
     for(let i=-13;i<24;i+=6)slab(-28.65,i,.14,3,.097,0xffdf7c);
     for(let i=-23;i<-5;i+=6)slab(i,25.4,3,.14,.098,0xffdf7c);

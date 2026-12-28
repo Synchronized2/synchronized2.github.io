@@ -1,6 +1,5 @@
-import {east,linkZ} from "./zootopia-roads.js?v=1";
-// Twin islands use their own world coordinates. The road's normal also
-// orients the three trailheads, vehicle seats and both bridge guardrails.
+import {east,linkZ,mainland,forestRoad} from "./zootopia-roads.js?v=2";
+// The road normal orients every trailhead and both bridge guardrails.
 import { instanceParts } from "./zootopia-art.js?v=3";
 const T=window.THREE;
 export const tau=Math.PI*2;
@@ -13,23 +12,38 @@ export function relative(p,x,z) {
     const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
     return {x:p.x+x*c+z*s,z:p.z+z*c-x*s};
 }
-export function ground(x,z) {
-    x-=east;
-    if(Math.abs(x)>=18.4 && Math.abs(x)<204 && Math.abs(z)<149) return true;
-    if(Math.abs(x)>19) return false;
-    return Math.abs(Math.abs(z)-83*Math.sqrt(1-(x/122)**2))<4.32;
+export function ground(x,z,pad=0) {
+    const u=Math.abs(x-east);
+    if(u<21+pad){
+        const gap=Math.abs(Math.abs(z)-83*Math.sqrt(1-(u/122)**2));
+        if(gap<4.32-pad)return true;
+        if(gap<5.55+pad)return false;
+    }
+    return mainland(x,z,.55+pad);
 }
 const shapes={
     box:new T.BoxGeometry(), ball:new T.SphereGeometry(1,12,8),
     gem:new T.IcosahedronGeometry(1,0), cone:new T.ConeGeometry(1,1,12),
     drum:new T.CylinderGeometry(1,1,1,14), rod:new T.CylinderGeometry(1,1,1,7)
 };
+// A subtle painted falloff on the shared meshes adds volume on phones
+// without shadow maps. Instance colours multiply the same vertex tint.
+export function shade(geometry) {
+    const p=geometry.attributes.position, c=[];
+    for(let i=0;i<p.count;i++) {
+        const u=.83+.17*Math.min(1,p.getY(i)*1.45);
+        c.push(u,u*.98+.014,.89*u+.086);
+    }
+    geometry.setAttribute("color",new T.Float32BufferAttribute(c,3));
+    return geometry;
+}
+Object.values(shapes).forEach(shade);
 const materials=new Map();
 export function group(parent,x=0,y=0,z=0) {
     const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
 }
 export function part(g,shape,color,x,y,z,w,h=w,d=w) {
-    if(!materials.has(color)) materials.set(color,new T.MeshStandardMaterial({color,roughness:.8}));
+    if(!materials.has(color)) materials.set(color,new T.MeshStandardMaterial({color,roughness:.72,vertexColors:true}));
     const m=new T.Mesh(shapes[shape],materials.get(color));
     m.position.set(x,y,z);m.scale.set(w,h,d);m.userData.solid=true;
     g.add(m);return m;
@@ -61,17 +75,13 @@ export function buildIsles(scene) {
         return b;
     }
     function clear(x,z,pad=.4) {
-        return ground(x,z) && !cells.get(key(x,z))?.some(o=>o.enabled && (o.x-x)**2+(o.z-z)**2<(o.r+pad)**2);
+        return ground(x,z,pad) && !cells.get(key(x,z))?.some(o=>o.enabled && (o.x-x)**2+(o.z-z)**2<(o.r+pad)**2);
     }
     const land=group(scene),sea=group(scene,east);
-    box(sea,0x35b5c7,0,-1.13,0,960,.1,960);
-    for(const side of [-1,1]) {
-        box(land,0xeac88d,east+side*111.5,-.72,0,191,1,304);
-        box(land,side<0?0x98c96b:0x92c261,east+side*111.5,-.52,0,187,1,300);
-        for(let j=-3;j<=3;j++) {
-            if(side>0||Math.abs(44*j-linkZ)>75)cone(sea,0x528f85,side*235,14,44*j,37,45+17*Math.cos(j*4));
-            cone(sea,0x6fa594,60*j,9,side*193,39,43+12*Math.sin(j*4));
-        }
+    // Offshore ridges stay beyond the playable shore.
+    for(const side of [-1,1])for(let j=-3;j<=3;j++){
+        if(side>0)cone(sea,0x528f85,side*245,14,44*j,35,45+17*Math.cos(j*4));
+        cone(sea,0x6fa594,60*j,9,side*199,37,43+12*Math.sin(j*4));
     }
     for(const [id,t] of Object.entries(stops)) {
         const p=road(t,21), node=group(scene,p.x,0,p.z);
@@ -80,22 +90,24 @@ export function buildIsles(scene) {
         pads[id]={...p,node,pos,block(x,z,r){const a=pos(x,z);return block(a.x,a.z,r);}};
         drum(node,0xf3d38c,0,-.03,0,14,.083,12);
         box(node,0xe9bf76,0,-.025,12,4.8,.07,10);
+        const gantry=pads[id].gantry=group(node);
         for(const s of [-1,1]) {
             const x=s*3.35;
-            drum(node,0x92513a,x,1.98,14,.16,4);
-            box(node,0xffca52,x,3.61,14,.47,.55,.47);
+            drum(gantry,0x92513a,x,1.98,14,.16,4);
+            box(gantry,0xffca52,x,3.61,14,.47,.55,.47);
             pads[id].block(x,14,.25);
         }
         const col={garage:0x166f80,camp:0xe17b35,dino:0x228761,cove:0xc2583e}[id]??0x3659a5;
-        box(node,col,0,4.16,14,7.65,.58,.5);
-        for(let i=-4;i<=4;i++) part(node,"gem",0xffedab,i*.72,4.18,14.26,i===0?.25:.115);
+        box(gantry,col,0,4.16,14,7.65,.58,.5);
+        for(let i=-4;i<=4;i++) part(gantry,"gem",0xffedab,i*.72,4.18,14.26,i===0?.25:.115);
         // Low border planting and a ribbon of pennants frame each trailhead.
         for(let j=0;j<21;j++){
             const u=j/20, y=3.97-.62*Math.sin(Math.PI*u);
-            cone(node,[0xff6c41,0x198894,0xffc23b,0xf2f4cb][j%4],(u-.5)*6.45,y,14,.163,.331).rotation.x=Math.PI;
-            if(j)rod(node,0x703a2e,[(u-.55)*6.45,4.12-.62*Math.sin(Math.PI*(u-.05)),14],
+            cone(gantry,[0xff6c41,0x198894,0xffc23b,0xf2f4cb][j%4],(u-.5)*6.45,y,14,.163,.331).rotation.x=Math.PI;
+            if(j)rod(gantry,0x703a2e,[(u-.55)*6.45,4.12-.62*Math.sin(Math.PI*(u-.05)),14],
                 [(u-.5)*6.45,y+.15,14],.017);
         }
+        instanceParts(gantry);
         for(let j=0;j<35;j++){
             const a=.31+j*.17, x=14.25*Math.sin(a),z=12.5*Math.cos(a);
             if(id==="dino" && z<0 || id==="camp"&&(Math.abs(x)<5.5||x<0&&z>7.3))continue;
@@ -138,7 +150,7 @@ export function buildIsles(scene) {
     function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
     for(let i=0;i<120;i++){
         const t=tau*i/120,p=road(t,7.31);
-        if(p.x<235 && Math.abs(p.z-linkZ)<7 || Math.abs(p.x-east)<22 || Object.values(pads).some(o=>Math.hypot(o.x-p.x,o.z-p.z)<19))continue;
+        if(!mainland(p.x,p.z,.5)||forestRoad(p.x,p.z,1.4)||p.x<235 && Math.abs(p.z-linkZ)<7 || Math.abs(p.x-east)<22 || Object.values(pads).some(o=>Math.hypot(o.x-p.x,o.z-p.z)<19))continue;
         drum(land,0x667064,p.x,.52,p.z,.108,1.03);
         drum(land,i%2?0xff7542:0xffda68,p.x,.92,p.z,.121,.35);
         block(p.x,p.z,.134);
@@ -146,7 +158,7 @@ export function buildIsles(scene) {
     instanceParts(land);
     for(let i=0;i<110;i++) {
         const x=28*rand()-14,z=rand()*320-160;
-        box(sea,0x90dfd7,x,-1.04,z,.6+3*rand(),.04,.23);
+        if(!mainland(x+east,z))box(sea,0x90dfd7,x,-.458,z,.6+3*rand(),.04,.23);
     }
     instanceParts(sea);
     // Build and batch one forest cell at a time, only upon first approach.
@@ -156,10 +168,21 @@ export function buildIsles(scene) {
         const trees=[];
         for(let k=0;k<17;k++) {
             const a=x+(rand()-.5)*34,b=z+(rand()-.5)*34,h=3+rand()*6;
-            if(a<240&&Math.abs(b-linkZ)<7 || Math.abs(Math.hypot((a-east)/122,b/83)-1)<.125 || trails.some(p=>Math.hypot(a-p.x,b-p.z)<33))continue;
+            if(!mainland(a,b,2)||forestRoad(a,b,2.1)||a<240&&Math.abs(b-linkZ)<7 || Math.abs(Math.hypot((a-east)/122,b/83)-1)<.125 || trails.some(p=>Math.hypot(a-p.x,b-p.z)<33))continue;
             trees.push([a,b,h,rand()]);block(a,b,.078*h);
         }
         chunks.push({x,z,trees});
+    }
+    // Sparse groves along the land route. Leave the bay and the roads clear.
+    for(let j=0;j<10;j++){
+        const x=113+36*j,trees=[];
+        for(let i=0;i<17;i++){
+            const a=x+rand()*32-16,b=32+(i%2?1:-1)*(8+rand()*11),h=3+rand()*4;
+            if(a<155 || !mainland(a,b,2)||Math.abs(Math.hypot((a-east)/122,b/83)-1)<.13||
+                trails.some(p=>Math.hypot(a-p.x,b-p.z)<23))continue;
+            trees.push([a,b,h,rand()]);block(a,b,.078*h);
+        }
+        if(trees.length)chunks.push({x,z:32,trees});
     }
     function near(x,z) {
         for(const c of chunks) {
@@ -193,6 +216,37 @@ export function sit(actor,id,parent,x,y,z,yaw=0) {
 }
 export function seat(i) {return [i%2 ? -.57:.57,i<2?.51:-.77];}
 export const picnicSeats=[[3.19,.53],[2.02,.53],[2.02,-1.58],[3.19,-1.58]];
+// Sit in two tiers with the small riders in front for the family camera.
+export function row(team,i) {
+    const little=team.findIndex(r=>r.id==="sister");
+    return little>1 ? (i===1?little:i===little?1:i) : i;
+}
+export function support(parent,i,id,x,y,z,floor,yaw=0) {
+    const reach={boy:.196,father:.39,mother:.346,sister:.109}[id];
+    const name="footrest-"+i;
+    let step=parent.getObjectByName(name);
+    if(!step){step=box(parent,0x32435a,0,0,0,.57,1,.411);step.name=name;}
+    step.visible=true;
+    step.scale.y=Math.max(.001,y-reach-floor-.006);
+    step.position.set(x+.31*Math.sin(yaw),floor+step.scale.y*.5,z+.31*Math.cos(yaw));
+    step.rotation.y=yaw;
+}
+export function clearSteps(parent) {
+    for(const node of parent.children)if(node.name.startsWith("footrest-"))node.visible=false;
+}
+export function wheel(g,x,y,z,r) {
+    const base=group(g,x,y,z), rim=group(base);
+    base.rotation.x=-.62;
+    rim.add(new T.Mesh(new T.TorusGeometry(r,.022,6,24),
+        new T.MeshStandardMaterial({color:0x253545})));
+    for(let i=0;i<3;i++) {
+        const a=tau*i/3;
+        rod(rim,0x4a5860,[0,0,0],[r*Math.sin(a),-r*Math.cos(a),0],.016);
+    }
+    ball(rim,0xffb638,0,0,0,.042,.042,.029);
+    instanceParts(rim);
+    return rim;
+}
 export function vehicle(scene,rv) {
     const root=group(scene),g=group(root),wheels=[],awning=group(root),boosters=[];
     const paint=rv?0x3eaaa5:0xff9941, cream=0xffefcb, tire=0x253545;
@@ -242,12 +296,43 @@ export function vehicle(scene,rv) {
         box(bench,0x96452e,0,1.59,-.385,.46,.16,.12);
         instanceParts(bench);
     }
-    const steering=new T.Mesh(new T.TorusGeometry(.175,.025,6,16),materials.get(tire));
-    steering.position.set(.57,1.31,1.018);steering.rotation.x=.57;g.add(steering);
+    const steering=wheel(g,.57,1.407,.752,.136);
+    rod(g,tire,[.57,1.405,.752],[.57,1.22,1.32],.037);
+    box(g,tire,0,1.31,1.27,.41,.26,.09);
+    box(g,0x6ce5ed,0,1.31,1.217,.337,.174,.018);
+    for(const side of [-1,1]) {
+        // Wheel arches, step boards, contrasting belt line and lamps.
+        for(const z of [-1.42,1.38])for(let j=-3;j<4;j++) {
+            const a=j*.4;
+            box(g,tire,side*1.181,.46+.49*Math.cos(a),z+.49*Math.sin(a),.235,.091,.209).rotation.x=a;
+        }
+        box(g,cream,1.183*side,.746,-.055,.048,.082,1.87);
+        box(g,0xc3392f,side*.91,.995,back-.052,.314,.22,.065);
+        box(g,0xffb343,side*.91,1.109,back-.056,.314,.055,.068);
+        box(g,tire,side*.83,.539,back-.017,.74,.186,.26);
+        box(g,tire,side*.91,1,2.198,.437,.42,.039);
+        box(g,0xffb441,side*.89,.739,2.213,.222,.082,.058);
+        for(const z of [-.81,.45]) {
+            box(g,cream,side*1.195,1.07,z-.231,.04,.041,.226);
+            if(z>0)box(g,tire,side*1.207,1.492,1.159,.197,.106,.03);
+        }
+    }
+    box(g,cream,0,.636,back-.081,.572,.186,.057);
+    for(let i=-2;i<=2;i++)box(g,tire,i*.085,.636,back-.113,.041,.094,.012);
     if(rv) {
         box(g,cream,0,1.89,-2.04,2.32,1.04,1.22);
         box(g,0x325968,0,1.94,-2.66,1.68,.64,.04);
         for(const s of [-1,1]) box(g,0x325968,s*1.165,1.9,-2.01,.035,.63,.89);
+        for(const s of [-1,1]) {
+            box(g,cream,s*.901,1.924,-2.698,.106,.878,.071);
+            box(g,cream,s*1.185,1.927,-2.031,.055,.73,.066);
+            if(s===1)for(const y of [1.56,2.291])box(g,cream,0,y,-2.688,1.91,.081,.061);
+            for(let i=0;i<3;i++)box(g,0xfd9d47,s*(.52+i*.119),1.94,-2.711,.107,.602,.064);
+            rod(g,tire,[s*.99,2.51,-2.57],[s*.99,2.51,-1.41],.046);
+            for(const z of [-2.55,-1.45])rod(g,tire,[s*.99,2.54,z],[-s*.99,2.54,z],.038);
+        }
+        box(g,0x285678,0,2.534,-2,1.77,.064,.92);
+        for(let j=-4;j<=4;j++)box(g,0xb4e3de,j*.201,2.57,-2,.016,.018,.93);
         box(g,paint,0,2.44,-2,2.4,.16,1.39);
         for(let i=0;i<12;i++)box(awning,i%2?cream:0xfaad46,2.52,2.28,-2.32+i*.33,2.81,.07,.333).rotation.z=-.09;
         for(const z of [-2.3,1.3])drum(awning,cream,3.89,1.07,z,.041,2.12);
@@ -262,6 +347,18 @@ export function vehicle(scene,rv) {
             ball(awning,s===1?0xed703a:0x78b74c,x,.854,-.53+s*.265,.101);
         }
         for(const x of [1.88,3.28])box(awning,0x985437,x,.373,-.53,.096,.621,.64);
+        for(let j=0;j<12;j++) {
+            const z=-2.32+j*.33;
+            ball(awning,j%2?cream:0xfaad46,3.91,2.113,z,.059,.145,.167);
+            if(j%2)ball(awning,0xffdd87,3.881,1.92,z,.063);
+        }
+        for(const [x,z] of picnicSeats) {
+            const k=z>0?1:-1;
+            box(awning,0x168a86,x,.701,z+k*.309,.673,.564,.068);
+            box(awning,cream,x,.956,z+k*.309,.683,.062,.082);
+            drum(awning,0xb96338,x-.276,.848,-.53+k*.205,.073,.168);
+            drum(awning,cream,x-.276,.935,-.53+k*.205,.077,.02);
+        }
         instanceParts(awning);
     } else {
         drum(g,tire,0,1.15,back-.08,.42,.26).rotation.x=Math.PI/2;
@@ -269,5 +366,5 @@ export function vehicle(scene,rv) {
     }
     instanceParts(g);
     awning.visible=false;
-    return {root,wheels,awning,boosters};
+    return {root,wheels,awning,boosters,steering};
 }

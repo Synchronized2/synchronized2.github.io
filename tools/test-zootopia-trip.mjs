@@ -165,7 +165,7 @@ assert.ok(lead.position.x<0&&lead.parent===outside);
 console.log("Roads: parking, crossing on foot, driving home and wildlife pool passed.");
 const bag=loadPack();
 assert.equal(bag.meals,8);assert.equal(bag.babies,8);assert.equal(bag.wood,35);
-console.log("Twin islands: 6144 road samples, 8 family combinations, 10 activities, backpack and return passed.");
+console.log("Mainland: 6144 road samples, 8 family combinations, 10 activities, backpack and return passed.");
 
 // Transform the production GLB vertices with the actual seated skeleton.
 // The cabin floor and the front edge of a bench must not cut into shoes.
@@ -248,6 +248,25 @@ for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,ice:.29
     }
 }
 console.log("Skinned feet clear all new seating floors.");
+// Test the new continuous land route outside the bridges. Test the
+// vehicle envelope, not just the centreline of the visible road.
+for(let x=89;x<=464;x+=.25){
+    assert.ok(trip.drivable(x,32,3.04),"RV cross-island shortcut "+x);
+    assert.ok(trip.pass(x,32),"footpath "+x);
+}
+for(let z=-19.5;z<=32;z+=.25)assert.ok(trip.drivable(89,z,3.04),"town fork "+z);
+for(const [x,z] of [[122,-40],[350,-29],[350,61],[543,62],[310,-157]]) {
+    assert.ok(!trip.drivable(x,z)&&!trip.pass(x,z),"bay boundary "+x+","+z);
+}
+console.log("Windchime mainland: RV and walking route, three bays and coast passed");
+lead.position.set(-16,0,5.2);
+team=[boy,...family];
+trip.enter("garage",family); click("swap");
+for(const stop of ["range","cove","future","frost","home"])route(stop);
+trip.leave(true);
+assert.ok(lead.position.x<0);
+console.log("Family route from town to safari, cove, future city, valley and home passed.");
+
 const showTrip=createTrip({scene:town,camera,world:{...mock,player:boy.actor},notice(){},reset(){},stamp(){},exit(){showTrip.leave();}});
 for(const id of ["fireworks","parade"]){
     const before=boy.actor.root.position.clone();

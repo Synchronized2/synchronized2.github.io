@@ -1,4 +1,4 @@
-import { group, box, ball, cone, drum, rod, sit, seat, tau } from "./zootopia-isles.js?v=4";
+import { group, box, ball, cone, drum, rod, sit, seat, tau, row, support, clearSteps } from "./zootopia-isles.js?v=5";
 import { instanceParts } from "./zootopia-art.js?v=3";
 const T = window.THREE;
 const { sin, cos, PI } = Math;
@@ -132,6 +132,18 @@ function float(parent, i) {
             if (Math.abs(j) === 2) drum(f, blue, j * 0.79, 0.34, side * 1.29, 0.35, 0.31).rotation.x = PI / 2;
             flower(f, j * 0.71, 0.62, side * 1.68, paint[(i + 4 + j) % 5], 0.23);
         }
+    // Brass scallops, lamps and wheel hubs on the moving floats.
+    for(const b of [-1,1]){
+        for(let k=-7;k<=7;k++){
+            const x=k*.293;
+            ball(f,cream,x,.937,b*1.664,.077);
+            if(k%2===0)ball(f,paint[(k+9+i)%5],x,.248,b*1.691,.145,.121,.061);
+        }
+        for(const x of [-1.58,1.58]){
+            drum(f,cream,x,.35,b*1.461,.223,.062).rotation.x=PI/2;
+            drum(f,blue,x,.35,b*1.502,.092,.039).rotation.x=PI/2;
+        }
+    }
     if (i === 0) {
         for (let j = 0; j < 4; j++) {
             const [x, z] = seat(j);
@@ -146,6 +158,10 @@ function float(parent, i) {
                 ball(f, paint[(j + 2) % 5], x, y, -1, 0.384, 0.53, 0.384);
             }
     } else if (i === 1) {
+        for(let j=-1;j<=1;j++){
+            rod(f,0x338756,[0,.82,0],[j*1.57,j?2:3.7,0],.106);
+            ball(f,0x59bb52,j*.714,1.621,0,.298,.64,.149).rotation.z=-j*.72;
+        }
         for (let j = -1; j <= 1; j++) flower(f, j * 1.57, j ? 2 : 3.7, 0, paint[j + 2], j ? 0.68 : 1.05);
     } else if (i === 2) {
         drum(f, cream, 0, 2.44, 0, 0.92, 3.1);
@@ -161,6 +177,13 @@ function float(parent, i) {
             ball(f, 0x272336, b * 0.45, 3.6, 1.16, 0.135);
         }
         ball(f, paint[0], 0, 3.26, 1.21, 0.153);
+        for(const b of [-1,1]){
+            ball(f,0xff948c,b*.667,3.347,1.034,.196,.115,.094);
+            ball(f,0xffffff,b*.473,3.651,1.29,.039);
+            ball(f,paint[0],b*.253,2.634,1.046,.304,.202,.12);
+            ball(f,cream,b*.882,2.18,.568,.346,.59,.394).rotation.z=-b*.521;
+        }
+        ball(f,blue,0,2.621,1.145,.144);
     }
     instanceParts(f);
     return f;
@@ -271,6 +294,22 @@ export function festival(world, parade) {
             for (let j = 2; j <= 8; j++) drum(land, blue, b * j, 3.56, 25.52, 0.052, 0.36);
         }
     }
+    for(let i=0;i<54;i++){
+        const a=i*tau/54;
+        // Rosette paving and small lamps at the foot of the castle.
+        box(land,i%2?cream:paint[2],3.53*sin(a),.052,12.9+3.53*cos(a),.254,.023,.57).rotation.y=a;
+        if(i%3===0)ball(land,paint[i%5],4.144*sin(a),.064,12.9+4.144*cos(a),.12,.025,.12);
+    }
+    for(const b of [-1,1]){
+        for(let i=0;i<11;i++){
+            const x=b*(5.3+2.4*i);
+            for(let j=0;j<3;j++){
+                const y=1.36+.38*cos(i*1.3+j);
+                drum(land,blue,x+j*.339,y*.5,5.112,.061,y);
+                ball(land,cream,x+j*.339,y,5.112,.141);
+            }
+        }
+    }
     instanceParts(land);
     let t = 0,
         extra = 0;
@@ -278,6 +317,7 @@ export function festival(world, parade) {
         scene,
         land,
         rig,
+        kind:parade?"parade":"fireworks",
         standing: !parade,
         burst() {
             if (shells) {
@@ -287,10 +327,12 @@ export function festival(world, parade) {
         start(team) {
             t = extra = 0;
             shells?.reset();
+            if(parade)clearSteps(floats[0]);
             team.forEach(({ actor, id }, i) => {
                 if (parade) {
-                    const [x, z] = seat(i);
-                    sit(actor, id, floats[0], x, i > 1 ? 1.79 : 1.4, z);
+                    const slot=row(team,i),[x,z]=seat(slot),y=slot>1?1.79:1.4;
+                    support(floats[0],i,id,x,y,z,.89);
+                    sit(actor,id,floats[0],x,y,z);
                 } else {
                     rig.add(actor.root);
                     actor.root.position.set([-0.58, -1.73, 1.73, 0.58][i], 3.35, 26.44);
@@ -311,18 +353,18 @@ export function festival(world, parade) {
                 const { x, z } = floats[0].position;
                 // Avoid other floats crossing the portrait camera.
                 for (const f of floats) f.visible = !o.view || f === floats[0];
-                const j = o.view ? x : tall ? x * 0.69 : Math.sin(t * 0.26) * 3.7;
+                const j = o.view ? x : tall ? x * 0.79 : x*.59;
                 cam.position.set(
                     j + Math.sin(o.yaw) * 4,
-                    o.view ? 4.97 : 6.91,
-                    (o.view ? z : 13) + (o.view ? 7.97 : tall ? 24 : 18) * T.MathUtils.clamp(o.zoom, 0.93, 1.37),
+                    o.view ? 4.46 : 6.91,
+                    (o.view ? z : 13) + (o.view ? 7.97 : tall ? 20.3 : 18) * T.MathUtils.clamp(o.zoom, 0.93, 1.37),
                 );
                 cam.lookAt(j, o.view ? 2.12 : 4.24, o.view ? z : 13);
             } else {
                 shells.tick(t, tall);
                 lamp.color.setHSL((t * 0.086) % 1, 0.81, 0.65);
                 if (o.view) {
-                    cam.position.set(tall ? 0.31 : 1.4, 5.68, tall ? 19.24 : 21.21);
+                    cam.position.set((tall?.31:1.4)+sin(o.yaw)*2, 5.68, 26.44-(tall?7.69:5.51)*T.MathUtils.clamp(o.zoom,.92,1.26));
                     cam.lookAt(0, 4.34, 26.44);
                 } else {
                     cam.position.set(Math.sin(o.yaw) * 4, 4.32, tall ? 39 : 37);
