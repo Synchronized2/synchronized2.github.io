@@ -1,3 +1,4 @@
+import {createFriends,companionPanel} from "./zootopia-pets.js?v=1";
 import {east,highway,townClear} from "./zootopia-roads.js?v=1";
 const T=window.THREE;
 const {random,cos,sin,hypot,PI}=Math;
@@ -6,7 +7,10 @@ const tau=2*PI, cream=0xffefd0, ink=0x28232b, chestnut=0x8b472b, amber=0xffae27;
 
 // All eleven animals share one low-poly draw call. Move the pool with
 // the visitors, retiring distant animals instead of growing the scene.
-export function createWildlife(scene,walkable,height) {
+export function createWildlife(scene,walkable,height,api) {
+    const friends=createFriends(walkable,height);
+    const ui=api?companionPanel(friends,api):null;
+    const hits=[];
     const flock=new T.InstancedMesh(new T.SphereGeometry(1,9,7),new T.MeshStandardMaterial({roughness:.87}),320);
     flock.name="林间小动物";
     flock.frustumCulled=false;
@@ -30,7 +34,7 @@ export function createWildlife(scene,walkable,height) {
         pose.rotation.y=a.dir;pose.scale.setScalar(a.scale*(eagle?3.45:1));pose.updateMatrix();
         if(deer||rabbit){
             const y=deer?.83:.31,h=deer?1.4:.56,d=deer?.59:.264;
-            const nod=deer&&!pace?.27*(1+cos(t*2+a.seed)):0;
+            const nod=deer&&!pace?a.pet?(a.pet.eat>0?.49:.057)*(1+cos(t*5))*.5:.27*(1+cos(t*2+a.seed)):0;
             oval(coat,0,y,0,deer?.316:.23,deer?.36:.24,d);
             oval(cream,0,y+.06,-d,.113,.122,.12);
             if(deer)oval(coat,0,1.1-nod*.5,.395,.191,.39,.185,0,.32+nod);
@@ -70,13 +74,56 @@ export function createWildlife(scene,walkable,height) {
             }
         }
     }
-    return function update(visible,dt,p,driving,trip){
+    function renderFriend(f,indoor=false){
+        const q=indoor?{x:f.x,z:f.z,dir:PI+(f.x-2.1)*.36}:f.pos;
+        if(!q)return;
+        const active=Math.max(f.eat,f.pat),pulse=sin(PI*Math.min(1,active/1.22));
+        const y=indoor?f.y:friends.ground(q.x,q.z);
+        const bird=f.i===2,s=f.size*(indoor?1:f.i===1?1.5:1.2);
+        const flap=bird&&(q.moving||f.pat>0);
+        draw({kind:f.kind,pet:f,scale:s,seed:f.seed,x:q.x,z:q.z,dir:q.dir,
+            y:y+(flap?(q.moving?.56:.18*pulse):0)+(f.pat>0&&f.i===0?.22*pulse:0)+(bird&&f.eat>0?.04*sin(18*t):0),
+            lift:flap?1:0},q.moving?1:0);
+        if(f.eat>0){
+            const z=[.56,.87,.34][f.i],bite=.52+.48*f.eat/1.22;
+            if(f.i===0){
+                oval(0xff782c,0,.393,z,.082,.08,.244*bite,0,.31);
+                for(let i=-1;i<=1;i++)oval(0x61ac43,i*.051,.392,z+.18*bite,.038,.116,.041,-i*.53);
+            }else if(f.i===1){
+                for(let i=-3;i<=3;i++)oval(i%2?0x68bd40:0x35883f,.041*i,.53+.09*bite,z,.037,.38*bite,.031,i*.15);
+            }else for(let i=0;i<13*bite;i++)oval(0xf6b92e,.195*sin(5*i),.023,z+.11*cos(i*3),.03,.026,.024);
+        }
+        if(active>0){
+            // Draw the two lobes of a rising heart in the same instance batch.
+            const h=[1.14,1.75,.48][f.i]+.31*(1-active/1.25);
+            for(const side of [-1,1])oval(0xf05760,side*.055,h,0,.081,.152,.073,-side*.61);
+        }
+    }
+    function finish(){
+        flock.count=n;
+        flock.instanceMatrix.needsUpdate=true;
+        if(flock.instanceColor)flock.instanceColor.needsUpdate=true;
+    }
+    function begin(parent,dt){
+        if(flock.parent!==parent)parent.add(flock);
+        flock.visible=true;
+        n=0;t+=dt;
+    }
+    function update(visible,dt,p,driving,trip){
         flock.visible=visible;
         if(!visible)return;
-        n=0;t+=dt;
+        begin(scene,dt);hits.length=0;
+        friends.advance(dt);
+        const env=api?.environment();
+        for(const f of friends.pets){
+            if(f.hearts===3&&!f.stay&&env?.allowed)friends.follow(f,env,dt);
+            else f.pos=null;
+        }
         const safe=(x,z,r)=>x<152?townClear(x,z,r)&&walkable(x,z)&&!highway(x,z)&&!trip?.aroundCar(x,z):
             trip?.pass(x,z)&&trip.drivable(x,z,r)&&Math.abs(hypot((x-east)/122,z/83)-1)>.077;
         for(const a of set){
+            const friend=friends.pets.find(f=>f.kind===a.kind);
+            if(friend?.hearts===3 && set.find(o=>o.kind===a.kind)===a)continue;
             const eagle=a.kind==="老鹰",bird=a.kind==="麻雀",deer=a.kind==="小鹿";
             const r=deer?1.03:bird?.33:.57;
             let dist=hypot(p.x-a.x,p.z-a.z);
@@ -115,10 +162,54 @@ export function createWildlife(scene,walkable,height) {
             }
             if(dist<(driving?3.7:1.08)){a.life=0;continue;}
             a.y=(a.x<152?height(a.x,a.z):0)+a.lift*3.8;
+            if(friends.pets.some(f=>f.pos&&distanceTo(f.pos,a)<f.reach+r))continue;
             draw(a,a.go?1:0);
+            if(dist<15&&friend)hits.push({a,f:friend});
         }
-        flock.count=n;
-        flock.instanceMatrix.needsUpdate=true;
-        if(flock.instanceColor)flock.instanceColor.needsUpdate=true;
+        for(const f of friends.pets)if(f.pos){
+            renderFriend(f);
+            hits.push({a:{...f.pos,y:friends.ground(f.pos.x,f.pos.z)},f});
+        }
+        finish();
+    }
+    function distanceTo(p,q){return hypot(p.x-q.x,p.z-q.z);}
+    if(api){
+        const button=document.getElementById("zoo-pets");
+        button.onclick=()=>ui.open(false);
+        // A short tap on the animal opens the corresponding food, while
+        // orbit gestures stay entirely with the normal park controls.
+        let start;
+        const v=new T.Vector3();
+        api.canvas.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
+        api.canvas.addEventListener("pointerup",e=>{
+            if(!start||!api.environment().allowed||hypot(e.clientX-start.x,e.clientY-start.y)>7)return;
+            const box=api.canvas.getBoundingClientRect();
+            let best=null,range=38;
+            for(const {a,f} of hits){
+                v.set(a.x,a.y+[.4,.81,.19][f.i],a.z).project(api.camera);
+                if(v.z<0||v.z>1)continue;
+                const d=hypot((v.x+1)*box.width/2+box.left-e.clientX,(1-v.y)*box.height/2+box.top-e.clientY);
+                if(d<range){best={a,f};range=d;}
+            }
+            if(!best)return;
+            if(!best.f.hearts)best.f.seed=best.a.seed??best.f.seed;
+            ui.open(false,best.f.i);
+        });
+    }
+    update.friends=friends;
+    update.ui=ui;
+    update.room=(room,dt)=>{
+        if(!ui?.selected)friends.advance(dt);
+        begin(room,dt);
+        for(const f of friends.pets)if(f.hearts===3)renderFriend(f,true);
+        finish();
     };
+    update.focus=(dt)=>{
+        const view=ui.camera(dt);
+        begin(scene,dt);
+        if(!ui.selected.stay)renderFriend(ui.selected);
+        finish();
+        return view;
+    };
+    return update;
 }

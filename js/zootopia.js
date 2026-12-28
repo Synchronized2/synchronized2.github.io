@@ -2,7 +2,7 @@ import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
 import { createFormation, sail } from "./zootopia-party.js?v=3";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
-import { createTreehouse } from "./zootopia-home.js?v=6";
+import { createTreehouse } from "./zootopia-home.js?v=7";
 import { loadBoy, loadCharacter, loadFamilyNPCs } from "./zootopia-boy.js?v=12";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
@@ -488,6 +488,7 @@ async function begin() {
         requestResidentRest(resident);
     }
     function openPanel(panel, trigger) {
+        if(panel)get("pets").hidden=true;
         clearInput();
         mapPanel.hidden = panel !== mapPanel;
         guide.hidden = panel !== guide;
@@ -512,6 +513,23 @@ async function begin() {
             trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
             return trip;
         }).catch(e=>{preparing=null;throw e;});
+    }
+    function animalContext(){
+        const away=mode==="trip";
+        const allowed=!treehouse?.active&&!loadingTrip&&!room&&mapPanel.hidden&&guide.hidden&&
+            (mode==="walk"&&jump.progress===1&&player.position.y<.65||
+             away&&trip.phase==="foot"&&!trip.paused);
+        return {allowed,away,trip,p:player.position,yaw:player.rotation.y,
+            others:world.residents.filter(r=>!away||followers.has(r)).map(r=>r.actor.root.position)};
+    }
+    function bringPetHome(away,index){
+        if(away){trip.routeTo("home");return;}
+        if(!animalContext().allowed)return;
+        mapPanel.querySelector('[data-destination="treehouse"]').click();
+        enterTreehouse();
+        const f=wildlife.friends.pets[index];
+        wildlife.friends.stay(f,true);
+        wildlife.ui.open(true,index);
     }
     function animals(dt,p){
         const visible=!room && (mode==="walk"||mode==="trip"&&!trip.onRiver);
@@ -607,8 +625,10 @@ async function begin() {
         canvas.focus({ preventScroll: true });
         orientCamera();
         notice("点家庭汽车，可以带家人开车去露营和恐龙岛。", 4);
-        import("./zootopia-wildlife.js?v=1").then(({createWildlife})=>{
-            wildlife=createWildlife(scene,canWalk,walkHeight);
+        import("./zootopia-wildlife.js?v=2").then(({createWildlife})=>{
+            wildlife=createWildlife(scene,canWalk,walkHeight,{
+                canvas,camera,park,environment:animalContext,notice,clear:clearInput,goHome:bringPetHome
+            });
         }).catch(e=>console.warn("小动物暂时没来",e));
         updateInterface();
     }
@@ -648,7 +668,7 @@ async function begin() {
     function enterTreehouse() {
         if (treehouse?.active || room || mode !== "walk") return;
         clearInput();
-        treehouse ??= createTreehouse(renderer, world.player, returnToPark, world.residents, world.rooms.castle.interactive);
+        treehouse ??= createTreehouse(renderer, world.player, returnToPark, world.residents, world.rooms.castle.interactive,()=>wildlife);
         treehouse.enter(followedResidents());
         music.setContext("room", seasonEffects.index);
         stamp("treehouse");
@@ -2144,6 +2164,13 @@ async function begin() {
         const dt = Math.min(.08, Math.max(.0001, frameTime));
         clock = now;
         adjustResolution(frameTime);
+        get("pets").hidden=!wildlife||!animalContext().allowed;
+        if(wildlife?.ui.selected&&!treehouse?.active){
+            const eye=wildlife.focus(Math.min(.5,frameTime));
+            sky.centerOn(eye);renderer.render(scene,eye);
+            frameRequested=requestAnimationFrame(frame);
+            return;
+        }
         if (treehouse?.active) {
             treehouse.tick(Math.min(.12, frameTime), Math.min(2, frameTime));
             frameRequested = requestAnimationFrame(frame);

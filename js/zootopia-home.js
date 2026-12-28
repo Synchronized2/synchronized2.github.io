@@ -1,7 +1,7 @@
 import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=5";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
-export function createTreehouse(R, actor, exit, residents = [], tv = null) {
+export function createTreehouse(R, actor, exit, residents = [], tv = null, animals = ()=>null) {
     const T = window.THREE,
         host = document.createElement("div"),
         ui = host.attachShadow({ mode: "open" });
@@ -352,11 +352,22 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     block(7.15, 6.47, 0.04, 0.86);
     t(7.49, 0.83, 6.13, 0.04, 1.64, dark);
     t(7.49, 1.63, 6.31, 0.25, 0.05, dark);
-    pot(0.45, 12.55, 0, 0.85);
-    pot(3.6, 12.68, 0, 0.8);
-    desk(1.31, 12.64, 0.56, 0.56, 0.4);
-    soft(cream, 1.31, 0.52, 12.64, 0.58, 0.17, 0.58);
-    soft(light, 1.31, 0.71, 12.91, 0.6, 0.5, 0.11);
+    // Resting places against the balcony wall leave the door, treasure
+    // and the family's play spot in front of the window accessible.
+    const nest=group(0,0,0);
+    for(const [x,w,c] of [[1.04,1.13,0x8db699],[3.42,.86,0xe99473]]){
+        block(x,12.68,w,.84);
+        soft(c,x,.03,12.68,w,.06,.84,.025,nest);
+        soft(cream,x,.11,12.997,w,.16,.12,.044,nest);
+        for(const k of [-1,1])soft(c,x+k*(w/2-.066),.09,12.7,.122,.17,.61,.046,nest);
+        t(x+.22,.046,12.16,.227,.092,0xcb7757,nest);
+        t(x+.22,.095,12.16,.19,.015,0x8bcfda,nest);
+    }
+    block(1.79,12.77,.18,.19);
+    t(1.79,.445,12.77,.055,.89,oak,nest);
+    t(1.79,.866,12.77,.42,.076,0xce8657,nest);
+    t(1.79,.898,12.77,.34,.022,0xffcc70,nest);
+    pot(.29,12.21,0,.67);
     t(2.19, 0.27, 12.71, 0.44, 0.54, oak);
     block(2.19, 12.71, 0.44, 0.44);
     pot(2.19, 12.71, 0.54, 0.38);
@@ -448,7 +459,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     door("厨房", 4.09, 4.735, 1, 0.83);
     door("卫生间", 5.62, 7.135, 1, 0.87);
     door("主卧", 4.695, 7.675, 0, 0.91);
-    door("阳台", 2.125, 11.775, 0, 2.35, true);
+    const balconyDoor = door("阳台", 2.125, 11.775, 0, 2.35, true);
     function inDoor(o, x, z) {
         return (
             Math.abs(x - o.x) < (o.v ? 0.352 : o.w / 2 + 0.282) &&
@@ -1134,6 +1145,15 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
         mode(true);
     };
     $("leave").onclick = exit;
+    $("pets").onclick=()=>{
+        if(!animals())return;
+        clearInput();closeFamily();$("panel").hidden=$("list").hidden=true;
+        if(!animals().friends.pets.some(f=>f.hearts===3)){
+            toast("先在屋外点「小动物」，喂满三颗心再带回家吧！");
+            return;
+        }
+        animals().ui.open(true);
+    };
     $("reset").onclick = () => {
         stand();
         path = [];
@@ -1344,6 +1364,19 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     function tick(dt, familyTime=dt) {
         W = R.domElement.clientWidth || innerWidth;
         H = R.domElement.clientHeight || innerHeight;
+        const pets=animals();
+        if(pets?.ui.selected){
+            const eye=pets.ui.camera(Math.min(.5,familyTime));
+            pets.room(S,dt);
+            // Keep the balcony close-up unobstructed, even with four visitors.
+            const actors=[balconyDoor.p,A,...residents.map(r=>r.actor.root)];
+            const seen=actors.map(o=>o.visible);
+            for(const o of actors)o.visible=false;
+            R.render(S,eye);
+            actors.forEach((o,i)=>o.visible=seen[i]);
+            return;
+        }
+        pets?.room(S,dt);
         let moving = false;
         elapsed += dt;
         doorsTick(dt);
@@ -1447,6 +1480,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null) {
     }
     function leave() {
         if (!saved) return;
+        animals()?.ui.close();
         if (ui.pointerLockElement) document.exitPointerLock();
         saved.events.abort();
         closeFamily();

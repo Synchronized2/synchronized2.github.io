@@ -345,7 +345,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 }
 
 /* The apartment shares the WebGL canvas but has its own controls. */
-.zoo.in-treehouse > :not(#zoo-stage):not(#zoo-treehouse) { display: none !important; }
+.zoo.in-treehouse > :not(#zoo-stage):not(#zoo-treehouse):not(#pet-panel) { display: none !important; }
 
 #zoo-plan { position:absolute; inset:0; pointer-events:none; }
 #zoo-plan button {
@@ -399,3 +399,33 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     #trip-panel h2{display:block}
     #zoo-map-panel .trip-links{grid-column:1/-1}
 }
+
+/* Keep the same companion controls while the camera moves to the balcony. */
+.zoo #zoo-pets {position:absolute;left:max(13px,env(safe-area-inset-left));top:136px;background:#ffe59c;color:#603b18;box-shadow:0 3px 10px #142f293b;min-height:39px}
+.zoo #zoo-pets::before {content:"";display:inline-block;width:12px;height:9px;margin-right:7px;border-radius:55% 55% 42% 42%;background:currentColor;box-shadow:-6px -6px 0 -3px,0 -9px 0 -3px,6px -6px 0 -3px}
+.zoo.pets-open > :not(#zoo-stage):not(#pet-panel) {visibility:hidden!important;pointer-events:none!important}
+#pet-panel {position:absolute;inset:0;z-index:60;touch-action:none;background:linear-gradient(#15332e5c,transparent 23%,transparent 65%,#16332b63);color:#254b3c}
+#pet-close {position:absolute;top:max(14px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:39px;z-index:1}
+.pet-titlebar,.pet-tray {position:absolute;left:50%;transform:translateX(-50%);text-align:center;box-shadow:0 6px 22px #1e312a3b;background:#fff9eaf7;border:1px solid #ffeac3}
+.pet-titlebar {top:max(14px,env(safe-area-inset-top));width:max-content;padding:9px 19px;border-radius:21px}
+.pet-titlebar strong {font-size:18px}
+#pet-place {display:block;color:#526a59;font-size:12px;margin-bottom:2px}
+#pet-hearts {display:inline-block;color:#d44b42;letter-spacing:2px;margin-left:12px;font-size:19px}
+.pet-tray {bottom:max(15px,env(safe-area-inset-bottom));width:min(384px,94vw);padding:12px;border-radius:25px}
+.pet-tabs,.pet-actions {display:flex;justify-content:center;gap:6px}
+.pet-tabs button,.pet-actions button {flex:1;min-height:40px;padding:9px 6px}
+.pet-tabs button[aria-pressed=true],.zoo #pet-reside {color:#fff8e8;background:#246354;border-color:#246354}
+.pet-tabs button:disabled {opacity:.42;cursor:default}
+#pet-tip {display:block;font-size:13px;margin:8px 0;line-height:19px}
+.zoo #pet-feed {color:white;background:#b34827;border-color:#9c3719;flex:1.25}
+.zoo #pet-feed:disabled {background:#866450}
+@media(max-height:540px) {
+    .zoo #zoo-pets{top:89px;min-height:32px;padding:6px 10px;font-size:12px}
+    .zoo.on-trip #zoo-pets {top:96px}
+    .pet-tray{bottom:6px;padding:7px}
+    .pet-tabs button,.pet-actions button{min-height:32px;padding:6px}
+    #pet-tip{margin:2px 0;font-size:12px}
+    .pet-titlebar{top:8px;padding:6px 15px}
+    .pet-titlebar strong{font-size:15px}
+}
+@media(max-width:375px){.pet-titlebar{left:10px;transform:none}.pet-titlebar strong{font-size:15px}}
