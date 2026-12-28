@@ -312,22 +312,49 @@ export function buildRiver(scene) {
     const ring=[];
     for(let j=0;j<16;j++){
         const a=tau*j/16;
-        ball(boat,j%4?0xf6892f:cream,sin(a)*1.72,.4,cos(a)*1.72,.467,.36,.467);
+        const x=sin(a),z=cos(a);
+        ball(boat,j%4?0xf6892f:cream,x*1.72,.4,z*1.72,.467,.36,.467);
+        const next=a+tau/16;
+        rod(boat,ink,[x*2.135,.466,z*2.135],[sin(next)*2.135,.466,cos(next)*2.135],.054);
+        if(j%2===0) {
+            ball(boat,ink,x*1.77,.749,z*1.77,.089,.069,.087);
+            rod(boat,cream,[x*1.78,.755,z*1.78],[x*2.134,.47,z*2.134],.048);
+        }
     }
     drum(boat,0x673f2c,0,.061,0,1.74,.121);
     for(const z of [-.77,.51]) {
         box(boat,0xf1c18c,0,.458,z-.105,2.4,.16,.387);
         for(const x of [-.79,.79])box(boat,wood,x,.253,z-.129,.148,.28,.135);
     }
-    for(let j=0;j<160;j++){
-        const f=j/160,{p,yaw,slope}=sample(f);
-        const band=box(land,j%7?0x38b7c1:0x50cace,p.x,p.y-.252,p.z,10.9,.444,2.3);
-        band.rotation.set(slope,yaw,0,"YXZ");
+    // Stitch the river into a single ribbon with a whitewater fringe.
+    // Overlapping horizontal slabs flickered at grazing angles on mobile.
+    const verts=[],faces=[],tints=[];
+    for(let j=0;j<=160;j++){
+        const f=j/160;
+        for(const side of [-5.51,-4.75,-3.71,0,3.71,4.75,5.51]){
+            const p=sample(f,side).p;
+            const bank=Math.abs(side)>4.5;
+            verts.push(p.x,p.y-.031+(bank?.066*sin(j*4):0),p.z);
+            const c=new T.Color(bank?j%3?0x7ee4e4:0xe1fffa:side===0?0x22adbe:0x43ccce);
+            tints.push(c.r,c.g,c.b);
+        }
+        if(j===160)break;
+        for(let k=j*7;k<j*7+6;k++)faces.push(k,k+7,k+8,k,k+8,k+1);
         for(const s of [-1,1]) {
             const bank=sample(f,s*7).p;
             const h=4+2*sin(j*.34)+1.43*cos(j*1.3);
             part(land,"gem",j%4?0x9d735d:0xc78f64,bank.x,bank.y-.2,bank.z,2.52,h,2.6);
-            if(!(j%4))pine(land,bank.x,bank.z,7+h);
+            if(!(j%4)){
+                const tree=sample(f,s*9.55).p;
+                const g=group(land,tree.x,tree.y,tree.z);
+                pine(g,0,0,5+h);
+                for(const m of [...g.children]){m.position.add(g.position);land.add(m);}
+                land.remove(g);
+            }
+            if(j%3===0){
+                const q=sample(f,s*(4.24+.36*cos(j*3))).p;
+                ball(land,cream,q.x,q.y+.036,q.z,.117,.054,.144);
+            }
         }
         if(j%20===10) {
             const lane=2*sin(j*2),c=sample(f,lane).p;
@@ -335,6 +362,11 @@ export function buildRiver(scene) {
             ring.push({lane,f,token});
         }
     }
+    const water=new T.BufferGeometry();
+    water.setAttribute("position",new T.Float32BufferAttribute(verts,3));
+    water.setAttribute("color",new T.Float32BufferAttribute(tints,3));
+    water.setIndex(faces);water.computeVertexNormals();
+    land.add(new T.Mesh(water,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.46})));
     for(let i=0;i<40;i++)spray.push(ball(g,0xeaffff,0,0,0,.096));
     box(land,0x659b50,20,-2.2,0,450,3,450);
     for(let j=0;j<22;j++)cone(land,0x5e9879,20+112*sin(j*2.4),9,105*cos(j*2.4),32,39+18*sin(j));
@@ -342,7 +374,7 @@ export function buildRiver(scene) {
     let lane=0,score=0;
     function tick(f,x,dt,t) {
         if(!f){score=lane=0;for(const r of ring)r.token.visible=true;}
-        lane=T.MathUtils.clamp(lane+x*dt*4.6,-2.13,2.13);
+        lane=T.MathUtils.clamp(lane-x*dt*4.6,-2.13,2.13);
         const {p,yaw,slope}=sample(f,lane);
         boat.position.copy(p);boat.position.y+=.033*sin(t*5);
         boat.rotation.set(slope,yaw,.045*sin(t*4)-.055*x,"YXZ");
@@ -351,8 +383,8 @@ export function buildRiver(scene) {
             if(r.token.visible&&Math.abs(r.f-f)<.009&&Math.abs(r.lane-lane)<1.56){score++;r.token.visible=false;}
         }
         spray.forEach((m,i)=>{
-            const a=(i/40+t*1.81)%1;
-            m.position.set((i%2?1:-1)*(1.78+a*.87),sin(PI*a)*(slope>.18?2.45:.64),1.13-a*2.73);
+            const a=(i*.61803+t*1.81)%1;
+            m.position.set((i%2?1:-1)*(1.78+a*.87+.14*sin(i*2)),sin(PI*a)*(slope>.18?2.45:.64),1.13-a*3.18+.19*cos(i*3));
             boat.localToWorld(m.position);g.worldToLocal(m.position);
         });
         return score;

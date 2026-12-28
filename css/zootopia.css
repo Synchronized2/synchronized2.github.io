@@ -445,3 +445,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     .zoo.in-show #trip-controls{left:8px}
     .zoo.in-show #trip-controls>div{justify-content:center}
 }
+.zoo .zoo-panel h2 {
+    display:block;
+    font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:38px;
+    min-height:38px;
+    margin-right:46px;
+}
+#zoo-map-title{font-size:20px}

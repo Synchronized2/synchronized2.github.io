@@ -2,8 +2,8 @@ import {east,aisle,home,towerBay,linkZ,crossing,highway,townClear,treeClear,navi
 import {createFormation} from "./zootopia-party.js?v=3";
 import {instanceParts} from "./zootopia-art.js?v=3";
 import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit} from "./zootopia-isles.js?v=4";
-import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=4";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=1";
+import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=5";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=2";
 import {festival} from "./zootopia-festival.js?v=1";
 const shows={fireworks:["castle","城堡烟花秀"],parade:["castle","花车巡游"]};
 const trails={...activities,...gates};
@@ -133,7 +133,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         const foot=phase==="foot",drive=phase==="drive",rafting=phase==="river";
         get("burst").hidden=!ride||focus!=="fireworks"||done;
         get("again").hidden=!ride||!done;
-        get("pack").hidden=!!ride;
+        get("pack").hidden=!!ride||rafting;
         get("solar").hidden=!ride||!["moon","city"].includes(focus);
         if(ride){
             write(get("go"),shows[focus]?"回到小镇":done?"回到步道":"结束游玩");

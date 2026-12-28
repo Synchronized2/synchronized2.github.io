@@ -120,7 +120,11 @@ async function begin() {
         await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
     };
     performance.mark("park-start");
-    const boy = loadBoy().catch(error => {
+    const boy = loadBoy().then(model=>{
+        performance.mark("park-boy-ready");
+        performance.measure("park-boy", "park-start", "park-boy-ready");
+        return model;
+    }).catch(error => {
         console.warn("男孩模型暂时无法加载，本次使用小兔。", error);
         return null;
     });
@@ -509,7 +513,7 @@ async function begin() {
     }
     let trip, loadingTrip=false, preparing, wildlife;
     function prepareRoads(){
-        return preparing??=import("./zootopia-trip.js?v=4").then(({createTrip})=>{
+        return preparing??=import("./zootopia-trip.js?v=5").then(({createTrip})=>{
             trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
             return trip;
         }).catch(e=>{preparing=null;throw e;});
@@ -2029,7 +2033,7 @@ async function begin() {
             context.arc(x,y,3,0,Math.PI*2);
             context.fill();
         }
-        context.font = "bold 13px sans-serif";
+        context.font = 'bold 13px "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
         context.textAlign="center";
         for (const [id,place] of Object.entries(places)) {
             const [tx,ty]=labels[id] || project(place.x,place.z);

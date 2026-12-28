@@ -399,8 +399,24 @@ function cabin(g, paint) {
 function benchHeight(i) {
     return i >= 2 ? 0.91 : 0.772;
 }
+// Distances measured from each seated CharacterKit pelvis to the soles.
+// Refit the platform when a different family member takes the same seat.
+function seatWithStep(person, rig, i, x, height, z, floor) {
+    const drop = { boy: .196, father: .39, mother: .346, sister: .109 }[person.id];
+    const key = "footrest-" + i;
+    let m = rig.getObjectByName(key);
+    if (!m) {
+        m = panel(rig, ink, x, 0, z + .307, .568, 1, .406);
+        m.name = key;
+    }
+    m.scale.y = height - drop - floor - .006;
+    m.position.y = floor + m.scale.y / 2;
+    m.visible = true;
+    sit(person.actor, person.id, rig, x, height, z);
+}
 function board(rig, team) {
-    team.forEach(({ actor, id }, i) => sit(actor, id, rig, seat(i)[0], benchHeight(i), seat(i)[1]));
+    for (const m of rig.children) if (m.name.startsWith("footrest-")) m.visible = false;
+    team.forEach((person, i) => seatWithStep(person, rig, i, seat(i)[0], benchHeight(i), seat(i)[1], .295));
 }
 function orbit(cam, at, az, tilt, d) {
     const h = clamp(tilt, 0.15, 1.3);
@@ -509,6 +525,12 @@ function ocean() {
                 f.visible = abs(f.position.z - z) > 3.7 || abs(f.position.x - x) > 3;
             });
             o.look(rig, 9.14, 0.45);
+            // Suppress foreground hoops in the portrait only. Crossing tests
+            // still use the object's visibility, so steering remains active.
+            for (const h of hoops) h.material.visible = !o.view || h.position.z > o.camera.position.z + 1;
+            if (o.view) for (const f of fish) {
+                if (f.position.z > z && f.position.z < o.camera.position.z && abs(f.position.x - x) < 4) f.visible = false;
+            }
             return ["左右转向，上浮下潜穿过光环", "穿过 " + count + " 个光环", z > 88];
         },
     };
@@ -864,7 +886,11 @@ function buggy(parent, i, round) {
                 drum(g, cream, b * 0.812, 0.27, k * 0.655, 0.13, 0.04).rotation.z = PI / 2;
             }
     }
-    panel(g, c, 0, 0.717, -0.116, 0.76, 0.55, 0.407);
+    for (const b of [-1, 1]) {
+        panel(g, c, b * .518, .71, .092, .187, .54, .97);
+        panel(g, cream, b * .518, .943, .092, .204, .057, .84);
+    }
+    panel(g, c, 0, 0.69, -.116, .76, .65, .407);
     panel(g, ink, 0, 0.995, -0.124, 0.74, 0.122, 0.408);
     ring(g, ink, 0, 1.298, 0.616, 0.151, 0.032).rotation.x = -0.64;
     trimKart(g, c, round);
@@ -931,7 +957,7 @@ function motors(round) {
                 r.v.set(0, 0, 0);
                 r.speed = 0;
                 r.angle = 0;
-                sit(team[i].actor, team[i].id, r.g, 0, 1.056, 0);
+                seatWithStep(team[i], r.g, i, 0, 1.056, 0, round ? .511 : .35);
             });
         },
         frame(o) {
@@ -1187,6 +1213,8 @@ function space(moon) {
                     m.visible = false;
                 }
             o.look(rig, 9.23, 0.28);
+            for (const h of stations) h.material.visible = !o.view || h.position.z > o.camera.position.z + 1;
+
             return ["上下左右驾驶飞船穿过星门", "穿过 " + n + " 道星门", p.z >= 169];
         },
     };
@@ -1216,7 +1244,7 @@ export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t,
             rig.position.clone().add(vec(0, 1, 0)),
             rig.rotation.y + yaw + (view ? 0.28 : PI),
             view ? 0.55 : h + pitch - 0.33,
-            d * clamp(zoom, 0.9, 1.4),
+            (view ? Math.min(6.75, d) : d) * clamp(zoom, 0.9, 1.4),
         );
     const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, look });
     team.forEach(({ actor }, i) =>

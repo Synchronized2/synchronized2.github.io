@@ -240,6 +240,11 @@ for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,ice:.29
             }
         });
         assert.ok(Number.isFinite(low)&&low>floor,id+" "+person+" below floor at "+low);
+        if(id!=="parade"){
+            const step=root.parent.getObjectByName("footrest-"+models.indexOf(person));
+            const gap=low-(step.position.y+step.scale.y*.5);
+            assert.ok(gap>0&&gap<.01,id+" "+person+" footrest gap "+gap);
+        }
     }
 }
 console.log("Skinned feet clear all new seating floors.");
