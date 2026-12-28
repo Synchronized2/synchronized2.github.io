@@ -432,8 +432,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 #trip-solar{pointer-events:auto;align-self:center;background:#313565;color:white;padding:10px;border-radius:20px;text-decoration:none;font-size:13px;font-weight:bold}
 #zoo-map-panel{touch-action:pan-y}
 #zoo-map-panel .trip-links{justify-content:start}
-.zoo #shows button,.zoo #trip-burst{background:#614184;color:#fff2ca;flex:1}
-.zoo #trip-burst{flex:initial}
+.zoo #shows button,.zoo #zoo-burst{background:#614184;color:#fff2ca;flex:1}
+.zoo #zoo-burst{flex:initial}
 .zoo #quick-trails button{background:#ffebc1;color:#613e20}
 .zoo.in-show :is(#zoo-travel,#zoo-map,#zoo-joystick,#zoo-pad),.zoo.in-adventure #zoo-weather{display:none!important}
 #zoo-map-panel :is(#trip-routes,#quick-trails)::before{width:100%;font-size:12px;font-weight:bold;padding:3px 0}

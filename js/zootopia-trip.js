@@ -3,9 +3,9 @@ import {createFormation} from "./zootopia-party.js?v=3";
 import {instanceParts} from "./zootopia-art.js?v=3";
 import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=5";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=6";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=3";
-import {festival} from "./zootopia-festival.js?v=2";
-const shows={fireworks:["castle","城堡烟花秀"],parade:["castle","花车巡游"]};
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=4";
+import {festival} from "./zootopia-festival.js?v=3";
+const shows={parade:["castle","花车巡游"]};
 const trails={...activities,...gates};
 const T=window.THREE;
 const {PI,sin,cos,hypot,abs}=Math;
@@ -87,7 +87,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(id==="dino")dino??=buildDino(pads.dino);
     }
     function startRide(id){
-        if(!rides.has(id))rides.set(id,shows[id]?festival(world,id==="parade"):buildAdventure(id));
+        if(!rides.has(id))rides.set(id,shows[id]?festival(world):buildAdventure(id));
         ride=rides.get(id);
         focus=id;done=false;rideTime=0;
         phase="adventure";poseReset();
@@ -155,7 +155,6 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
     function hud() {
         if(!active)return;
         const foot=phase==="foot",drive=phase==="drive",rafting=phase==="river";
-        get("burst").hidden=!ride||focus!=="fireworks"||done;
         get("again").hidden=!ride||!done;
         get("pack").hidden=!!ride||rafting;
         get("solar").hidden=!ride||!["moon","city"].includes(focus);
@@ -465,8 +464,7 @@ export function createTrip({scene,camera,world,notice,stamp,reset,exit,townWalk=
         if(!b||!active)return;
         const cmd=b.id.slice(5);
         if(cmd==="backtown"){exit?.();return;}
-        if(cmd==="burst")ride?.burst?.();
-        else if(cmd==="again"&&ride)startRide(focus);
+        if(cmd==="again"&&ride)startRide(focus);
         else if(b.dataset.trail)visit(b.dataset.trail);
         else if(b.dataset.to)routeTo(b.dataset.to);
         else if(cmd==="go")action();

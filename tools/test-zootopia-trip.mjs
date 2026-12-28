@@ -223,7 +223,7 @@ const actors=models.map((id,i)=>{
 });
 const mock={castle:new THREE.Group()};
 for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,ice:.295,kart:.636,bump:.645,moon:.295,city:.295,parade:.89})){
-    const activity=id==="parade"?festival(mock,true):buildAdventure(id);
+    const activity=id==="parade"?festival(mock):buildAdventure(id);
     activity.start(actors);
     stepAdventure(activity,actors,camera,.02,0,0,0,.33,1,.02,0);
     activity.scene.updateMatrixWorld(true);
@@ -268,12 +268,11 @@ assert.ok(lead.position.x<0);
 console.log("Family route from town to safari, cove, future city, valley and home passed.");
 
 const showTrip=createTrip({scene:town,camera,world:{...mock,player:boy.actor},notice(){},reset(){},stamp(){},exit(){showTrip.leave();}});
-for(const id of ["fireworks","parade"]){
+for(const id of ["parade"]){
     const before=boy.actor.root.position.clone();
     showTrip.enter(id,family);
     for(let n=0;n<180;n++){
         showTrip.tick(.2,0,0,.2,.33,1);
-        if(n===5)click("burst");
         if(n===65)click("look");
         assert.ok(Number.isFinite(camera.position.length()));
         for(const r of [boy,...family])assert.ok(showTrip.rideScene.getObjectById(r.actor.root.id));
@@ -285,4 +284,18 @@ for(const id of ["fireworks","parade"]){
     assert.equal(boy.actor.root.parent,outside);
     assert.ok(before.equals(boy.actor.root.position));
 }
-console.log("Fireworks, family portrait, float parade, replay and exit passed.");
+console.log("Family portrait, float parade, replay and exit passed.");
+const {castleNight}=await import("../js/zootopia-sky.js");
+const display=castleNight(mock.castle);
+display.update(false,true,.2,true);
+assert.equal(mock.castle.children.length,0,"daylight allocates no fireworks");
+display.update(true,true,.25,true);
+const emitter=mock.castle.getObjectByName("城堡夜空");
+assert.ok(emitter?.visible&&emitter.geometry.drawRange.count>0);
+display.burst();
+for(let i=0;i<240;i++)display.update(true,true,.2,false);
+assert.equal(mock.castle.children.length,1,"one emitter after looping");
+assert.ok(emitter.geometry.drawRange.count>0);
+display.update(true,false,.2,false);assert.ok(!emitter.visible);
+display.update(false,true,.2,false);assert.ok(!emitter.visible);
+console.log("Castle fireworks: night only, manual launch, repeat, indoor and dawn passed.");

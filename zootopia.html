@@ -7,18 +7,18 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=12">
+    <link rel="stylesheet" href="css/zootopia.css?v=13">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin fetchpriority="low">
-    <link rel="modulepreload" href="js/zootopia-world.js?v=37">
+    <link rel="modulepreload" href="js/zootopia-world.js?v=38">
     <link rel="modulepreload" href="js/zootopia-boy.js?v=13">
     <link rel="modulepreload" href="js/zootopia-art.js?v=4">
     <link rel="modulepreload" href="js/zootopia-home.js?v=7">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=44"></script>
+    <script type="module" src="js/zootopia.js?v=45"></script>
 </head>
 <body>
     <main class="zoo">
@@ -70,6 +70,7 @@
             <button id="zoo-pack" type="button" hidden>收起鱼竿</button>
             <button id="zoo-free" type="button" hidden>家人自由活动</button>
             <button id="zoo-gather" type="button" hidden>一起坐沙发</button>
+            <button id="zoo-burst" hidden>放烟花</button>
             <button id="zoo-view" type="button" hidden>乘客视角</button>
             <button id="zoo-companion" type="button" hidden>跟着我</button>
             <button id="zoo-center" type="button" aria-label="相机回正">回正</button>
@@ -106,7 +107,7 @@
         <section id="zoo-map-panel" class="zoo-panel" aria-labelledby="zoo-map-title" hidden>
             <button type="button" class="zoo-dismiss" aria-label="关闭地图">×</button>
             <h2 id="zoo-map-title">小镇地图</h2>
-            <nav class="trip-links" id="shows"><button data-trip="fireworks">城堡烟花秀</button><button data-trip="parade">花车巡游</button></nav>
+            <nav class="trip-links" id="shows"><button id="zoo-night-castle">切到星夜看烟花</button><button data-trip="parade">花车巡游</button></nav>
             <nav class="trip-links" id="trip-routes" aria-label="全家自驾">
                 <button data-trip="garage">家庭汽车</button><button data-trip="camp">森林露营</button><button data-trip="dino">恐龙岛</button>
                 <button data-trip="cove">开去海盗岛</button><button data-trip="range">开去动物园</button><button data-trip="frost">开去冰雪山谷</button><button data-trip="future">开去未来城</button>
@@ -158,7 +159,7 @@
             <div id="trip-pins"></div>
             <div id="trip-controls">
                 <div id="trip-dest"><button data-to="garage">车站</button><button data-to="camp">开去露营</button><button data-to="dino">开去恐龙岛</button></div>
-                <div><button hidden id="trip-burst">放烟花</button><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-go"></button></div>
+                <div><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-go"></button></div>
             </div>
             <section id="trip-panel" hidden class="zoo-panel">
                 <button id="trip-close" aria-label="关闭" class="trip-x">×</button>

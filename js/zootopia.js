@@ -7,9 +7,9 @@ import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=13";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=37";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=38";
 import { airfield, createFlight } from "./zootopia-flight.js?v=7";
-import { createSky, sunDirection } from "./zootopia-sky.js?v=4";
+import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=4";
 import { createZootopiaMusic } from "./zootopia-music.js?v=3";
 
@@ -136,6 +136,7 @@ async function begin() {
     const world = await createWorld(scene, boy, progress);
     performance.mark("park-built");
     await progress("正在点亮小镇…");
+    const fireworks=castleNight(world.castle);
     const seasonEffects = world.seasons;
     const player = world.player.root;
     const glide = createGlide(scene, skyTower, walkHeight);
@@ -520,7 +521,7 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
-    const warmTravel=()=>import("./zootopia-trip.js?v=6");
+    const warmTravel=()=>import("./zootopia-trip.js?v=7");
     function prepareRoads(){
         return preparing??=warmTravel().then(({createTrip})=>{
             trip=createTrip({scene,camera,world,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -574,7 +575,7 @@ async function begin() {
         }
         loadingTrip=true;
         openPanel(null);
-        if(!trip)notice(id==="fireworks"||id==="parade"?"正在布置城堡舞台…":"正在准备旅行…",12);
+        if(!trip)notice(id==="parade"?"正在布置城堡舞台…":"正在准备旅行…",12);
         try {
             await prepareRoads();
             if(mode!=="walk"||room||jump.progress<1||treehouse?.active)return;
@@ -670,10 +671,23 @@ async function begin() {
         orientCamera();
         if (mode !== "walk") updateCamera(1, true);
     });
-    get("weather").addEventListener("click", () => {
-        weatherIndex = (weatherIndex + 1) % weather.length;
-        get("weather").textContent = weather[weatherIndex].name;
-    });
+    function setWeather(index) {
+        weatherIndex=index;
+        get("weather").textContent=weather[index].name;
+        get("night-castle").textContent=index===2?"去城堡看烟花":"切到星夜看烟花";
+        if(index!==2)get("burst").hidden=true;
+    }
+    get("weather").addEventListener("click",()=>setWeather((weatherIndex+1)%weather.length));
+    get("night-castle").onclick=()=>{
+        if(mode!=="walk"&&mode!=="intro"){notice("先结束乘坐再去看烟花吧。");return;}
+        if(startButton.disabled)return;
+        mapPanel.querySelector('[data-destination="castle"]').click();
+        setWeather(2);
+        castlePortrait=true;cameraYaw=0;tilt=.26;zoom=1;
+        updateCamera(1,true);updateInterface();
+        notice("走动就能回到六一身边，点“放烟花”送一颗心愿。",3);
+    };
+    get("burst").onclick=()=>{if(weatherIndex===2&&!room&&mode==="walk")fireworks.burst();};
     get("season").addEventListener("click", () => {
         const next = (seasonEffects.index + 1) % seasons.length;
         seasonEffects.setSeason(next);
@@ -1295,7 +1309,7 @@ async function begin() {
     viewButton.addEventListener("click", () => {
         if(mode==="walk" && hint==="castle") {
             castlePortrait=!castlePortrait;
-            zoom=1;cameraYaw=castlePortrait?.22:.045;tilt=castlePortrait?.26:.094;
+            zoom=1;cameraYaw=castlePortrait?(weatherIndex===2?0:.22):.045;tilt=castlePortrait?.26:.094;
             updateCamera(1,true);updateInterface();return;
         }
         if (mode==="towerDeck") { setPlan(!overview); return; }
@@ -1419,9 +1433,10 @@ async function begin() {
                 (mode === "carousel" && world.carousel.returning);
             lastAction = action;
         }
+        get("burst").hidden=mode!=="walk"||!!room||weatherIndex!==2||hint!=="castle"||sky.night<.65;
         viewButton.hidden = (mode === "intro" || (mode === "walk" && hint!=="castle") || mode === "fishing" || (mode === "tower" && !outing.guests.length));
         get("pack").hidden = mode !== "fishing";
-        const viewText = mode==="walk" && hint==="castle" ? (castlePortrait?"回到六一":"城堡全景") : mode==="towerDeck" ? (overview ? "回到六一" : "户型全景") :
+        const viewText = mode==="walk" && hint==="castle" ? (castlePortrait?"回到六一":weatherIndex===2?"看烟花":"城堡全景") : mode==="towerDeck" ? (overview ? "回到六一" : "户型全景") :
             mode==="glide" ? (frontView ? "看前方" : outing.guests.length ? "看家人" : "看六一") : mode === "tower" ? (passenger ? "看家人" : "看风景") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
@@ -1824,10 +1839,12 @@ async function begin() {
         player.getWorldPosition(anchor);
         if (mode === "walk") anchor.y -= Math.min(jump.height, 1.25) * .52 * Math.min(zoom, 1);
         if(castlePortrait && mode==="walk" && !room && Math.hypot(anchor.x+5,anchor.z+2.6)<1.78) {
-            const d=Math.max(21,34*zoom);
-            look.set(-5,9.42,-8);
+            const night=weatherIndex===2;
+            const d=Math.max(21,(night?camera.aspect<.85?40:46:34)*zoom);
+            look.set(-5,night?13.85:9.42,-8);
             wanted.set(Math.sin(cameraYaw)*d*Math.cos(tilt),d*Math.sin(tilt),
                 Math.cos(cameraYaw)*d*Math.cos(tilt)).add(look);
+            if(night)wanted.y=Math.max(2.25,13.4+d*Math.sin(tilt-.26));
         } else if (mode === "intro") {
             // Fit the actual landmarks in the narrower dimension. Give the
             // central park its own frame instead of shrinking it to island scale.
@@ -2149,7 +2166,7 @@ async function begin() {
         const reduced = level >= 2 && !distant;
         const range = reduced ? (mode==="intro" ? 37 : level >= 3 ? 42 : 62) : Infinity;
         world.park.setRange(camera.position,range);
-        if (reduced && mode !== "intro") scene.fog.density = Math.max(scene.fog.density,1.42/range);
+        if (reduced && !castlePortrait && mode !== "intro") scene.fog.density = Math.max(scene.fog.density,1.42/range);
         for (const {mesh} of details) {
             // Only static ground decoration. Never cull a moving seat or its children.
             const b = mesh.geometry.boundingSphere;
@@ -2224,6 +2241,7 @@ async function begin() {
                     seasonEffects.update(camera,elapsed,sky.night,!trip.onRiver&&p.x<112,renderer.getPixelRatio());
                     const light=weatherIndex===0?daylight[seasonEffects.index]:weather[weatherIndex];
                     sky.update(light,.19,elapsed,true,renderer.getPixelRatio());
+                    fireworks.update(weatherIndex===2&&sky.night>.65,world.outside.visible&&!trip.onRiver,frameTime,camera.aspect<.85);
                     sky.centerOn(camera);
                     scene.background.copy(sky.horizon);
                     scene.fog.color.copy(sky.horizon);
@@ -2346,7 +2364,8 @@ async function begin() {
         world.player.animate(elapsed, dt, sway,
             room ? roomSeated : mode !== "walk" && mode !== "tower" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive",
             mode === "walk" || mode === "towerDeck" ? turning : 0,
-            mode === "walk" ? jump : null, 0, room ? "indoors" : mode);
+            mode === "walk" ? jump : null, 0, room ? "indoors" :
+                castlePortrait&&weatherIndex===2?{outing:true,still:true}:mode);
         if (household.active) household.tick(Math.min(2,frameTime),elapsed);
         else if (room || mode==="towerDeck") outing.indoors(!!room,roomSeated,walkYaw,elapsed,dt);
         if (!room) {
@@ -2377,10 +2396,12 @@ async function begin() {
                     resident.returning = false;
                     resident.followState = "following";
                     const moved = formation.follow(resident,party,player.position,dt);
-                    const face = Math.atan2(player.position.x - actor.position.x, player.position.z - actor.position.z);
+                    const watching=castlePortrait&&weatherIndex===2;
+                    const face=watching?Math.PI:Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
-                    resident.actor.animate(elapsed, dt, moved ? .64 : .08, false, 0, null, 0);
+                    resident.actor.animate(elapsed,dt,moved?.64:.08,false,0,null,0,
+                        watching&&!moved?{outing:true,still:true,look:.07*Math.sin(elapsed+i)}:"walk");
                     continue;
                 }
                 if (resident.returning) {
@@ -2439,6 +2460,7 @@ async function begin() {
         const light = weatherIndex === 0 ? daylight[seasonEffects.index] : weather[weatherIndex];
         const fade = 1 - Math.exp(-dt * 2.7);
         sky.update(light, fade, elapsed, !room, renderer.getPixelRatio());
+        fireworks.update(weatherIndex===2&&sky.night>.65,!room&&world.outside.visible&&mode!=="dive",frameTime,camera.aspect<.85);
         scene.background.copy(sky.horizon);
         scene.fog.color.copy(sky.horizon);
         if (room) scene.fog.density = 0;

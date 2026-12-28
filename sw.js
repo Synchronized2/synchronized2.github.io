@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v90-windchime";
+const CACHE_NAME = "solar-system-v91-castle-night";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -24,10 +24,10 @@ const APP_SHELL = [
     "./js/beijing-studios.js",
     "./js/beijing-experiences.js",
     "./zootopia.html",
-    "./css/zootopia.css?v=12",
+    "./css/zootopia.css?v=13",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=44",
-    "./js/zootopia-world.js?v=37",
+    "./js/zootopia.js?v=45",
+    "./js/zootopia-world.js?v=38",
     "./js/zootopia-home.js?v=7",
     "./js/zootopia-household.js?v=5",
     "./js/zootopia-party.js?v=3",
@@ -43,7 +43,7 @@ const APP_SHELL = [
     "./js/zootopia-art.js?v=3",
     "./js/zootopia-flight.js?v=7",
     "./js/zootopia-carousel.js?v=6",
-    "./js/zootopia-sky.js?v=4",
+    "./js/zootopia-sky.js?v=5",
     "./js/zootopia-seasons.js?v=4",
     "./js/zootopia-island.js?v=10",
     "./js/zootopia-parks.js?v=8",
@@ -71,7 +71,31 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+    // Avoid an all-or-nothing burst of requests while the park is loading.
+    // Keep a working previous copy of a resource if its refresh failed.
+    event.waitUntil((async()=>{
+        const cache=await caches.open(CACHE_NAME);
+        const queue=APP_SHELL.slice();
+        async function fill(){
+            while(queue.length){
+                const url=queue.shift();
+                const prior=await caches.match(url);
+                if(prior && /[?]v=\d+$/.test(url)){
+                    await cache.put(url,prior);
+                    continue;
+                }
+                try {
+                    const response=await fetch(url,{priority:"low"});
+                    if(!response.ok)throw Error(String(response.status));
+                    await cache.put(url,response);
+                }catch(error){
+                    if(prior)await cache.put(url,prior);
+                    else if(url==="./"||url==="./index.html"||url==="./zootopia.html")throw error;
+                }
+            }
+        }
+        await Promise.all(Array.from({length:5},fill));
+    })());
     self.skipWaiting();
 });
 

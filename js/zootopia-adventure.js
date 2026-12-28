@@ -1113,7 +1113,7 @@ function motors(round) {
             for (let j = 0; j < 2; j++)
                 box(land, (i + j) % 2 ? cream : ink, 0.41 + j * 0.78, 0.059, 21.1 + i * 0.78, 0.78, 0.02, 0.78);
     stands(land, round);
-    let cars, hits;
+    let cars,hits,lift;
     function bump(a, b) {
         const n = a.g.position.clone().sub(b.g.position),
             d = n.length(),
@@ -1133,7 +1133,7 @@ function motors(round) {
     return {
         ...s,
         start(team) {
-            hits = 0;
+            hits=lift=0;
             cars = riders.slice(0, team.length);
             riders.forEach(({ g }, i) => (g.visible = i < team.length));
             cars.forEach((r, i) => {
@@ -1192,11 +1192,22 @@ function motors(round) {
             }
             const first = cars[0];
             if (round) {
+                // A second driver can cross the portrait sightline. Raise
+                // the boom before their helmet covers the leading child.
+                const yaw=first.g.rotation.y;
+                let block=0;
+                for(const other of cars){
+                    if(other===first)continue;
+                    const dx=other.g.position.x-first.g.position.x,dz=other.g.position.z-first.g.position.z;
+                    const near=dx*sin(yaw)+dz*cos(yaw),side=dx*cos(yaw)-dz*sin(yaw);
+                    if(near>0&&near<6)block=Math.max(block,clamp((1.65-abs(side))/.95,0,1)*clamp((5.9-near)/2.4,0,1));
+                }
+                lift=damp(lift,block,block>lift?18:4,dt);
                 orbit(
                     o.camera,
                     first.g.position.clone().multiplyScalar(o.view ? 1 : 0.86).add(vec(0,o.view?1.21:.21,0)),
                     o.view ? first.g.rotation.y : first.g.rotation.y + PI + o.yaw,
-                    o.view ? 0.41 : clamp(.75+o.pitch-.33,.51,1.17),
+                    o.view ? .41+.42*lift : clamp(.75+o.pitch-.33,.51,1.17),
                     (o.view ? 5.53 : 13.5)*clamp(o.zoom,.86,1.23),
                 );
                 return [
