@@ -454,7 +454,7 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
             const c=cars[j];
             if(c.wait>0){assert.ok(c.bus&&c.v===0);stops.add(c);}
             for(let k=0;k<j;k++)assert.ok(!overlap(c,cars[k]),"overlapping lanes");
-            for(const w of walkers)assert.ok(!atPerson(c,w,.39),"walker in traffic");
+            for(const w of walkers)assert.ok(!atPerson(c,w,w.r),"walker in traffic");
             for(const s of posts)assert.ok(!atPerson(c,s,s.r),"vehicle clipped signal");
         }
     }
@@ -473,7 +473,7 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
             if(element("zoo-place").textContent.includes(" · 0 km/h · 红灯停车"))red=true;
             const h=drive.parkedHull();
             for(const c of cars)assert.ok(!overlap(h,c),"traffic collision en route to "+id);
-            for(const w of walkers)assert.ok(!atPerson(h,w,.39),"pedestrian collision en route to "+id);
+            for(const w of walkers)assert.ok(!atPerson(h,w,w.r),"pedestrian collision en route to "+id);
         }
         assert.equal(drive.phase,"foot","traffic stalled on "+id);
         go();
@@ -481,4 +481,44 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     assert.ok(red,"expected red light and restart");
     drive.leave();
     console.log("Town traffic: traffic lights, bus stops, pedestrians, culling and six family journeys passed.");
+}
+
+// Sample actual mesh vertices so a new helmet, animated limb or scaled
+// model cannot silently extend beyond its pedestrian collision envelope.
+{
+    const {guest,names,guestRadius}=await import("../js/zootopia-guests.js?v=1");
+    const parent=new THREE.Group(),point=new THREE.Vector3();
+    assert.equal(new Set(names).size,10);
+    for(let k=0;k<names.length;k++){
+        const {g,update}=guest(parent,k),other=guest(parent,k);
+        const parts=o=>{
+            const meshes=[];
+            o.traverse(m=>{if(m.isMesh)meshes.push(m.geometry);});
+            return meshes;
+        };
+        const first=parts(g),second=parts(other.g);
+        assert.ok(first.length>0&&first.length===second.length);
+        first.forEach((geo,i)=>assert.equal(geo,second[i]));
+        const plant=k>=4&&k<8;
+        for(let i=0;i<=36;i++){
+            const far=i>=32&&i<36;
+            update(i*Math.PI/16,i*.5,far?40:2);
+            g.updateMatrixWorld(true);
+            let bottom=Infinity,radius=0,draws=0;
+            g.traverseVisible(m=>{
+                if(!m.isMesh)return;
+                draws++;
+                const pos=m.geometry.attributes.position;
+                for(let j=0;j<pos.count;j++){
+                    point.fromBufferAttribute(pos,j).applyMatrix4(m.matrixWorld);
+                    bottom=Math.min(bottom,point.y);
+                    radius=Math.max(radius,Math.hypot(point.x,point.z));
+                }
+            });
+            assert.ok(bottom>=-.002&&bottom<=(plant?.08:far?.04:.002),names[k]+" ground "+bottom);
+            assert.ok(radius<=guestRadius(k),names[k]+" radius "+radius);
+            if(!plant)assert.equal(draws,far?1:10,names[k]+" articulated mesh count");
+        }
+    }
+    console.log("Ten town guests: shared geometry, ground contact, clearance and distance switching passed.");
 }

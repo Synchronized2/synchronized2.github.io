@@ -2,7 +2,8 @@ import {road,group,tau,stops,box} from "./zootopia-isles.js?v=5";
 import {linkZ} from "./zootopia-roads.js?v=2";
 import {instanceParts} from "./zootopia-art.js?v=3";
 import {atPerson} from "./zootopia-traffic.js?v=1";
-import {motor,citizen,light,aspect,stopSign} from "./zootopia-street-art.js?v=1";
+import {motor,light,aspect,stopSign} from "./zootopia-street-art.js?v=2";
+import {guest,names,guestRadius} from "./zootopia-guests.js?v=1";
 const {abs,sin,cos,hypot,PI,min,max,sqrt}=Math;
 const clamp=window.THREE.MathUtils.clamp;
 const near=(a,b,d)=>abs(a.x-b.x)<d&&abs(a.z-b.z)<d;
@@ -143,13 +144,19 @@ export function streets(scene,parade,rng=Math.random){
     }
     function stroll(x,z,u,v,k,y=.01){
         const len=hypot(u-x,v-z);
-        const w={...citizen(root,k),x,z,ax:x,az:z,dx:(u-x)/len,dz:(v-z)/len,len,y,
+        const g=group(root);
+        g.name=names[k];g.visible=false;
+        const w={g,k,r:guestRadius(k),x,z,ax:x,az:z,dx:(u-x)/len,dz:(v-z)/len,len,y,
             d:rnd(0,len),dir:rng()<.5?1:-1,speed:rnd(.82,1.52),pause:0,step:0};
         w.x+=w.dx*w.d;w.z+=w.dz*w.d;
+        w.facing=Math.atan2(w.dx*w.dir,w.dz*w.dir);
         walkers.push(w);
     }
     // Short, surveyed pavements clear of the aircraft wings, tree trunks,
     // the castle doors and the family boarding spots.
+    // Both sides of town get the four heroes. Alternate taller silhouettes
+    // with low plants so the family remains visible on the footpaths.
+    const roster=[0,1,3,4,2,5,9,6,8,7,0,5,3,9,4,1,7,6,8,2];
     for(const [i,p] of [
         [-11,1.2,-2,1.2],[6.9,-7,16,-7],[-20,29,-11,29],[-17,11.3,-12.7,11.3],
         [-23.6,-11,-23.6,4],[-33.14,-4,-33.14,19],[-23.6,11.5,-23.6,16],
@@ -157,20 +164,20 @@ export function streets(scene,parade,rng=Math.random){
         [35,-13.53,50,-13.53],[55,-13.53,71,-13.53],[44,-25.55,79,-25.55],
         [82,1,82,21],[100,37.6,130,37.6],[172,26.3,204,26.3],
         [260,37.6,299,37.6],[362,37.6,395,37.6],[163,-25.3,205,-25.3]
-    ].entries())stroll(...p,i%6);
+    ].entries())stroll(...p,roster[i]);
     for(const [j,a] of Object.values(stops).entries()){
         const p=road(a-.067,5.8),q=road(a+.067,5.8);
         if(abs(p.z-32)<10||abs(p.z-linkZ)<8&&p.x<245)continue;
-        stroll(p.x,p.z,q.x,q.z,(j+2)%6,.03);
+        stroll(p.x,p.z,q.x,q.z,[4,5,2,7,3,8,6][j],.03);
     }
-    // The scout crosses on the east-west red phase at the forest fork.
+    // The crossing walker waits for east-west traffic to stop at the fork.
     const crossing=group(root,83.7,.112,linkZ);
     for(let j=-5;j<=5;j++)box(crossing,0xfff2cc,0,0,j*.796,2.12,.016,.434);
     for(const s of [-1,1])box(crossing,0xfff2cc,-2.5*s,0,2.38*s,.23,.018,4.07);
     instanceParts(crossing);
     stroll(83.7,linkZ-5.74,83.7,linkZ+5.74,1);
     const scout=walkers.at(-1);
-    scout.d=0;scout.z=scout.az;scout.dir=1;scout.step=0;
+    scout.d=0;scout.z=scout.az;scout.dir=1;scout.facing=0;scout.step=0;
     let crossingNow=false,cycle=-1;
     function cross(dt,h,people){
         const tick=clock%period;
@@ -201,7 +208,7 @@ export function streets(scene,parade,rng=Math.random){
     function blocked(x,z,r=.43){
         const p={x,z};
         for(const a of cars)if(near(a,p,5)&&atPerson(a,p,r))return true;
-        for(const w of walkers)if(within(w,p,r+.39))return true;
+        for(const w of walkers)if(within(w,p,r+w.r))return true;
         for(const s of posts)if(within(s,p,r+s.r))return true;
         return false;
     }
@@ -230,7 +237,7 @@ export function streets(scene,parade,rng=Math.random){
                 (q.z-h.z)*dir*h.c>0&&abs(q.z-h.z)>9.5&&abs(q.z-h.z)<13.5&&
                 nearCars.some(a=>a.i===1&&abs(a.x-q.x)<13.5))return "路口礼让";
         }
-        for(const w of global?walkers:nearFeet)if(atPerson(h,w,.46+pad))return "礼让行人";
+        for(const w of global?walkers:nearFeet)if(atPerson(h,w,w.r+pad))return "礼让行人";
         for(const s of global?posts:nearSigns)if(atPerson(h,s,s.r+pad))return "注意路灯";
         for(const a of global?cars:nearCars)if(overlap(h,a,pad))return a.bus?"礼让公交":"礼让汽车";
         return "";
@@ -240,9 +247,9 @@ export function streets(scene,parade,rng=Math.random){
         const d=clamp(w.d+dt*w.speed*w.dir,0,w.len);
         const x=w.ax+w.dx*d,z=w.az+w.dz*d;
         const p={x,z};
-        if(h&&atPerson(h,p,.55)||people.some(o=>within(p,o,1.04))||
-            posts.some(o=>within(p,o,.72))||cars.some(o=>near(p,o,5)&&atPerson(o,p,.56))){
-            w.pause=.6;w.dir*=-1;return;
+        if(h&&atPerson(h,p,w.r+.06)||people.some(o=>within(p,o,w.r+.49))||
+            posts.some(o=>within(p,o,w.r+o.r))||cars.some(o=>near(p,o,5)&&atPerson(o,p,w.r+.05))){
+            w.pause=.6;w.step=0;w.dir*=-1;return;
         }
         w.d=d;w.x=x;w.z=z;w.step+=dt*w.speed*6.3;
         if(d===0||d===w.len){
@@ -276,7 +283,7 @@ export function streets(scene,parade,rng=Math.random){
             if(overlap(a,p,ahead>v.lane.total*.5?.025:.46))return true;
         }
         for(const w of people)if(near(w,p,6)&&atPerson(p,w,.74))return true;
-        for(const w of walkers)if(near(w,p,6)&&atPerson(p,w,.57))return true;
+        for(const w of walkers)if(near(w,p,6)&&atPerson(p,w,w.r+.04))return true;
         for(const q of lights)if(signal(q,p,1,q.reserved))return true;
         return false;
     }
@@ -326,7 +333,12 @@ export function streets(scene,parade,rng=Math.random){
             q.reserved=h&&!h.parked&&near(h,q,pivotTime>0?16:q.x===89?20:25);
             q.occupied=q.reserved&&cars.some(v=>near(v,q,q.x===89?7.2:13.6));
         }
-        for(const w of walkers)if(w!==scout)moveWalker(w,dt,people,h);
+        for(const w of walkers){
+            if(w!==scout)moveWalker(w,dt,people,h);
+            const yaw=Math.atan2(w.dx*w.dir,w.dz*w.dir);
+            const delta=Math.atan2(sin(yaw-w.facing),cos(yaw-w.facing));
+            w.facing+=clamp(delta,-dt*6,dt*6);
+        }
         for(const a of cars)progress(a,dt,people,h);
     }
     function paint(p){
@@ -338,12 +350,20 @@ export function streets(scene,parade,rng=Math.random){
             a.g.rotation.y=Math.atan2(a.s,a.c);
             a.brake.visible=a.v<a.max-.8;
         }
+        // No character work on initial load. Spread first-time model
+        // construction over frames and prioritise the nearest pedestrian.
+        let next=null,closest=53;
         for(const w of walkers){
-            w.g.visible=within(w,p,53);
+            const distance=hypot(w.x-p.x,w.z-p.z);
+            if(!w.model&&distance<closest){next=w;closest=distance;}
+        }
+        if(next)next.model=guest(next.g,next.k);
+        for(const w of walkers){
+            w.g.visible=!!w.model&&within(w,p,53);
             if(!w.g.visible)continue;
-            w.g.position.set(w.x,w.y+.023*abs(sin(w.step)),w.z);
-            w.g.rotation.y=Math.atan2(w.dx*w.dir,w.dz*w.dir);
-            for(const {j,sign} of w.joints)j.rotation.x=.52*sign*sin(w.step);
+            w.g.position.set(w.x,w.y,w.z);
+            w.g.rotation.y=w.facing;
+            w.model.update(w.step,clock*1.83+w.ax,hypot(w.x-p.x,w.z-p.z));
         }
         for(const s of posts)s.g.visible=within(p,s,78);
         for(const q of lights)for(const a of q.heads)aspect(a,a.vertical?q.ns:q.ew);

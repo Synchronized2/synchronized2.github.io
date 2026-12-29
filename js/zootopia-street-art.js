@@ -1,5 +1,4 @@
-// Static painted parts share one buffer per body. Only the four walking
-// pivots and the signal lamps move. No model or texture requests.
+// Bake painted parts in joint-local space, sharing geometry across residents.
 import {group,box,ball,drum,rod} from "./zootopia-isles.js?v=5";
 const T=window.THREE, {PI}=Math;
 const enamel=new T.MeshLambertMaterial({vertexColors:true});
@@ -28,7 +27,7 @@ function bake(g){
     geo.setIndex(indices);geo.computeBoundingSphere();
     return geo;
 }
-function piece(parent,key,draw){
+export function piece(parent,key,draw){
     if(!cache.has(key)){
         const template=new T.Group();
         draw(template);cache.set(key,bake(template));
@@ -84,54 +83,6 @@ export function motor(parent,kind,k){
     });
     const brake=glow(g,0,bus?2.47:1.02,-l-.01,.356,.044,.035);
     return {g,brake,length:l+.08,width:w+.04};
-}
-export function citizen(parent,k){
-    const g=group(parent),leaf=k>=3,c=palette[k],accent=leaf?0x85cd59:gold;
-    g.name=leaf?"花园散步客":"星际巡逻员";
-    piece(g,"citizen"+k,t=>{
-        ball(t,c,0,.8,0,.295,.393,.211);
-        drum(t,cream,0,1.064,0,.281,.127);
-        if(leaf){
-            ball(t,cream,0,1.403,0,.374,.379,.326);
-            for(const s of [-1,1]){
-                ball(t,ink,s*.133,1.41,.303,.039,.066,.026);
-                ball(t,0xff9382,s*.208,1.323,.263,.064,.036,.022);
-                ball(t,accent,s*.135,1.875,0,.113,.232,.076).rotation.z=-s*.91;
-                ball(t,0x30996c,s*.199,.89,.164,.073,.161,.045).rotation.z=-s*.53;
-            }
-            ball(t,0x754339,0,1.296,.314,.058,.026,.019);
-            ball(t,c,0,1.663,-.03,.422,.195,.399);
-            for(let j=0;j<8;j++){
-                const a=PI*j/4;
-                ball(t,k===3?gold:c,.333*Math.cos(a),1.61,.32*Math.sin(a),.117,.1,.103);
-            }
-            box(t,0xa26d4a,0,.82,-.231,.36,.38,.14);
-        }else{
-            box(t,glass,0,.829,-.21,.401,.451,.185);
-            ball(t,c,0,1.43,0,.392,.411,.383);
-            ball(t,ink,0,1.425,.167,.367,.295,.282);
-            for(const s of [-1,1]){
-                drum(t,cream,s*.37,1.44,0,.139,.085).rotation.z=PI/2;
-                ball(t,0x7af5f2,s*.128,1.421,.422,.033,.072,.018);
-                rod(t,cream,[s*.229,.981,.119],[0,.789,.217],.032);
-            }
-            rod(t,ink,[-.23,1.69,0],[-.291,1.973,0],.022);
-            ball(t,accent,-.291,1.973,0,.061);
-            box(t,cream,0,.753,.227,.227,.175,.051);
-            box(t,c,0,.753,.26,.119,.09,.016);
-        }
-    });
-    const joints=[];
-    for(const side of [-1,1])for(const leg of [true,false]){
-        const j=piece(g,"limb"+k+leg,t=>{
-            drum(t,leg?ink:c,0,-.18,0,.092,.36);
-            ball(t,leg?c:cream,0,-.366,leg?.064:0,.112,.114,leg?.172:.113);
-            if(leg)box(t,cream,0,-.46,.054,.185,.054,.252);
-        });
-        j.position.set(side*(leg?.133:.324),leg?.487:.98,0);
-        joints.push({j,sign:leg?side:-side});
-    }
-    return {g,joints};
 }
 export function light(parent,x,z,angle){
     const g=group(parent,x,0,z);
