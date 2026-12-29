@@ -480,8 +480,16 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     }
     assert.ok(red,"expected red light and restart");
     drive.leave();
+    // Board from an ordinary parking bay, then repeat from a blocked lane.
+    const bay=drive.parkedAt.clone();
     for(let i=0;i<4;i++){
+        if(i===1){
+            drive.car.position.set(60.65,.072,linkZ+4);
+            drive.car.rotation.y=Math.PI/2;
+        }
         assert.ok(drive.enter("bus",family));
+        if(i===0)assert.ok(drive.parkedAt.equals(bay),"off-road parking was lost");
+        if(i===1)assert.equal(drive.parkedHull(),null,"family car blocking scheduled service");
         if(i)click("",{stop:String(i)});
         assert.equal(drive.phase,"station");
         let boarded=false;

@@ -1,3 +1,4 @@
+import {overlap} from "./zootopia-streets.js?v=5";
 import {controls as poseControls,span} from "./zootopia-action.js?v=1";
 import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?v=2";
 import {carHull,atPerson} from "./zootopia-traffic.js?v=2";
@@ -117,11 +118,33 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(!stop)return;
         coach?.release();bus=null;stop=null;
     }
+    // A car left in an active bus lane can stop the whole loop. Check
+    // swept bus hulls once per transfer, including the two U-turns. A car
+    // parked outside those lanes is left exactly where the family put it.
+    function blocksService(){
+        const h=parkedHull();
+        if(!h)return false;
+        const seen=new Set();
+        for(const v of streets.cars){
+            if(!v.bus||seen.has(v.lane))continue;
+            seen.add(v.lane);
+            const test={width:v.width,length:v.length+.25};
+            for(let d=0;d<v.lane.total;d+=.5){
+                v.lane.sample(test,d);
+                if(overlap(h,test,.11))return true;
+            }
+        }
+        return false;
+    }
     function callBus(i){
         const q=streets?.stopsAt[i];
         if(!q)return false;
         const slot=platform(q);
         if(!slot||!unload(q,slot)){notice("站台太挤啦，请换一个站。");return false;}
+        if(blocksService()){
+            parked=false;car.root.visible=false;parade?.route?.(null);
+            notice("车道要留给公交，家庭车已回库，随时可以再叫车。");
+        }
         stop=q;phase="station";view=0;hud();
         return true;
     }
