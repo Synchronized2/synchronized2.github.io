@@ -198,7 +198,7 @@ export function guide(pass,live,notice){
         goal={x:q.x,z:q.z,id};
         plan=search(p,goal,pass);
     }
-    function advance(p,dt){
+    function advance(p,dt,party=[]){
         if(!goal)return;
         if(plan){
             const result=plan.next();
@@ -206,11 +206,23 @@ export function guide(pass,live,notice){
             route=result.value;plan=null;
             if(!route){stop();notice("路被挡住了，可以从地图直达。");return;}
         }
-        let budget=dt*4.8,yaw;
+        // Reserve space ahead before committing a step. Let the family
+        // close the gap in bends and wait for someone to step aside.
+        const far=party.reduce((d,r)=>max(d,distance(p,r.actor.root.position)),0);
+        let budget=dt*(far>4.2?2.45:4.8),yaw;
         while(budget>0&&route.length){
             const b=route[0],d=distance(p,b),step=min(budget,.12,d);
             if(d<.0001){route.shift();continue;}
             const x=p.x+(b.x-p.x)*step/d,z=p.z+(b.z-p.z)*step/d;
+            const occupied=party.some(r=>{
+                const v=r.actor.root.position;
+                const after=hypot(v.x-x,v.z-z);
+                return after<.66&&after<distance(p,v);
+            });
+            if(occupied&&seconds<.64){
+                seconds+=dt;
+                return {yaw:Math.atan2(b.x-p.x,b.z-p.z)};
+            }
             if(!live(x,z)){
                 seconds+=dt;
                 if(seconds>1.1){

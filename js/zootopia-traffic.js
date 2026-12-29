@@ -1,5 +1,5 @@
 import {linkZ} from "./zootopia-roads.js?v=2";
-import {group,box,ball,drum,rod} from "./zootopia-isles.js?v=5";
+import {group,box,ball,drum,rod} from "./zootopia-isles.js?v=6";
 import {instanceParts} from "./zootopia-art.js?v=3";
 
 const T=window.THREE;

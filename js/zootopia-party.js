@@ -1,3 +1,4 @@
+import {search} from "./zootopia-access.js?v=2";
 // Positions here are in outdoor world coordinates. A seat or an apartment
 // parent must be released before reserving any ground positions.
 const posts = [
@@ -93,6 +94,7 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
             if (!r.slot) continue;
             taken.push(r.slot);
             if (snap) {
+                r.detour=r.planning=null;
                 const { x, z } = r.slot,
                     root = r.actor.root;
                 root.position.set(x, walkHeight(x, z), z);
@@ -113,7 +115,8 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
         const free = (x, z) => others.every((q) => distance(q, x, z) >= 0.69);
         // A map jump or a newly summoned relative can be on the other side
         // of the island. Never interpolate a long straight line through water.
-        if ((gap > 9 || r.blockedTime > 1.75) && free(target.x, target.z)) {
+        if ((gap > 13 || (gap > 3 && r.blockedTime > 2.4)) && free(target.x, target.z)) {
+            r.detour=r.planning=null;
             p.set(target.x, walkHeight(target.x, target.z), target.z);
             r.blockedTime = 0;
             return false;
@@ -122,20 +125,54 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
             r.blockedTime = 0;
             return false;
         }
+        // A turn can put a child directly in front of the leader. Step
+        // aside first, then recover the normal formation behind them.
+        const nearLeader=distance(p,leader.x,leader.z);
+        if(nearLeader<.91&&gap>.1){
+            const away=Math.atan2(p.x-leader.x,p.z-leader.z);
+            let best=null,score=Infinity;
+            const step=Math.min(.42,dt*6.2);
+            for(const turn of [0,.48,-.48,1,-1,1.44,-1.44]){
+                const x=p.x+Math.sin(away+turn)*step,z=p.z+Math.cos(away+turn)*step;
+                const gapToLeader=distance(leader,x,z);
+                if(gapToLeader<=nearLeader||!canWalk(x,z)||
+                    others.slice(1).some(q=>distance(q,x,z)<.69))continue;
+                const rating=distance(target,x,z)+Math.max(0,.81-gapToLeader)*6;
+                if(rating<score){score=rating;best={x,z,yaw:away+turn};}
+            }
+            if(best){
+                r.motionYaw=best.yaw;r.blockedTime=0;
+                p.set(best.x,walkHeight(best.x,best.z),best.z);
+                return true;
+            }
+        }
         let goal=target;
-        if(gap>.8&&!connected(p,target)){
+        const obstructed=gap>.8&&!connected(p,target);
+        // A hedge can separate the last child from the turn even when
+        // the next breadcrumb is near. Plan a short independent bypass.
+        if(!obstructed){r.detour=r.planning=null;}
+        else if(gap>3.45&&!r.detour&&!r.planning)r.planning=search(p,target,canWalk);
+        if(r.planning){
+            const result=r.planning.next();
+            if(!result.done)return false;
+            r.planning=null;r.detour=result.value;
+        }
+        while(r.detour?.length&&distance(p,r.detour[0].x,r.detour[0].z)<.12)r.detour.shift();
+        if(!r.detour?.length)r.detour=null;
+        if(r.detour)goal=r.detour[0];
+        else if(obstructed){
             for(const q of trail){
                 const d=distance(p,q.x,q.z);
-                if(d<.31||d>Math.min(3.8,gap+1)||!free(q.x,q.z))continue;
+                if(d<.31||d>Math.min(4.2,gap+1)||!free(q.x,q.z)||distance(target,q.x,q.z)>gap+.25)continue;
                 if(connected(p,q)){goal=q;break;}
             }
         }
         const dir = Math.atan2(goal.x - p.x, goal.z - p.z);
-        const step = Math.min(gap, dt * Math.min(6, 1 + gap * 5));
+        const step = Math.min(distance(p,goal.x,goal.z),dt*Math.min(6.4,1+gap*5));
         for (const a of [0, 0.57, -0.57, 1.16, -1.16, 1.64, -1.64]) {
             const x = p.x + Math.sin(dir + a) * step,
                 z = p.z + Math.cos(dir + a) * step;
-            if (!clear(x,z)||step>.26&&!canWalk((p.x+x)*.5,(p.z+z)*.5)) continue;
+            if (!(r.detour||gap>2.1?canWalk(x,z):clear(x,z))||step>.26&&!canWalk((p.x+x)*.5,(p.z+z)*.5)) continue;
             if (others.some((q) => distance(q, x, z) < 0.69 && distance(q, x, z) <= distance(q, p.x, p.z)))
                 continue;
             r.motionYaw=dir+a;

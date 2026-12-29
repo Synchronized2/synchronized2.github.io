@@ -1,9 +1,9 @@
-import {road,group,tau,stops,box} from "./zootopia-isles.js?v=5";
+import {road,group,tau,stops,box} from "./zootopia-isles.js?v=6";
 import {linkZ} from "./zootopia-roads.js?v=2";
 import {instanceParts} from "./zootopia-art.js?v=3";
-import {atPerson} from "./zootopia-traffic.js?v=1";
-import {motor,light,aspect,stopSign} from "./zootopia-street-art.js?v=2";
-import {guest,names,guestRadius} from "./zootopia-guests.js?v=1";
+import {atPerson} from "./zootopia-traffic.js?v=2";
+import {motor,light,aspect,stopSign} from "./zootopia-street-art.js?v=3";
+import {guest,names,guestRadius} from "./zootopia-guests.js?v=2";
 const {abs,sin,cos,hypot,PI,min,max,sqrt}=Math;
 const clamp=window.THREE.MathUtils.clamp;
 const near=(a,b,d)=>abs(a.x-b.x)<d&&abs(a.z-b.z)<d;

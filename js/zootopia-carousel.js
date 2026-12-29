@@ -145,8 +145,8 @@ export function buildCarousel(outside, kit, glowing, planks) {
         const angle = entrance + i * fullTurn / palettes.length;
         const station = group(rotor, Math.sin(angle) * 2.09, 0, Math.cos(angle) * 2.09);
         station.rotation.y = angle - Math.PI / 2;
-        mesh(station, "rod", trim, 0, 2.001, .222, .045, 3.27, .045);
-        mesh(station, "sphere", trim, 0, 3.592, .222, .10, .117, .10);
+        mesh(station, "rod", trim, 0, 2.001, .431, .045, 3.27, .045);
+        mesh(station, "sphere", trim, 0, 3.592, .431, .10, .117, .10);
         const horse = group(station, 0, .40, 0);
         makeHorse(kit, horse, coat, mane, saddle, trim);
         instanceParts(horse);

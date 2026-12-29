@@ -1,8 +1,8 @@
 // Sculpted for the town from the character portraits supplied in
 // Synchronized2/Daifu (022f27b), data/images/hero/*/*_portrait.png
 // and app/src/main/assets/characters/{plants,zombies}. No external assets.
-import {group,box,ball,rod,cone} from "./zootopia-isles.js?v=5";
-import {piece as part} from "./zootopia-street-art.js?v=2";
+import {group,box,ball,rod,cone} from "./zootopia-isles.js?v=6";
+import {piece as part} from "./zootopia-street-art.js?v=3";
 const T=window.THREE;
 const {PI,sin,cos,max,abs,atan2,acos,hypot}=Math;
 export const guestRadius=k=>k<4?.58:k<8?.45:.63;

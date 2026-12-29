@@ -1,4 +1,4 @@
-import { createFormation } from "./zootopia-party.js?v=3";
+import { createFormation } from "./zootopia-party.js?v=5";
 
 const T = window.THREE;
 const seats = {

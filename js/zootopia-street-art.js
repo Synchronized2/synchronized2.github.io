@@ -1,5 +1,5 @@
 // Bake painted parts in joint-local space, sharing geometry across residents.
-import {group,box,ball,drum,rod} from "./zootopia-isles.js?v=5";
+import {group,box,ball,drum,rod} from "./zootopia-isles.js?v=6";
 const T=window.THREE, {PI}=Math;
 const enamel=new T.MeshLambertMaterial({vertexColors:true});
 const glass=0x244659,cream=0xfff3d6,ink=0x25334a,gold=0xffba49;

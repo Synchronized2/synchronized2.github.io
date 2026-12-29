@@ -207,13 +207,7 @@ export function buildIsles(scene) {
     return {pads,clear,near};
 }
 
-export const cushions={boy:[.34,.198],father:[.136,.245],mother:[.182,.298],sister:[.425,.166]};
-export function sit(actor,id,parent,x,y,z,yaw=0) {
-    const root=actor.root,[lift,front]=cushions[id];
-    parent.add(root);
-    root.rotation.set(0,yaw,0);
-    root.position.set(x+Math.sin(yaw)*front,y+lift-.54,z+Math.cos(yaw)*front);
-}
+export {sit} from "./zootopia-seats.js?v=1";
 export function seat(i) {return [i%2 ? -.57:.57,i<2?.51:-.77];}
 export const picnicSeats=[[3.19,.53],[2.02,.53],[2.02,-1.58],[3.19,-1.58]];
 // Sit in two tiers with the small riders in front for the family camera.

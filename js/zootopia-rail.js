@@ -121,20 +121,20 @@ export function buildRailway(root,kit,glow,fast) {
             part("cylinder",navy,side*.636,.62,0,.153,.039,.153).rotation.z=Math.PI/2;
             part("bud",gold,side*.663,.62,0,.036,.112,.112);
         }
-        part("rounded",0x763f32,0,.70,-.55,.976,.77,.15);
-        part("rounded",0x74352e,0,.59,-.291,.95,.151,.394);
+        part("rounded",0x763f32,0,.81,-.55,.976,.99,.15);
+        part("rounded",0x74352e,0,.693,-.291,.95,.331,.394);
         part("rounded",body,0,.68,.667,1.21,.46,.233);
-        bar(car,[-.49,.93,.338],[.49,.93,.338],.042,gold);
-        part("rounded",0xba6541,0,.715,-.284,.894,.11,.384);
-        part("rounded",cream,0,1.019,-.474,.676,.173,.126);
+        bar(car,[-.49,1.218,.304],[.49,1.218,.304],.042,gold);
+        part("rounded",0xba6541,0,.915,-.284,.894,.11,.384);
+        part("rounded",cream,0,1.239,-.474,.676,.173,.126);
         for(const s of [-1,1]){
-            bar(car,[s*.45,.635,.253],[s*.45,.93,.338],.031,navy);
-            part("bud",gold,s*.453,.931,.338,.064,.064,.064);
+            bar(car,[s*.45,.635,.253],[s*.45,1.218,.304],.031,navy);
+            part("bud",gold,s*.453,1.219,.304,.064,.064,.064);
             part("rounded",fast?cream:gold,s*.617,.778,-.181,.023,.044,.944);
             if(fast) part("rounded",body,s*.464,.928,-.525,.105,.41,.384).rotation.x=-.38;
             else part("bud",cream,s*.618,.76,.469,.034,.065,.065);
         }
-        const carSeat = group(car, 0, .77, -.174);
+        const carSeat = group(car, 0, .97, -.174);
         seats.push(carSeat);
         if(!i){
             part("bud",glow,0,.68,.795,.13,.13,.06);
@@ -144,9 +144,9 @@ export function buildRailway(root,kit,glow,fast) {
             }
         }else if(!fast){
             for (const x of [-.51,.51]) for(const z of [-.59,.59])
-                part("rod",gold,x,1.377,z,.036,1.22,.036);
-            part("rounded",0xfce0a0,0,2.013,0,1.34,.158,1.68,true);
-            part("rounded",body,0,2.094,0,1.14,.106,1.51);
+                part("rod",gold,x,1.524,z,.036,1.514,.036);
+            part("rounded",0xfce0a0,0,2.307,0,1.34,.158,1.68,true);
+            part("rounded",body,0,2.388,0,1.14,.106,1.51);
         }
         instanceParts(car);
         cars.push(car);

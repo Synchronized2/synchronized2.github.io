@@ -1,5 +1,5 @@
 import {highway,linkZ,trunk,mainland,coast} from "./zootopia-roads.js?v=2";
-import { parks, trails } from "./zootopia-parks.js?v=8";
+import { parks, trails } from "./zootopia-parks.js?v=9";
 
 const T = window.THREE;
 const tau = Math.PI*2;

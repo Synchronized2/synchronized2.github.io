@@ -1,16 +1,17 @@
+import {seatBody,footboard} from "./zootopia-seats.js?v=1";
 import {treeClear} from "./zootopia-roads.js?v=2";
-import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=1";
+import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
 import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
-import { createFormation, sail } from "./zootopia-party.js?v=4";
-import { createOutings, castleClear } from "./zootopia-outings.js?v=2";
+import { createFormation, sail } from "./zootopia-party.js?v=5";
+import { createOutings, castleClear } from "./zootopia-outings.js?v=3";
 import { createTreehouse } from "./zootopia-home.js?v=7";
 import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=13";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=39";
-import { airfield, createFlight } from "./zootopia-flight.js?v=7";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=40";
+import { airfield, createFlight } from "./zootopia-flight.js?v=8";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=4";
 import { createZootopiaMusic } from "./zootopia-music.js?v=3";
@@ -390,43 +391,31 @@ async function begin() {
         resident.safeGroundPosition = { x: point.x, z: point.z };
         resident.followState = keepFollowing ? "following" : "resting";
     }
-    // Seat origins are at cushion level. The GLBs pivot between the feet, with
-    // different hip offsets in the last frame of their seated animations.
-    const seatedRig = {
-        boy: [.747, .162, .20], father: [.60, .362, .30],
-        mother: [.62, .326, .27], sister: [.89, .095, .115]
-    };
     function boardingTransition(){
         if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
             canvas.animate?.([{opacity:.68},{opacity:1}],{duration:270,easing:"ease-out"});
     }
-    function mountPassenger(root, seat, id, rideId) {
+    function mountPassenger(root, seat, id) {
         if(id==="boy")boardingTransition();
-        seat.add(root);
+        seatBody(root,id,seat);
+        if(mode!=="carousel")footboard(root,id,seat);
         root.visible = true;
-        root.rotation.set(0, 0, 0);
-        if (root.userData.baseScale == null) {
-            root.position.set(0,0,0);
-            root.scale.setScalar(.6);
-            return;
-        }
-        const [size, drop, forward] = seatedRig[id];
-        const factor = size * (rideId === "wheel" ? .78 : rideId === "flight" ? .91 : 1);
-        root.position.set(0, -drop * factor, forward * factor);
-        root.scale.setScalar((root.userData.baseScale ?? 1) * factor);
     }
     function boardFollowersToRide(ride, seatSlots) {
         const slots = (seatSlots || []).filter(Boolean);
         const list = followedResidents();
         if (!list.length || !slots.length) return { boarded: [], waiting: list };
         const rideInfo = typeof ride === "string" ? { rideId: ride, rideName: ride } : ride;
+        // Keep the shorter passenger next to the driver on two-row rides.
+        if (["flight","boat","wheel","balloon"].includes(rideInfo.rideId))
+            list.sort((a,b) => Number(b.id==="sister")-Number(a.id==="sister"));
         const boarded = [], waiting = [];
         list.forEach((resident, i) => {
             if (!slots[i]) { waiting.push(resident); resident.followState = "following"; return; }
             const root = resident.actor.root;
             resident.safeGroundPosition = { x: root.position.x, z: root.position.z };
             resident.previousParent = root.parent || world.outside;
-            mountPassenger(root, slots[i], resident.id, rideInfo.rideId);
+            mountPassenger(root, slots[i], resident.id);
             resident.attached = true;
             resident.attachedRide = rideInfo.rideId;
             resident.seatIndex = i;
@@ -541,7 +530,7 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
-    const warmTravel=()=>import("./zootopia-trip.js?v=12");
+    const warmTravel=()=>import("./zootopia-trip.js?v=13");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -627,7 +616,7 @@ async function begin() {
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=6"),import("./zootopia-streets.js?v=3")]).then(([{festival},{streets}])=>{
+        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=7"),import("./zootopia-streets.js?v=4")]).then(([{festival},{streets}])=>{
             parade=festival(world.outside);
             parade.streets=streets(scene,parade);
             parade.route(trip?.parkedAt);
@@ -1048,6 +1037,7 @@ async function begin() {
     }
     function stepOff(id) {
         boardingTransition();
+        world.wheel.entrance.visible=true;
         scene.add(player);
         const place = places[id];
         const z = place.z + (id === "wheel" ? .36 : 0);
@@ -1382,9 +1372,10 @@ async function begin() {
             enterTreehouse();
         } else if (hint === "wheel") {
             mode = "wheel";
+            world.wheel.entrance.visible=false;
             setAmbientMode("park");
             const cabin = world.wheel.cabins[0];
-            mountPassenger(player, cabin.seats[0], "boy", "wheel");
+            mountPassenger(player, cabin.seats[0], "boy");
             boardFollowersToRide({ rideId: "wheel", rideName: "星愿摩天轮" }, cabin.seats.slice(1));
             clearInput();
             orientCamera();
@@ -1394,7 +1385,7 @@ async function begin() {
             mode = "carousel";
             setAmbientMode("park");
             const carouselSeats = world.carousel.seats || [world.carousel.rider.seat];
-            mountPassenger(player, carouselSeats[0], "boy", "carousel");
+            mountPassenger(player, carouselSeats[0], "boy");
             boardFollowersToRide({ rideId: "carousel", rideName: "云朵木马" }, carouselSeats.slice(1));
             clearInput();
             orientCamera();
@@ -1406,7 +1397,7 @@ async function begin() {
             mode = "flight";
             setAmbientMode("flight");
             const aircraftSeats = world.aircraft.seats || [world.aircraft.seat];
-            mountPassenger(player, aircraftSeats[0], "boy", "flight");
+            mountPassenger(player, aircraftSeats[0], "boy");
             boardFollowersToRide({ rideId: "flight", rideName: "风铃飞行站" }, aircraftSeats.slice(1));
             clearInput();
             orientCamera();
@@ -1417,7 +1408,7 @@ async function begin() {
             mode = "boat";
             world.mooring.visible = false;
             const boatSeats = world.boatSeats || world.seats || [world.boatSeat || world.seat];
-            mountPassenger(player, boatSeats[0], "boy", "boat");
+            mountPassenger(player, boatSeats[0], "boy");
             boardFollowersToRide({ rideId: "boat", rideName: "云湾小船" }, boatSeats.slice(1));
             clearInput();
             orientCamera();
@@ -1435,7 +1426,7 @@ async function begin() {
             cameraYaw = 0;
             const seat = world.park.board(hint);
             const parkSeats = world.park.current?.seats || [seat];
-            mountPassenger(player, parkSeats[0], "boy", hint);
+            mountPassenger(player, parkSeats[0], "boy");
             boardFollowersToRide({ rideId: hint, rideName: places[hint].name }, parkSeats.slice(1));
             clearInput();
             updateCamera(1, true);
@@ -1881,7 +1872,7 @@ async function begin() {
         // self-heal also covers a stale parent after a previous interaction.
         const driverSeat = world.boatSeats?.[0] || world.seats?.[0] || world.boatSeat || world.seat;
         if (driverSeat && player.parent !== driverSeat) {
-            mountPassenger(player, driverSeat, "boy", "boat");
+            mountPassenger(player, driverSeat, "boy");
         }
         const result = sail(world.boat.position, boatYaw, boatSpeed, dt, horizontal, forward,
             returningToDock, dockPoint, inLake);
@@ -1957,7 +1948,7 @@ async function begin() {
             return;
         }
         const {seats, id} = ride;
-        const fit = Math.max(1, .94/aspect);
+        const fit = Math.max(1, .79/aspect);
         let distance, azimuth = yaw, lift = .32;
         if (ride.rail || id === "pirate") {
             // Keep the whole occupied span in view, including the last car.
@@ -1969,8 +1960,11 @@ async function begin() {
             distance = (4.65 + last * .78) * fit;
             if (ride.rail) {
                 seats[0].getWorldDirection(ridePoint);
-                azimuth += Math.atan2(ridePoint.x,ridePoint.z) + (id==="jungle"?1:-1)*1.19;
-                lift = .55;
+                // Stay outside the loop: the waterfall and volcano fill its centre.
+                azimuth += id==="jungle"?
+                    Math.atan2(aim.x-ride.root.position.x,aim.z-ride.root.position.z)+.14:
+                    Math.atan2(ridePoint.x,ridePoint.z)-1.19;
+                lift = id==="jungle" ? .29 : .55;
             } else {
                 azimuth += .18;
                 lift = .39;
@@ -1978,16 +1972,16 @@ async function begin() {
         } else if (id === "rocket") {
             aim.copy(ride.root.position);
             seat.getWorldPosition(ridePoint);
-            aim.lerp(ridePoint, .17);
+            aim.lerp(ridePoint,.37);
             aim.y = ridePoint.y + .15;
             azimuth += Math.atan2(ridePoint.x-aim.x,ridePoint.z-aim.z) + .34;
-            distance = 12.6 * fit;
-            lift = .56;
+            distance = 10.4 * fit;
+            lift = .49;
         } else {
-            aim.set(0, id === "cups" ? .26 : .46, id === "cups" ? .535 : .539);
-            if (id==="balloon") aim.x = .368;
+            aim.set(0, id === "cups" ? .26 : .46, id === "cups" ? .708 : .647);
+            if (id==="balloon") aim.x = -.442;
             seat.localToWorld(aim);
-            distance = (id==="cups" ? 3.95 : 4.6) * fit;
+            distance = (id==="cups" ? 4.24 : 4.84) * fit;
             lift = .49;
             if (id==="cups") {
                 // View from outside the turntable, clear of the central pot.
@@ -2071,8 +2065,8 @@ async function begin() {
                 const chase = T.MathUtils.smoothstep(height, 1, 10);
                 const azimuth = flight.heading + T.MathUtils.lerp(-1.28, -2.77, chase) + cameraYaw;
                 const distance = (7.65 + chase * .8) * zoom;
-                look.copy(anchor);
-                look.y += .32 + chase * sky.night * .36;
+                look.copy(plane.position);
+                look.y += 1.97 + chase * sky.night * .36;
                 wanted.set(look.x + Math.sin(azimuth) * distance, look.y + 1.15 + Math.sin(tilt) * distance - chase * sky.night * 1.25,
                     look.z + Math.cos(azimuth) * distance);
             }
@@ -2095,6 +2089,15 @@ async function begin() {
             const azimuth = cameraYaw - rideViewYaw - Math.PI/2 + .20;
             const fall = Math.min(.56, wanted.y / 19);
             look.set(wanted.x + Math.sin(azimuth) * 6, wanted.y + (.08 - tilt - fall) * 6, wanted.z + Math.cos(azimuth) * 6);
+        } else if (mode==="wheel"){
+            // Track the cabin, not the off-centre seat. Keep both benches
+            // inside the narrow dimension even on tall screens.
+            world.wheel.cabins[0].seat.parent.getWorldPosition(look);
+            look.y-=.18;
+            const radius=Math.max(4.05,2.94/camera.aspect)*Math.max(.84,zoom);
+            const pitch=T.MathUtils.clamp(tilt+.094,.12,.44);
+            wanted.set(Math.sin(cameraYaw)*Math.cos(pitch),Math.sin(pitch),
+                Math.cos(cameraYaw)*Math.cos(pitch)).multiplyScalar(radius).add(look);
         } else if (mode === "fishing" && outing.guests.length) {
             const angle = 1.14 + cameraYaw;
             const distance = Math.max(5.72,4.23/camera.aspect)*zoom;
@@ -2124,14 +2127,14 @@ async function begin() {
             const boat = world.boat;
             if (passenger) {
                 // Sit behind the wheel, clear of the bow light and front passenger.
-                boat.localToWorld(wanted.set(-.35,1.15,.755));
+                boat.localToWorld(wanted.set(-.32,1.32,.817));
                 const yaw = cameraYaw - boatYaw - Math.PI;
-                boat.localToWorld(look.set(-.35+Math.sin(yaw)*5,1.15-tilt*5,.755+Math.cos(yaw)*5));
+                boat.localToWorld(look.set(-.32+Math.sin(yaw)*5,1.32-tilt*5,.817+Math.cos(yaw)*5));
             } else {
                 const yaw = cameraYaw+.48;
                 const distance = Math.max(5.5, 3.98 / camera.aspect) * zoom;
                 look.copy(boat.position);
-                look.y += .65;
+                look.y += .99;
                 wanted.set(look.x + Math.sin(yaw)*distance, look.y + (Math.sin(tilt)+.47)*distance,
                     look.z + Math.cos(yaw)*distance);
             }
@@ -2140,10 +2143,10 @@ async function begin() {
             const nearby=mode==="walk"&&!room&&choices.current;
             const pull=nearby&&(nearby.r>6||nearby.w>4)?1.17:1;
             walkFraming=T.MathUtils.damp(walkFraming,pull,4,dt);
-            const distance = (mode === "wheel" ? 3.24 : room ? 3.4 : familyWalk ?
+            const distance = (room ? 3.4 : familyWalk ?
                 Math.min(9, Math.max(5.95,3.68/camera.aspect)) : 5.15) * zoom*(mode==="walk"&&!room?walkFraming:1);
             look.copy(anchor);
-            look.y += mode === "wheel" ? .55 : mode === "walk" && !room ? 1.32 : .92;
+            look.y += mode === "walk" && !room ? 1.32 : .92;
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
             if (familyWalk) wanted.y += 1.38;
@@ -2157,7 +2160,6 @@ async function begin() {
                 wanted.set(look.x+Math.sin(cameraYaw)*radius,look.y+.4+Math.sin(tilt)*radius,
                     look.z+Math.cos(cameraYaw)*radius);
             }
-            if (mode === "wheel") wanted.y += .34;
             if (room) {
                 const origin = world.rooms[room].room.position.x;
                 wanted.x = T.MathUtils.clamp(wanted.x, origin - 5.2, origin + 5.2);
@@ -2196,7 +2198,7 @@ async function begin() {
                 }
             }
         }
-        const blend = snap || mode==="parade" || mode==="tower" || mode==="glide" || overview || passenger || mode==="park" ? 1 : 1-Math.exp(-dt*12);
+        const blend = snap || mode==="wheel" || mode==="parade" || mode==="tower" || mode==="glide" || overview || passenger || mode==="park" ? 1 : 1-Math.exp(-dt*12);
         camera.position.lerp(wanted, blend);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
@@ -2404,7 +2406,7 @@ async function begin() {
         }
         const range = reduced ? (mode==="intro" ? 37 : level>=5?32:level >= 3 ? 42 : 62) : Infinity;
         world.park.setRange(camera.position,range);
-        if (reduced && !castlePortrait && mode !== "intro") scene.fog.density = Math.max(scene.fog.density,1.42/range);
+        if (reduced && !castlePortrait && mode !== "intro" && mode!=="park") scene.fog.density = Math.max(scene.fog.density,1.42/range);
         for (const {mesh} of details) {
             // Only static ground decoration. Never cull a moving seat or its children.
             const b = mesh.geometry.boundingSphere;
@@ -2516,7 +2518,7 @@ async function begin() {
             if(moveX||moveZ)route.stop();
             if(route.goal){
                 const p=player.position;
-                const result=route.advance(p,dt);
+                const result=route.advance(p,dt,followedResidents());
                 p.y=walkHeight(p.x,p.z);
                 perch=0;
                 sway=T.MathUtils.damp(sway,result?.yaw!=null?1:0,14,dt);

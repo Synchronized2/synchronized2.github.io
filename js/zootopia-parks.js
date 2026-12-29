@@ -1,5 +1,6 @@
+import {sizeCabin} from "./zootopia-seats.js?v=1";
 import { instanceParts } from "./zootopia-art.js?v=3";
-import { buildRailway } from "./zootopia-rail.js?v=4";
+import { buildRailway } from "./zootopia-rail.js?v=5";
 
 const T = window.THREE;
 const tau = Math.PI*2;
@@ -97,7 +98,7 @@ function teacups(root,kit,glow) {
     const cups=[];
     for(let i=0;i<6;i++){
         const a=i*tau/6;
-        const cup=c.group(Math.sin(a)*3.56,.389,Math.cos(a)*3.56);
+        const cup=c.group(Math.sin(a)*3.68,.389,Math.cos(a)*3.68);
         const m=craft(kit,cup);
         m.drum(sweets[i],0,.063,0,1.27,.127);
         m.drum(cream,0,.147,0,1.18,.069);
@@ -136,14 +137,15 @@ function teacups(root,kit,glow) {
     const bowl=craft(kit,cups[0]);
     for (let i=0;i<4;i++) {
         const a=tau*i/4, x=Math.sin(a), z=Math.cos(a);
-        const mount=bowl.group(x*.535,.704,z*.535);
+        const mount=bowl.group(x*.59,.804,z*.59);
         mount.rotation.y=a+Math.PI;
         seats.push(mount);
-        bowl.part("rounded",cream,x*.601,.592,z*.601,.54,.224,.262).rotation.y=a;
+        bowl.part("rounded",cream,x*.633,.642,z*.633,.604,.324,.29).rotation.y=a;
     }
-    bowl.drum(wood,0,.692,0,.054,.43);
-    bowl.rim(gold,0,.9,0,.17,.027);
+    bowl.drum(wood,0,.732,0,.048,.588);
+    bowl.rim(gold,0,1.026,0,.143,.027);
     instanceParts(cups[0]);
+    for (const cup of cups) sizeCabin(cup,cup===cups[0]?seats:[],1.2);
     return {seat:seats[0],seats,seconds:18, sample(t){
         turn.rotation.y=t*tau*2;
         cups.forEach((cup,i)=>cup.rotation.y=-t*tau*(i%2?2:3)+i*tau/6);
@@ -174,21 +176,22 @@ function rockets(root,kit,glow) {
         m.orb(cream,0,.182,0,.575,.555,1.367);
         m.orb(color,0,.173,.917,.469,.456,.791);
         m.orb(ink,0,.57,-.18,.419,.157,.53);
-        m.orb(teal,0,.57,.433,.451,.274,.278);
+        m.orb(teal,0,.516,.569,.451,.228,.259);
         m.orb(color,0,.603,-1.047,.096,.61,.393);
         for(const s of [-1,1]){
             m.orb(color,s*.54,.14,-.657,.537,.081,.528);
             m.orb(gold,s*.523,.205,.27,.068,.184,.18);
         }
         m.orb(glow,0,.191,-1.44,.192,.194,.439);
-        m.part("rounded",0x9f4936,0,.866,-.27,.545,.156,.316);
-        m.part("rounded",ink,0,1.02,-.491,.552,.385,.115);
+        m.part("rounded",ink,0,.871,-.244,.633,.392,.415);
+        m.part("rounded",0x9f4936,0,1.124,-.27,.689,.156,.342);
+        m.part("rounded",ink,0,1.255,-.491,.627,.461,.115);
         for(const s of [-1,1]){
             m.orb(ink,s*.965,.136,-.717,.072,.082,.31);
             m.orb(glow,s*.965,.136,-.977,.062,.059,.109);
             for(let j=0;j<3;j++) m.orb(cream,s*.561,.227,.021-j*.161,.033);
         }
-        const mountSeat = m.group(0,.944,-.194);
+        const mountSeat = m.group(0,1.202,-.194);
         seats.push(mountSeat);
         if(!i)seat=mountSeat;
         instanceParts(rocket);
@@ -247,18 +250,18 @@ function pirateShip(root,kit,glow) {
         b.orb(gold,s*4.32,1.36,0,.343);
     }
     const seats=[];
-    for(const x of [-1.88,-.56,.76,2.03]){
+    for(const x of [-1.94,-.71,.52,1.75]){
         const seat=b.group(x+.026,1.168,0);
         seat.rotation.y=Math.PI/2;
         seats.push(seat);
         b.part("rounded",cream,x-.013,1.118,0,.238,.104,2.26);
-        b.rod([x+.343,1.398,-1.134],[x+.343,1.398,1.134],.035,gold);
+        b.rod([x+.44,1.471,-1.134],[x+.44,1.471,1.134],.035,gold);
         for(const s of [-1,1]) {
-            b.rod([x+.343,.78,s*1.134],[x+.343,1.398,s*1.134],.033,ink);
-            b.orb(gold,x+.343,1.398,s*1.134,.071);
+            b.rod([x+.44,.78,s*1.134],[x+.44,1.471,s*1.134],.033,ink);
+            b.orb(gold,x+.44,1.471,s*1.134,.071);
         }
         b.box(teal,x-.028,.856,0,.271,.45,2.38);
-        b.box(ink,x-.198,1.228,0,.125,.64,2.38);
+        b.box(ink,x-.253,1.228,0,.125,.64,2.38);
     }
     instanceParts(boat);
     instanceParts(pivot);
@@ -333,6 +336,7 @@ function balloons(root,kit,glow) {
         b.part("rounded",ink,s*.911,1.138,0,.134,.088,1.9);
     }
     instanceParts(basket);
+    sizeCabin(basket,seats,1.2);
     const vanes=[];
     for (const [x,z,size] of [[-9,-6,1.18],[9,-9,.82],[16,-1,.54]]){
         const mill=group(x,0,z), m=craft(kit,mill);

@@ -1,13 +1,14 @@
+import {sizeCabin} from "./zootopia-seats.js?v=1";
 import { buildPenthouse } from "./zootopia-penthouse.js?v=3";
 import { boyAnimator } from "./zootopia-boy.js?v=13";
-import { parks, buildParks } from "./zootopia-parks.js?v=8";
+import { parks, buildParks } from "./zootopia-parks.js?v=9";
 import {highway,crossing} from "./zootopia-roads.js?v=2";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=10";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=11";
 import { createSeasons } from "./zootopia-seasons.js?v=4";
 import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=4";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=7";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=8";
 import { moonDirection } from "./zootopia-sky.js?v=5";
-import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=6";
+import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=7";
 
 const T = window.THREE;
 const TAU = Math.PI * 2;
@@ -63,7 +64,7 @@ export function fishingSpot(x, z) {
     return { x, y: onPier(x, z) ? .032 : walkHeight(x, z), z, yaw, reach };
 }
 const wheelCenter = { x: 12, z: -1.1 };
-const wheelDeck = { front: 4.63, back: 2.51, width: 2.63, stepDepth: .36, stepRise: .074, steps: 3 };
+const wheelDeck = { front: 4.63, back: 3.22, width: 2.63, stepDepth: .36, stepRise: .074, steps: 3 };
 const treehouse = { x: -16, z: 2.25, radius: 3.17, width: 1.58, turn: TAU * 1.25, rise: 6.32, steps: 71 };
 const wrapAngle = angle => (angle + TAU) % TAU;
 const stairRise = treehouse.rise / treehouse.steps;
@@ -994,8 +995,8 @@ function buildWheel(outside, kit, glowing, planks) {
     const { mesh, group, bar, batch } = kit;
     const wheel = group(outside, wheelCenter.x, 0, wheelCenter.z);
     const radius = 6;
-    const axle = 8.04;
-    const cabinOffset = 1.76;
+    const axle = 9.04;
+    const cabinOffset = 2.17;
     const rotor = group(wheel, 0, axle, 0);
     const rideLamps = [0xffd896, 0xffedc7, 0xf8b78e].map(color =>
         new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .24, roughness: .51 }));
@@ -1031,7 +1032,7 @@ function buildWheel(outside, kit, glowing, planks) {
         bar(rotor, [0, 0, .27], [x, y, .27], .036, colors.gold);
         bar(rotor, [0, 0, -.27], [x, y, -.27], .036, colors.gold);
         const pivot = group(rotor, x, y, cabinOffset);
-        const cabin = group(pivot, 0, -.84, 0);
+        const cabin = group(pivot, 0, -1.29, 0);
         const trim = occupants[i % occupants.length];
         bar(rotor, [x, y, .29], [x, y, cabinOffset + .02], .069, colors.gold);
         mesh(pivot, "sphere", colors.gold, 0, -.021, 0, .12, .115, .09);
@@ -1064,9 +1065,10 @@ function buildWheel(outside, kit, glowing, planks) {
             }
         }
         const seat = seats[0];
-        const view = group(cabin, -.236, .007, -.023);
+        const view = group(cabin, -.236, .021, -.023);
         dressWheel(kit,rotor,cabin,trim,i,glowing);
         instanceParts(cabin);
+        sizeCabin(cabin,seats,1.5);
         cabins.push({ pivot, seat, seats, view });
     }
     const haloPositions = [];
@@ -1108,14 +1110,17 @@ function buildWheel(outside, kit, glowing, planks) {
             mesh(wheel, "sphere", rideLamps[0], side * 1.36, .93, z, .074, .073, .074);
         }
         bar(wheel, [side * 1.36, .87, front - .07], [side * 1.36, .87, back], .045, colors.gold);
-        mesh(wheel, "rod", colors.teal, side * 1.40, 1.23, front + .15, .076, 2.46, .076);
-        mesh(wheel, "sphere", rideLamps[1], side * 1.40, 2.47, front + .15, .104, .125, .104);
     }
-    bar(wheel, [-1.40, 2.40, front + .15], [1.40, 2.40, front + .15], .055, colors.gold);
-    mesh(wheel, crest, colors.rose, 0, 2.48, front + .22, .54, .54, .54);
+    const entrance=group(wheel);
+    for (const side of [-1,1]) {
+        mesh(entrance, "rod", colors.teal, side * 1.40, 1.23, front + .15, .076, 2.46, .076);
+        mesh(entrance, "sphere", rideLamps[1], side * 1.40, 2.47, front + .15, .104, .125, .104);
+    }
+    bar(entrance, [-1.40, 2.40, front + .15], [1.40, 2.40, front + .15], .055, colors.gold);
+    mesh(entrance, crest, colors.rose, 0, 2.48, front + .22, .54, .54, .54);
     instanceParts(wheel);
     instanceParts(rotor);
-    return { rotor, cabins, rideLamps, halos };
+    return { rotor, cabins, rideLamps, halos, entrance };
 }
 
 function boatWake(outside) {
@@ -1292,23 +1297,22 @@ function buildHarbor(outside, kit, glowing, planks) {
         ]);
         mesh(boat, new T.TubeGeometry(rail, 24, .039, 7), colors.cream, 0, 0, 0, 1, 1, 1);
     }
-    for (const z of [-.79, .72]) {
-        mesh(boat, "rounded", colors.wood, 0, .38, z-.05, 1.28, .20, .252);
+    const seats = [];
+    for (const z of [.48,-.84]) {
+        mesh(boat, "rounded", colors.wood, 0, .528, z-.05, 1.28, .20, .252);
         for (const x of [-.32,.32]) {
-            mesh(boat, "rounded", colors.milk, x, .505, z-.05, .60, .105, .252);
-            mesh(boat, "rounded", 0x245e67, x, .657, z-.235, .60, .394, .092);
-            mesh(boat, "rounded", colors.cream, x, .824, z-.238, .61, .058, .105);
+            seats.push(group(boat,x,.706,z));
+            mesh(boat, "rounded", colors.milk, x, .653, z-.05, .60, .105, .252);
+            mesh(boat, "rounded", 0x245e67, x, .805, z-.257, .60, .394, .092);
+            mesh(boat, "rounded", colors.cream, x, .972, z-.26, .61, .058, .105);
             for (const dx of [-.12,0,.12])
-                mesh(boat, "bud", colors.gold, x+dx, .694, z-.182, .021,.021,.011);
+                mesh(boat, "bud", colors.gold, x+dx, .842, z-.204, .021,.021,.011);
         }
-        for (const x of [-.48, .48]) mesh(boat, "box", colors.bark, x, .32, z, .10, .187, .15);
+        for (const x of [-.48, .48]) mesh(boat, "box", colors.bark, x, .365, z, .10, .294, .15);
     }
-    const boatSeatPositions = [[-.32, .558, .72], [.32, .558, .72],
-        [-.32, .558, -.79], [.32, .558, -.79]];
-    const seats = boatSeatPositions.map(([sx, sy, sz]) => group(boat, sx, sy, sz));
     const helm = group(boat, -.32, .32, 1.235);
-    mesh(helm, "rounded", colors.bark, 0, .30, 0, .276, .60, .31);
-    const tiller = group(helm, 0, .59, -.17);
+    mesh(helm, "rounded", colors.bark, 0, .365, 0, .276, .73, .31);
+    const tiller = group(helm, 0, .73, -.17);
     mesh(tiller, new T.TorusGeometry(.163, .022, 7, 22), 0x9c6648, 0, 0, 0, 1, 1, 1);
     for (let i = 0; i < 5; i++) {
         const angle = i * TAU / 5;

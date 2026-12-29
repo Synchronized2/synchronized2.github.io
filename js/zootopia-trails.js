@@ -1,4 +1,4 @@
-import {group,part,box,ball,cone,drum,rod,pine,tau} from "./zootopia-isles.js?v=5";
+import {group,part,box,ball,cone,drum,rod,pine,tau} from "./zootopia-isles.js?v=6";
 import {instanceParts} from "./zootopia-art.js?v=3";
 const T=window.THREE;
 const {sin,cos,PI}=Math;

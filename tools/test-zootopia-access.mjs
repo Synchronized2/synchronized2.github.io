@@ -9,7 +9,7 @@ const {activities,buildCamp,buildDino}=await import("../js/zootopia-trails.js");
 const {gates,decorate}=await import("../js/zootopia-adventure.js");
 const {buildIsles}=await import("../js/zootopia-isles.js");
 const {townSites,trailSites,selection,guide,edge}=await import("../js/zootopia-access.js");
-const {createFormation}=await import("../js/zootopia-party.js?v=4");
+const {createFormation}=await import("../js/zootopia-party.js?v=5");
 const {treeClear}=await import("../js/zootopia-roads.js?v=2");
 const {buildIsland}=await import("../js/zootopia-island.js");
 buildIsland(new THREE.Group(),{seasons:{surface(){}},batch(){},mesh(){},group(){return new THREE.Group()}});
@@ -48,7 +48,7 @@ for(const [sites,pass] of [[townSites(places,airfield),(x,z)=>canWalk(x,z)&&!stu
             nav.start(p,s.gate,s.id);
             let arrived;
             for(let n=0;n<1500&&nav.goal;n++){
-                const result=nav.advance(p,.05);
+                const result=nav.advance(p,.05,party);
                 arrived=result?.arrived;
                 family.arrange(party,p,result?.yaw||0);
                 for(const r of party)family.follow(r,party,p,.05);

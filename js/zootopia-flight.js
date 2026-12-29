@@ -118,9 +118,9 @@ function dressPlane(plane, kit, glowing, rotor) {
         part("sphere",enamel,s*.80,.345,.556,.147,.19,.403,true);
         part("sphere",red,s*.80,.371,.704,.15,.162,.273);
         part("cylinder",brass,s*.897,.246,.55,.083,.027,.083).rotation.z=Math.PI/2;
-        part("sphere",glowing,s*2.44,2.29,.32,.062,.044,.064);
-        bar(plane,[s*.39,.713,.02],[s*1.64,2.218,.77],.011,ink);
-        bar(plane,[s*1.5,.745,.71],[s*.55,2.2,.18],.011,ink);
+        part("sphere",glowing,s*2.44,3.11,.32,.062,.044,.064);
+        bar(plane,[s*.88,.713,.02],[s*1.64,3.038,.77],.011,ink);
+        bar(plane,[s*1.5,.745,.71],[s*1.02,3.02,.18],.011,ink);
         part("sphere",cream,s*.055,1.34,-1.64,.019,.13,.131);
         part("sphere",enamel,s*.071,1.34,-1.64,.012,.081,.081);
     }
@@ -130,7 +130,7 @@ function dressPlane(plane, kit, glowing, rotor) {
     }),0,0,.011,1,1,1);
     sweep.visible = false;
     // The three gauges face aft, with needles linked to the flight controller.
-    const dash = group(plane,-.314,1.43,.275);
+    const dash = group(plane,-.438,1.895,.639);
     dash.rotation.x = -.29;
     dash.scale.setScalar(.8);
     mesh(dash,"rounded",ink,0,0,0,.762,.232,.083);
@@ -291,34 +291,34 @@ export function buildAirfield(parent, kit, glowing, planks) {
     // followers use the remaining mounts, so every visible character has a
     // physical position instead of being stacked on the pilot's lap.
     // A continuous cockpit tub supports the rear row over the tapered fuselage.
-    mesh(plane, "rounded", teal, 0, 1.02, -.49, 1.38, .386, 1.69, true);
-    mesh(plane, "rounded", dark, 0, 1.195, -.49, 1.32, .058, 1.57);
+    mesh(plane, "rounded", teal, 0, 1.10, -.368, 1.856, .468, 2.154, true);
+    mesh(plane, "rounded", dark, 0, 1.34, -.368, 1.79, .058, 2.1);
     const seats = [];
-    for (const z of [-.12,-.88]) {
-        for (const x of [-.327,.327]) {
-            seats.push(group(plane, x, 1.418, z));
-            mesh(plane, "rounded", 0xa45733, x, 1.32, z-.06, .55,.194,.26);
-            mesh(plane, "rounded", 0x733823, x, 1.54, z-.25, .55,.441,.102).rotation.x=-.12;
-            mesh(plane, "rounded", cream, x, 1.723, z-.27, .425,.111,.128);
+    for (const z of [.045,-.998]) {
+        for (const x of [-.438,.438]) {
+            seats.push(group(plane, x, 1.79, z));
+            mesh(plane, "rounded", 0xa45733, x, 1.575, z-.06, .74,.43,.36);
+            mesh(plane, "rounded", 0x733823, x, 1.93, z-.293, .74,.58,.102).rotation.x=-.12;
+            mesh(plane, "rounded", cream, x, 2.18, z-.319, .618,.124,.128);
             for (const dx of [-.13,0,.13])
-                mesh(plane,"rounded",0xc27c4d,x+dx,1.55,z-.197,.094,.241,.026).rotation.x=-.12;
+                mesh(plane,"rounded",0xc27c4d,x+dx,1.952,z-.24,.094,.32,.026).rotation.x=-.12;
         }
     }
     const windscreen = new T.MeshStandardMaterial({ color: 0x92dce4, transparent: true, opacity: .41, roughness: .25, depthWrite: false });
-    mesh(plane,"rounded",windscreen,0,1.536,.341,1.33,.433,.035).rotation.x=-.32;
-    for (const x of [-.659,0,.659]) bar(plane,[x,1.33,.41],[x,1.742,.272],.018,gold);
-    bar(plane,[-.66,1.742,.272],[.66,1.742,.272],.022,gold);
+    mesh(plane,"rounded",windscreen,0,1.877,.81,1.808,.69,.035).rotation.x=-.32;
+    for (const x of [-.896,0,.896]) bar(plane,[x,1.55,.92],[x,2.204,.702],.018,gold);
+    bar(plane,[-.9,2.204,.702],[.9,2.204,.702],.022,gold);
     for (const s of [-1,1]) {
-        mesh(plane,"rounded",teal,s*.662,1.256,-.48,.087,.235,1.73);
-        mesh(plane,"rounded",gold,s*.662,1.38,-.48,.097,.047,1.73);
-        mesh(plane,"rounded",cream,s*.69,1.056,-.48,.026,.068,1.48);
-        for (let i=0;i<10;i++) mesh(plane,"bud",gold,s*.706,1.161,.213-i*.151,.014,.022,.022);
+        mesh(plane,"rounded",teal,s*.901,1.492,-.368,.087,.397,2.154);
+        mesh(plane,"rounded",gold,s*.901,1.691,-.368,.097,.047,2.154);
+        mesh(plane,"rounded",cream,s*.93,1.056,-.368,.026,.068,1.942);
+        for (let i=0;i<10;i++) mesh(plane,"bud",gold,s*.932,1.161,.519-i*.193,.014,.022,.022);
         bar(plane,[s*.45,.83,-.79],[s*.635,1.03,-1.19],.04,teal);
         bar(plane,[s*.52,.68,-.445],[s*.876,.68,-.445],.042,gold);
     }
-    const view = group(plane, -.327, 1.87, .163);
+    const view = group(plane, -.438, 2.414, .353);
     const silk = new T.MeshStandardMaterial({vertexColors:true,roughness:.62,side:T.DoubleSide});
-    for (const [height, span, z] of [[.68, 4.34, .31], [2.24, 4.96, .39]]) {
+    for (const [height, span, z] of [[.68, 4.34, .31], [3.06, 4.96, .39]]) {
         mesh(plane, airfoil(span,1.06,height>1), silk, 0,height,z,1,1,1,true);
         for (const side of [-1, 1]) {
             mesh(plane, "cylinder", red, side * 1.47, height + .124, z, .186, .014, .186);
@@ -331,9 +331,9 @@ export function buildAirfield(parent, kit, glowing, planks) {
     fin.rotation.x = -.27;
     for (const side of [-1, 1]) {
         const x = side * 1.52;
-        for (const z of [.078, .69]) bar(plane, [x,.74,z], [x * 1.09,2.18,z + .078], .035, gold, true);
-        bar(plane, [x,.74,.078], [x * 1.09,2.18,.75], .013, dark);
-        bar(plane, [side * .30,1.08,.70], [side * .67,2.18,.78], .030, teal);
+        for (const z of [.078, .69]) bar(plane, [x,.74,z], [x * 1.09,3.00,z + .078], .035, gold, true);
+        bar(plane, [x,.74,.078], [x * 1.09,3.00,.75], .013, dark);
+        bar(plane, [side * .81,1.08,.811], [side * .982,3.00,.78], .030, teal);
         bar(plane, [side * .31,.57,.47], [side * .78,.25,.55], .052, gold);
         const tire = new T.CylinderGeometry(.256, .256, .155, 24).rotateZ(Math.PI / 2);
         mesh(plane, tire, 0x3d3e3b, side * .80, .246, .55, 1, 1, 1, true);

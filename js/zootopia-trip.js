@@ -1,11 +1,11 @@
-import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?v=1";
-import {carHull,atPerson} from "./zootopia-traffic.js?v=1";
+import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?v=2";
+import {carHull,atPerson} from "./zootopia-traffic.js?v=2";
 import {east,aisle,home,towerBay,linkZ,crossing,highway,forestRoad,coast,townClear,treeClear,navigate} from "./zootopia-roads.js?v=2";
-import {createFormation} from "./zootopia-party.js?v=4";
+import {createFormation} from "./zootopia-party.js?v=5";
 import {instanceParts} from "./zootopia-art.js?v=3";
-import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=5";
-import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=6";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=5";
+import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
+import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=6";
 const trails={...activities,...gates};
 const T=window.THREE;
 const {PI,sin,cos,hypot,abs}=Math;
@@ -408,7 +408,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             return hypot(u-q.x,v-q.z)>.66||hypot(u-q.x,v-q.z)>gap(p,q);
         });
         if(pace>.05)footpath.stop();
-        const result=footpath.advance(p,dt);
+        const result=footpath.advance(p,dt,friends);
         if(result?.yaw!=null)root.rotation.y+=angle(result.yaw-root.rotation.y)*(1-Math.exp(-dt*14));
         const dx=sin(dir)*pace*dt*4.62,dz=cos(dir)*pace*dt*4.62;
         if(open(p.x+dx,p.z))p.x+=dx;
@@ -731,7 +731,10 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             targetPos.set(p.x,feed?2.32:large?1.59:job.id==="chop"?1.88:.93,p.z);
             dist=large?10.6:feed?9.4:job.id==="chop"?8.74:6.71;
             tilt=large?.28:feed?.22:.434;
-            base=site.yaw+(large?-.229:feed?1.26:job.id==="fish"?.441:.776);
+            // The pitched tent roof is immediately in front of the cabin.
+            // Frame from the east, with space for all four people in the arc.
+            base=site.yaw+(job.id==="cabin"?.81:large?-.229:feed?.63:job.id==="fish"?.441:.776);
+            if(job.id==="cabin")tilt=.46;
         }else{
             targetPos.copy(root.position);targetPos.y+=1.16;base=0;
         }
@@ -753,7 +756,12 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         dist*=zoom*(tall?1.18:1);
         if(job)dist=Math.max(dist,tall?8.36:5.5);
         if(phase==="foot"&&tall)dist=Math.max(dist,5.51);
-        if(phase==="drive")dist=Math.max(view?5.9:6.7,dist);
+        // A longer lens keeps front and rear passengers similar in apparent
+        // size. Preserve the footprint in the frame when pulling back.
+        const drive=phase==="drive";
+        const fov=drive?(tall?59:46):(tall?72:55);
+        if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+        if(drive)dist=Math.max(view?5.9:6.7,dist)*(tall?1.28:1.23);
         if(rafting) {
             // At side angles lift over the canyon wall and keep the boom above the water.
             el=Math.max(el,.38+Math.max(0,m.rotation.x*(view?-1:1))+.49*Math.abs(sin(yaw)));
