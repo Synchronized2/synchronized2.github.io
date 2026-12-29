@@ -40,10 +40,14 @@ for (const radius of [1.16, 1.91, 2.68, 3.42]) {
 const sideSlots = alternatives.filter(([dx, dz]) => dz >= 0 || Math.abs(dx) >= 0.72);
 const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
 
-export function createFormation(canWalk, walkHeight, obstacles = posts, slots = offsets) {
+export function createFormation(canWalk, walkHeight, obstacles = posts, slots = offsets, steady = false) {
     // Only sample the leader's trail after actual movement. At a corner a
     // follower can trace the last safe turn instead of cutting the inside.
     const trail=[];
+    // Keep one walking assignment through an orbit. Rotate the formation with
+    // actual travel, not with every change of facing next to a railing.
+    let heading, lastX, lastZ;
+    const steps=new WeakMap();
     function connected(a,b){
         const n=Math.ceil(distance(a,b.x,b.z)/.26);
         for(let i=1;i<n;i++){
@@ -66,6 +70,20 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
             trail.unshift({x:leader.x,z:leader.z});
             if(trail.length>26)trail.pop();
         }
+        let travel=0;
+        if(steady){
+            if(snap||heading==null||distance(leader,lastX,lastZ)>4){
+                heading=yaw;lastX=leader.x;lastZ=leader.z;
+            }
+            const d=distance(leader,lastX,lastZ);
+            if(d>.035){
+                travel=d;
+                const diff=Math.atan2(Math.sin(yaw-heading),Math.cos(yaw-heading));
+                heading+=Math.max(-d*.84,Math.min(d*.84,diff));
+                lastX=leader.x;lastZ=leader.z;
+            }
+            yaw=heading;
+        }
         const taken = [leader];
         const c = Math.cos(yaw),
             s = Math.sin(yaw);
@@ -79,6 +97,24 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
                 r.slot = { x, z };
                 return true;
             };
+            const old=r.slot;
+            if(steady&&!snap&&old){
+                const dx=old.x-leader.x,dz=old.z-leader.z;
+                const span=Math.hypot(dx,dz);
+                // Keep walking continuously down open paths. Prefer the previous
+                // safe spot over a large lateral swap when the leader reverses.
+                const [sx,sz]=slots[i];
+                if(travel&&Math.hypot(dx-c*sx-s*sz,dz+s*sx-c*sz)<travel*1.45+.05&&choose(slots[i])){
+                    taken.push(r.slot);
+                    continue;
+                }
+                // Let a relative stay on a clear patch while the child turns.
+                if(span>=.96&&span<2.14&&clear(old.x,old.z)&&connected(leader,old)&&
+                    taken.every(p=>distance(p,old.x,old.z)>.82)){
+                    taken.push(old);
+                    continue;
+                }
+            }
             r.slot = null;
             const preferred = slots[i];
             if (!choose(preferred) && !sideSlots.some(choose)) alternatives.some(choose);
@@ -94,6 +130,7 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
             if (!r.slot) continue;
             taken.push(r.slot);
             if (snap) {
+                steps.delete(r);
                 r.detour=r.planning=null;
                 const { x, z } = r.slot,
                     root = r.actor.root;
@@ -105,7 +142,24 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
         }
     }
 
-    function follow(r, group, leader, dt) {
+    function follow(r,group,leader,dt){
+        if(!steady)return advance(r,group,leader,dt);
+        const p=r.actor.root.position,x=p.x,z=p.z,old=steps.get(r);
+        const moved=advance(r,group,leader,dt);
+        if(!moved){steps.delete(r);return false;}
+        const dx=p.x-x,dz=p.z-z;
+        // Braking for a frame is preferable to a 180-degree step back into
+        // the same person. Never suppress an escape from a crowded position.
+        if(old&&dx*old.x+dz*old.z<-.5*Math.hypot(dx,dz)*Math.hypot(old.x,old.z)&&
+           distance(leader,x,z)>.78&&canWalk(x,z)){
+            p.set(x,walkHeight(x,z),z);
+            steps.delete(r);
+            return false;
+        }
+        const velocity=old||{};velocity.x=dx;velocity.z=dz;steps.set(r,velocity);
+        return true;
+    }
+    function advance(r, group, leader, dt) {
         if (!r.slot || dt <= 0) return false;
         const p = r.actor.root.position,
             target = r.slot;
@@ -115,23 +169,23 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
         const free = (x, z) => others.every((q) => distance(q, x, z) >= 0.69);
         // A map jump or a newly summoned relative can be on the other side
         // of the island. Never interpolate a long straight line through water.
-        if ((gap > 13 || (gap > 3 && r.blockedTime > 2.4)) && free(target.x, target.z)) {
+        if ((gap > 13 || (!steady && gap > 3 && r.blockedTime > 2.4)) && free(target.x, target.z)) {
             r.detour=r.planning=null;
             p.set(target.x, walkHeight(target.x, target.z), target.z);
             r.blockedTime = 0;
             return false;
         }
-        if (gap < 0.09 && free(p.x, p.z)) {
+        if (gap < (steady?.19:.09) && free(p.x, p.z)) {
             r.blockedTime = 0;
             return false;
         }
         // A turn can put a child directly in front of the leader. Step
         // aside first, then recover the normal formation behind them.
         const nearLeader=distance(p,leader.x,leader.z);
-        if(nearLeader<.91&&gap>.1){
+        if(nearLeader<(steady?.79:.91)&&(steady||gap>.1)){
             const away=Math.atan2(p.x-leader.x,p.z-leader.z);
             let best=null,score=Infinity;
-            const step=Math.min(.42,dt*6.2);
+            const step=Math.min(steady?.34:.42,dt*6.2);
             for(const turn of [0,.48,-.48,1,-1,1.44,-1.44]){
                 const x=p.x+Math.sin(away+turn)*step,z=p.z+Math.cos(away+turn)*step;
                 const gapToLeader=distance(leader,x,z);
@@ -168,10 +222,12 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
             }
         }
         const dir = Math.atan2(goal.x - p.x, goal.z - p.z);
-        const step = Math.min(distance(p,goal.x,goal.z),dt*Math.min(6.4,1+gap*5));
+        const remaining=distance(p,goal.x,goal.z);
+        const step=Math.min(remaining,dt*Math.min(6.4,steady?gap*4.5:1+gap*5));
         for (const a of [0, 0.57, -0.57, 1.16, -1.16, 1.64, -1.64]) {
             const x = p.x + Math.sin(dir + a) * step,
                 z = p.z + Math.cos(dir + a) * step;
+            if(steady&&gap<1.35&&distance(goal,x,z)>remaining-.008*step)continue;
             if (!(r.detour||gap>2.1?canWalk(x,z):clear(x,z))||step>.26&&!canWalk((p.x+x)*.5,(p.z+z)*.5)) continue;
             if (others.some((q) => distance(q, x, z) < 0.69 && distance(q, x, z) <= distance(q, p.x, p.z)))
                 continue;

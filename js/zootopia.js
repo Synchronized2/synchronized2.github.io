@@ -8,7 +8,7 @@ import {treeClear} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
 import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
-import { createFormation, sail } from "./zootopia-party.js?v=5";
+import { createFormation, sail } from "./zootopia-party.js?v=6";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=3";
 import { createTreehouse } from "./zootopia-home.js?v=10";
 import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=15";
@@ -187,7 +187,7 @@ async function begin() {
     const targetRing=halo(world.outside);
     const floorOpen=(x,z)=>canWalk(x,z)&&treeClear(x,z,.26)&&!stumpAt(x,z)&&!trip?.aroundCar(x,z);
     const route=walkingGuide(floorOpen,(x,z)=>pavementClear(x,z)&&!stumpAt(x,z),notice);
-    const formation = createFormation(pavementClear,walkHeight);
+    const formation = createFormation(pavementClear,walkHeight,undefined,undefined,true);
     // At the kerb, stand side by side with the two children between the adults.
     // The normal trailing formation would put the youngest below the controls.
     const spectators=createFormation(pavementClear,walkHeight,undefined,
@@ -2068,11 +2068,20 @@ async function begin() {
         const running = playerKeys.has("ShiftLeft") || playerKeys.has("ShiftRight");
         const speed = bond.current ? 2.55 : treeJump ? 3.6 : climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
         const oldX = p.x, oldZ = p.z;
+        const avoidFamily=!room&&!bond.current&&!treeJump&&jump.progress===1&&followers.size>0;
         const surface = room ? (x, z) => {
             const roomData = world.rooms[room];
             const local = x - roomData.room.position.x;
             return castleClear(local,z) ? .045 : null;
         } : (x, z, height) => {
+            if(avoidFamily){
+                for(const r of followers){
+                    const q=r.actor.root.position;
+                    if(Math.abs(q.y-height)>.52||r.attached)continue;
+                    const d=(x-q.x)**2+(z-q.z)**2;
+                    if(d<.64**2&&d<(p.x-q.x)**2+(p.z-q.z)**2)return null;
+                }
+            }
             if(!treeClear(x,z,.26)||trip?.aroundCar(x,z)||parade?.blocked(x,z)||parade?.streets?.blocked(x,z))return null;
             if (treeJump) {
                 if (!canWalk(x, z)) return null;
@@ -2425,15 +2434,19 @@ async function begin() {
             if(familyWalk&&(!moment||moment.kind==="hand")){
                 for(const member of followers){
                     const p=member.actor.root.position;
-                    if(p.distanceTo(anchor)>3.8)continue;
-                    const weight=!moment?.pair&&moment?.person===member?2:1;
+                    const weight=(1-T.MathUtils.smoothstep(p.distanceTo(anchor),3.15,4.25))*
+                        (!moment?.pair&&moment?.person===member?2:1);
                     dx+=(p.x-anchor.x)*weight;dz+=(p.z-anchor.z)*weight;count+=weight;
                 }
             }
             const factor=Math.min(1,1.07/Math.max(.001,Math.hypot(dx,dz)/count))/count;
-            groupX=T.MathUtils.damp(groupX,dx*factor,5,dt);
-            groupZ=T.MathUtils.damp(groupZ,dz*factor,5,dt);
-            if(familyWalk&&(!moment||moment.kind==="hand")&&pavementClear(look.x+groupX,look.z+groupZ)){
+            // Dampen the target itself when a post cuts across the group
+            // centre. Switching the final camera offset on/off made it jump.
+            const center=familyWalk&&(!moment||moment.kind==="hand")&&
+                pavementClear(look.x+dx*factor,look.z+dz*factor)?factor:0;
+            groupX=T.MathUtils.damp(groupX,dx*center,5,dt);
+            groupZ=T.MathUtils.damp(groupZ,dz*center,5,dt);
+            if(familyWalk&&(!moment||moment.kind==="hand")){
                 look.x+=groupX;look.z+=groupZ;wanted.x+=groupX;wanted.z+=groupZ;
             }
             if(familyWalk&&moment?.kind==="carry"){
@@ -2515,6 +2528,13 @@ async function begin() {
         if(mode==="walk"&&!room&&!castlePortrait&&!watchingStreet&&!snap)
             keepBuildingsOutsideCamera(look,camera.position);
         lastLook.lerp(look, blend);
+        if(mode==="walk"&&!room&&followers.size&&!watchingStreet&&!castlePortrait&&!bond.current){
+            // A clipped orbit can end inside the back row. Lift over heads
+            // instead of making a parent invisible as the camera sweeps past.
+            const gap=Math.hypot(camera.position.x-lastLook.x,camera.position.z-lastLook.z);
+            const lift=1-T.MathUtils.smoothstep(gap,1.2,3.65);
+            camera.position.y=Math.max(camera.position.y,lastLook.y+lift*3.6);
+        }
         const range = camera.position.distanceTo(lastLook);
         // Scale both haze and depth precision with the actual camera distance,
         // including the flight from the island view down to the player.
