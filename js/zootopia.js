@@ -1,3 +1,4 @@
+import {company} from "./zootopia-company.js?v=1";
 import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
 import {familyTime} from "./zootopia-bonds.js?v=3";
@@ -259,13 +260,16 @@ async function begin() {
         messageUntil = activeNow() + seconds;
     }
     const together=get("together"),moments=get("moments"),invite=get("invite");
+    const social=company(player,walkHeight,pavementClear);
     const bond=familyTime({world,player,clear:(x,z)=>pavementClear(x,z)&&!stumpAt(x,z),height:walkHeight,notice});
+    let sisterWalk=0,carrier=0;
     let chosen="father",nextInvite=18,offer=null;
     function closeMoments(){
         moments.hidden=true;together.setAttribute("aria-expanded","false");
         invite.hidden=true;offer=null;nextInvite=elapsed+24+Math.random()*30;
     }
     function endMoment(){
+        social.reset();
         if(bond.current){
             bond.stop();lastLayout=-1;
         }
@@ -294,6 +298,7 @@ async function begin() {
         for(const r of needed)if(!followers.has(r))requestResidentRest(r);
         const party=followedResidents();
         if(party.some(r=>r.actor.root.position.distanceTo(player.position)>3.45))regroup();
+        social.reset();
         if(!bond.start(kind,person,party,walkYaw,cameraYaw)){
             notice("找一块平坦的空地，一起玩吧。");return;
         }
@@ -322,6 +327,14 @@ async function begin() {
         if(ride)approach(ride);else beginMoment(kind,id);
     };
     const endings={hand:"松开手",hug:"结束拥抱",five:"结束击掌",wave:"结束挥手",carry:"放下妹妹",rest:"站起来"};
+    function interestOf(resident,p){
+        const nearby=q=>q&&Math.hypot(q.x-p.x,q.z-p.z)<5.3;
+        if(resident.id==="father")return nearby(places.fishing)?places.fishing:null;
+        if(resident.id==="mother")return atDoor(player.position);
+        if(!wildlife?.friends)return null;
+        for(const animal of wildlife.friends.pets)if(!animal.stay&&nearby(animal.pos))return animal.pos;
+        return null;
+    }
     function updateMoments(){
         const s=bond.current;
         const enabled=mode==="walk"&&!room&&world.residents.length&&mapPanel.hidden&&guide.hidden&&
@@ -338,13 +351,16 @@ async function begin() {
         }
         if(elapsed>nextInvite&&!offer){
             const party=followedResidents();
-            const r=party[Math.floor(Math.random()*party.length)];
+            const girl=party.find(p=>p.id==="sister"),adults=party.filter(p=>p.id!=="sister");
+            const wantsLift=sisterWalk>=22&&girl&&adults.length;
+            const r=wantsLift?girl:party[Math.floor(Math.random()*party.length)];
             if(!r)return;
-            const ride=places[hint]?.ride||["carousel","wheel","airfield","dock"].includes(hint)?hint:null;
-            const tired=r.id==="sister"&&party.find(p=>p.id!=="sister");
+            const ride=wantsLift?null:places[hint]?.ride||["carousel","wheel","airfield","dock"].includes(hint)?hint:null;
+            const tired=wantsLift?adults[carrier++%adults.length]:r.id==="sister"&&party.find(p=>p.id!=="sister");
             const choices=[["hand","牵着手散散步吧"],["five","击个掌吧"],["hug","来抱一下吧"],["rest","坐下来歇歇吧"]];
             if(tired)choices.push(["carry","想让"+tired.name+"抱抱"]);
-            const [kind,msg]=choices[Math.floor(Math.random()*choices.length)];
+            if(wantsLift)sisterWalk=0;
+            const [kind,msg]=wantsLift?["carry","走累啦，想让"+tired.name+"抱抱"]:choices[Math.floor(Math.random()*choices.length)];
             offer={kind,id:kind==="carry"?tired.id:r.id,ride,r,until:elapsed+6};
             invite.textContent=r.name+" · "+(ride?"一起去"+places[ride].name+"吧":msg);
             nextInvite=elapsed+28+Math.random()*37;
@@ -2174,7 +2190,7 @@ async function begin() {
         jump.height = Math.max(0, height - below);
     }
 
-    let walkFraming=1;
+    let walkFraming=1,groupX=0,groupZ=0;
     const ridePoint = new T.Vector3();
     function rideCamera(ride, seat, aspect, yaw, pitch, scale, inside, initialYaw, eye, aim) {
         ride.showSupports?.(null);
@@ -2395,6 +2411,22 @@ async function begin() {
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
             if (familyWalk) wanted.y += 1.38;
             const moment=bond.current;
+            // Smooth the center independently of camera yaw, excluding distant stragglers.
+            let dx=0,dz=0,count=1;
+            if(familyWalk&&(!moment||moment.kind==="hand")){
+                for(const member of followers){
+                    const p=member.actor.root.position;
+                    if(p.distanceTo(anchor)>3.8)continue;
+                    const weight=moment?.person===member?2:1;
+                    dx+=(p.x-anchor.x)*weight;dz+=(p.z-anchor.z)*weight;count+=weight;
+                }
+            }
+            const factor=Math.min(1,1.07/Math.max(.001,Math.hypot(dx,dz)/count))/count;
+            groupX=T.MathUtils.damp(groupX,dx*factor,5,dt);
+            groupZ=T.MathUtils.damp(groupZ,dz*factor,5,dt);
+            if(familyWalk&&(!moment||moment.kind==="hand")&&pavementClear(look.x+groupX,look.z+groupZ)){
+                look.x+=groupX;look.z+=groupZ;wanted.x+=groupX;wanted.z+=groupZ;
+            }
             if(familyWalk&&moment?.kind==="carry"){
                 let a=cameraYaw+moment.side*.535;
                 const d=Math.max(4.05,3.02/camera.aspect)*Math.max(.88,zoom);
@@ -2715,6 +2747,7 @@ async function begin() {
         }
     }
     function frame(now) {
+        social.restore();
         bond.restore();
         const frameTime = Math.max(0, (now - clock) * .001);
         // A menu owns input. Freeze both the ride and the GPU until it closes.
@@ -2963,6 +2996,12 @@ async function begin() {
                     lastLayout=elapsed;layoutX=p.x;layoutZ=p.z;layoutYaw=walkYaw;layoutMembers=members;
                 }
             }else layoutMembers="";
+            const freeWalk=mode==="walk"&&!bond.current&&!watchingStreet&&!castlePortrait&&!perch&&jump.progress===1;
+            if(!party.some(r=>r.id==="sister")||bond.current?.kind==="carry"||bond.current?.kind==="rest")sisterWalk=0;
+            else if(sway>.28)sisterWalk+=dt;
+            const rain=freeWalk&&seasonEffects.index===1;
+            social.plan(party,dt,!rain&&freeWalk&&sway<.08&&!route.goal&&moments.hidden&&!offer);
+            if(freeWalk)social.animate(player,"boy",elapsed,sway,turning);
             if(bond.current)bond.move(dt,walkYaw,party);
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.actor.root;
@@ -2990,8 +3029,10 @@ async function begin() {
                     const beforeX=actor.position.x,beforeZ=actor.position.z;
                     const moved = currentFormation().follow(resident,party,player.position,dt);
                     const watching=watchingStreet||castlePortrait&&weatherIndex===2;
-                    const sight=!moved&&!watching&&!s&&sway<.1&&choices.current&&
-                        Math.sin(elapsed*.65+i*1.7)>.64?choices.current:null;
+                    const friend=social.partner(resident);
+                    const curious=freeWalk&&!rain&&!moved&&!friend&&sway<.1&&Math.sin(elapsed*.65+i*1.7)>.28;
+                    const interest=curious&&interestOf(resident,actor.position);
+                    const sight=friend?.actor.root.position||interest||(curious?choices.current:null);
                     const face=moved&&resident.motionYaw!=null?resident.motionYaw:watchingStreet?walkYaw:watching?Math.PI:
                         sight?Math.atan2(sight.x-actor.position.x,sight.z-actor.position.z):
                         Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
@@ -3000,7 +3041,9 @@ async function begin() {
                     const pace=Math.min(1.39,Math.hypot(actor.position.x-beforeX,actor.position.z-beforeZ)/(4.5*dt));
                     resident.stride=T.MathUtils.damp(resident.stride||0,moved?Math.max(.41,pace):0,14,dt);
                     resident.actor.animate(elapsed,dt,resident.stride,false,0,null,0,
-                        (watching||sight)&&!moved?{outing:true,still:true,look:.07*Math.sin(elapsed+i)}:"walk");
+                        (watching||sight&&!friend&&!interest)&&!moved?{outing:true,still:true,look:.07*Math.sin(elapsed+i)}:"walk");
+                    if(freeWalk&&(!sight||friend||interest))social.animate(actor,resident.id,elapsed,resident.stride,
+                        T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-.86,.86),resident,rain);
                     continue;
                 }
                 if (resident.returning) {

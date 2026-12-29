@@ -81,3 +81,31 @@ assert.ok(nearTree.current.benchCenter.distanceTo(player.position)>.1);
 nearTree.move(.06,0,party);
 nearTree.stop();
 assert.ok(player.position.length()<1e-6);
+
+// Standing conversations must not move root transforms or leak into a seat.
+const {company}=await import("../js/zootopia-company.js");
+const social=company(player,()=>0,()=>true);
+player.position.set(0,0,0);
+for(const [i,r] of party.entries()){
+    r.stride=0;r.targetHeight=[1.8,1.6,.8][i];
+    r.actor.root.position.set(i===2?0:i?1:-1,0,i===2?1:0);
+}
+for(let i=0;i<32;i++)social.plan(party,.08,true);
+assert.equal(social.partner(party[0]),party[2]);
+const head=party[0].actor.root.getObjectByName("Head"),before=head.quaternion.clone();
+for(let i=0;i<49;i++){
+    social.plan(party,.08,true);
+    for(const p of party)social.animate(p.actor.root,p.id,i*.08,0,0,p);
+    assert.ok(Number.isFinite(head.quaternion.w));
+    social.restore();
+    assert.ok(head.quaternion.equals(before));
+}
+social.plan(party,.08,false);
+assert.equal(social.partner(party[0]),null);
+for(let i=0;i<3;i++){
+    for(const p of party)social.animate(p.actor.root,p.id,1,1,0,p,true);
+    assert.equal(outside.children.filter(o=>o.name.includes("雨伞")&&o.visible).length,2);
+    social.restore();
+    assert.equal(outside.children.filter(o=>o.name.includes("雨伞")&&o.visible).length,0);
+}
+console.log("Conversation clearance, interruption, bone reset and reusable rain covers passed.");
