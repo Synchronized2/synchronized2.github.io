@@ -109,6 +109,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         for(const prop of gear)prop.g.visible=false;
         alight();
         scatter(slot.x,slot.z,facing);
+        root.rotation.y=facing;
         platformGroup.arrange(friends,slot,facing,true);
         return true;
     }
@@ -143,7 +144,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 const q=platform(next);
                 if(!q||!unload(next,q)){bus.wait=1;continue;}
                 notice("到达"+next.name+"，全家下车啦！");
-                if(q.x<93)exit?.(true);
+                if(q.x<93)exit?.(true,next);
                 return;
             }
         }
@@ -623,7 +624,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(!active||!get("panel").hidden)return;
         if(stop){
             if(bus){notice("下一站停稳后，全家自动下车。");return;}
-            alight();phase="foot";if(root.position.x<93)exit?.(true);
+            const stopHere=stop;alight();phase="foot";if(root.position.x<93)exit?.(true,stopHere);
         }
         else if(footpath.goal)footpath.stop();
         else if(phase==="drive")disembark();

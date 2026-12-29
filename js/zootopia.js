@@ -190,7 +190,14 @@ async function begin() {
     // The normal trailing formation would put the youngest below the controls.
     const spectators=createFormation(pavementClear,walkHeight,undefined,
         [[-1.01,-.075],[1.94,-.075],[.93,.09]]);
-    const currentFormation=()=>watchingStreet?spectators:formation;
+    let kerb=null;
+    function currentFormation(){
+        if(kerb){
+            if(mode==="walk"&&!room&&!watchingStreet&&player.position.distanceToSquared(kerb.anchor)<.16)return kerb.group;
+            kerb=null;
+        }
+        return watchingStreet?spectators:formation;
+    }
     let mode = "intro";
     let drag = null;
     let wideOverview = false;
@@ -668,7 +675,7 @@ async function begin() {
         clearInput();openPanel(null);
         notice("准备出发…",5);
         try{
-            const {openVisit}=await import("./zootopia-workshops.js?v=4");
+            const {openVisit}=await import("./zootopia-workshops.js?v=5");
             if(mode!=="walk"||room||treehouse?.active)return;
             const guests=[{id:"boy",actor:world.player},...followedResidents()];
             const outing=await openVisit(id,guests,visitUI);
@@ -698,7 +705,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=16");
+    const warmTravel=()=>import("./zootopia-trip.js?v=17");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -727,7 +734,7 @@ async function begin() {
         if(wildlife)wildlife(visible,dt,p,mode==="trip"&&trip.phase==="drive",trip);
     }
     const tripView=()=>{ clearInput();cameraYaw=0;tilt=.33;zoom=1; };
-    function returnFromTrip(here=false) {
+    function returnFromTrip(here=false,stop=null) {
         trip.leave(here);boardingTransition();
         world.outside.visible=true;
         walkYaw=player.rotation.y;
@@ -742,7 +749,16 @@ async function begin() {
             cameraYaw=Math.atan2(player.position.x-p.x,player.position.z-p.z);
             tilt=.54;
         }
+        // The road planner and walking planner own separate follower slots.
+        // Preserve the platform constraint across the handoff until the boy moves.
+        kerb=null;
+        if(stop){
+            const safe=(x,z)=>stop.sign*(z-stop.z)>.13&&pavementClear(x,z);
+            kerb={anchor:player.position.clone(),group:createFormation(safe,walkHeight,[],
+                [[-.99,-.08],[1.92,-.08],[.93,-.04]])};
+        }
         regroup();resize();updateCamera(1,true);updateInterface();
+        if(stop){notice("已到"+stop.name+"站，全家都下车啦。");return;}
         notice(here?"已回到步行模式，点「家庭汽车」继续开车。":"回到小镇啦！");
     }
     async function enterTrip(id) {

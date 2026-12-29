@@ -255,7 +255,10 @@ function room(id,scene){
             box(base,teal,x,y,-3.397,.121,.081,.017);drum(base,ivory,x,y,-3.54,.144,.407);drum(base,paint[j],x,y+.222,-3.54,.152,.063);
         }
         for(let j=0;j<2;j++)box(base,red,0,2.91,-4.28,j?.22:.86,j?.86:.22,.11);
-        for(const s of [-1,1])box(extra,pink,.55,1.535,-2.055,.43,.138,.056).rotation.z=.7*s;
+        for(const s of [-1,1]){
+            ball(extra,ivory,s*.047,1.428,-2.104,.082,.124,.039).rotation.z=-.631*s;
+            ball(extra,red,s*.046,1.428,-2.077,.062,.098,.023).rotation.z=-.631*s;
+        }
         for(let i=0;i<2;i++)ball(display,red,i*.13-.34,1.66,-1.986,.097,.159,.067).rotation.z=(i?-.47:.47);
     }else{
         const fire=id==="fire";
