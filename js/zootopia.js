@@ -2875,8 +2875,11 @@ async function begin() {
             prepareParade().catch(()=>{});
         streetTick(rideDt);
         if (mode === "walk") {
-            const moveX = horizontal || (moments.hidden?stick.horizontal:0);
-            const moveZ = forward || (moments.hidden?stick.forward:0);
+            // A moving target can drag the rear pair onto the bridge before
+            // either hand is connected. Retain live input while assembling.
+            const gathering=bond.current?.pair&&!bond.current.locked;
+            const moveX = gathering?0:horizontal || (moments.hidden?stick.horizontal:0);
+            const moveZ = gathering?0:forward || (moments.hidden?stick.forward:0);
             if(castlePortrait && (moveX||moveZ||jump.progress<1))orientCamera("castle");
             if(watchingStreet&&(moveX||moveZ||jump.progress<1))watchingStreet=false;
             if(moveX||moveZ){
