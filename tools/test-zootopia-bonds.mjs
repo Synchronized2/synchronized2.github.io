@@ -109,3 +109,19 @@ for(let i=0;i<3;i++){
     assert.equal(outside.children.filter(o=>o.name.includes("雨伞")&&o.visible).length,0);
 }
 console.log("Conversation clearance, interruption, bone reset and reusable rain covers passed.");
+
+const {rainwear}=await import("../js/zootopia-rainwear.js");
+const dress=rainwear();
+for(let i=0;i<4;i++){
+    dress(true,player,party);
+    const pieces=[];
+    outside.traverse(o=>{if(/雨[帽衣]$/.test(o.name))pieces.push(o);});
+    assert.equal(pieces.length,4);
+    for(const m of pieces){
+        assert.ok(m.visible&&["Head","Spine"].includes(m.parent.name));
+        assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+    }
+    dress(false,player,party);
+    assert.ok(pieces.every(m=>!m.visible));
+}
+console.log("Both children's hoods and coats reuse four meshes and reset indoors.");

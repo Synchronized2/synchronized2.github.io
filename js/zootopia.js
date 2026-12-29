@@ -1,3 +1,4 @@
+import {rainwear} from "./zootopia-rainwear.js?v=1";
 import {company} from "./zootopia-company.js?v=1";
 import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
@@ -260,6 +261,7 @@ async function begin() {
         messageUntil = activeNow() + seconds;
     }
     const together=get("together"),moments=get("moments"),invite=get("invite");
+    const dress=rainwear();
     const social=company(player,walkHeight,pavementClear);
     const bond=familyTime({world,player,clear:(x,z)=>pavementClear(x,z)&&!stumpAt(x,z),height:walkHeight,notice});
     let sisterWalk=0,carrier=0;
@@ -290,7 +292,7 @@ async function begin() {
         if(mode!=="walk"||room||treehouse?.active||jump.progress<1||player.position.y>.62)return;
         const person=world.residents.find(r=>r.id===id);
         if(!person)return;
-        clearInput();
+        clearInput(kind==="hand");
         watchingStreet=waiting=castlePortrait=false;
         const needed=[person];
         if(kind==="carry")needed.push(world.residents.find(r=>r.id==="sister"));
@@ -307,12 +309,16 @@ async function begin() {
             boardingTransition();
         }
         get("status").hidden=true;
+        if(kind==="hand"){
+            bond.current.deadline=performance.now()+6000;
+            notice("拖动摇杆一起走，点「松开手」就能分开。",3);
+        }
         updateMoments();
     }
     together.onclick=()=>{
         if(bond.current){bond.release();updateMoments();return;}
         if(!moments.hidden){closeMoments();return;}
-        clearInput();pickBuddy(followedResidents().find(r=>r.id===chosen)?.id||followedResidents()[0]?.id||world.residents[0].id);
+        clearInput(true);pickBuddy(followedResidents().find(r=>r.id===chosen)?.id||followedResidents()[0]?.id||world.residents[0].id);
         moments.hidden=false;together.setAttribute("aria-expanded","true");
     };
     moments.onclick=e=>{
@@ -409,14 +415,14 @@ async function begin() {
         for (const key of touchKeys.values()) if (key === command) return true;
         return false;
     }
-    function clearInput() {
+    function clearInput(keepStick=false) {
         endMoment();
         route.stop();
         if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
         drag = null;
         playerKeys.clear();
         touchKeys.clear();
-        releaseStick();
+        if(keepStick!==true)releaseStick();
     }
     function followedResidents() {
         return world.residents.filter(resident => followers.has(resident) && !resident.pendingRest);
@@ -2747,8 +2753,24 @@ async function begin() {
         }
     }
     function frame(now) {
+        const hand=bond.current?.kind==="hand";
+        try {
+            if(hand&&!bond.current.locked&&now>bond.current.deadline){
+                endMoment();notice("没有牵到手，换个空一点的地方吧。");
+            }
+            advanceFrame(now);
+        } catch(error) {
+            if(!hand)throw error;
+            console.error("牵手中断",error);
+            clearInput();updateMoments();
+            notice("已松手，可以继续走动。");
+            schedule();
+        }
+    }
+    function advanceFrame(now) {
         social.restore();
         bond.restore();
+        if(treehouse?.active||wildlife?.ui?.selected)dress(false,player,world.residents);
         const frameTime = Math.max(0, (now - clock) * .001);
         // A menu owns input. Freeze both the ride and the GPU until it closes.
         if (!mapPanel.hidden || !guide.hidden) {
@@ -2776,6 +2798,7 @@ async function begin() {
             frameRequested = requestAnimationFrame(frame);
             return;
         }
+        dress(mode==="walk"&&!room&&!visit&&seasonEffects.index===1,player,world.residents);
         activeTime += frameTime;
         elapsed += dt;
         // Timed rides and returns are not walk physics. Catch up after a
@@ -2849,8 +2872,8 @@ async function begin() {
             prepareParade().catch(()=>{});
         streetTick(rideDt);
         if (mode === "walk") {
-            const moveX = horizontal || stick.horizontal;
-            const moveZ = forward || stick.forward;
+            const moveX = horizontal || (moments.hidden?stick.horizontal:0);
+            const moveZ = forward || (moments.hidden?stick.forward:0);
             if(castlePortrait && (moveX||moveZ||jump.progress<1))orientCamera("castle");
             if(watchingStreet&&(moveX||moveZ||jump.progress<1))watchingStreet=false;
             if(moveX||moveZ){
@@ -2999,7 +3022,7 @@ async function begin() {
             const freeWalk=mode==="walk"&&!bond.current&&!watchingStreet&&!castlePortrait&&!perch&&jump.progress===1;
             if(!party.some(r=>r.id==="sister")||bond.current?.kind==="carry"||bond.current?.kind==="rest")sisterWalk=0;
             else if(sway>.28)sisterWalk+=dt;
-            const rain=freeWalk&&seasonEffects.index===1;
+            const rain=(freeWalk||bond.current?.kind==="hand")&&seasonEffects.index===1;
             social.plan(party,dt,!rain&&freeWalk&&sway<.08&&!route.goal&&moments.hidden&&!offer);
             if(freeWalk)social.animate(player,"boy",elapsed,sway,turning);
             if(bond.current)bond.move(dt,walkYaw,party);
@@ -3042,7 +3065,7 @@ async function begin() {
                     resident.stride=T.MathUtils.damp(resident.stride||0,moved?Math.max(.41,pace):0,14,dt);
                     resident.actor.animate(elapsed,dt,resident.stride,false,0,null,0,
                         (watching||sight&&!friend&&!interest)&&!moved?{outing:true,still:true,look:.07*Math.sin(elapsed+i)}:"walk");
-                    if(freeWalk&&(!sight||friend||interest))social.animate(actor,resident.id,elapsed,resident.stride,
+                    if((freeWalk||rain)&&(!sight||friend||interest))social.animate(actor,resident.id,elapsed,resident.stride,
                         T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-.86,.86),resident,rain);
                     continue;
                 }
