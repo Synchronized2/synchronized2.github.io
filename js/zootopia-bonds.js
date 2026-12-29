@@ -100,7 +100,7 @@ function interactPose(kind,boy,other,side,t,w){
         boy.head.rotateZ(side*.113*w);
     }
     const start=pos(ua.arm),end=pos(ub.arm);
-    const fraction=small?.609:other.id==="father"?.398:.437;
+    const fraction=boy.id==="sister"?.332:small?.609:other.id==="father"?.398:.437;
     const meet=start.lerp(end,fraction);
     if(holding){
         meet.y-=small?.036:.014;
@@ -223,7 +223,7 @@ export function familyTime({world,player,clear,height,notice}){
         }
         return null;
     }
-    function start(kind,person,party,yaw,cam){
+    function start(kind,person,party,yaw,cam,paired=false){
         stop();
         const boy=get(player,"boy"),other=get(person.actor.root,person.id);
         const child=kind==="carry"?party.find(r=>r.id==="sister"):null;
@@ -246,6 +246,12 @@ export function familyTime({world,player,clear,height,notice}){
         }
         action={kind,person,child,girl,boy,other,people,side:sign,yaw,cam,t:0,age:0,locked:false,
             home:child?.actor.root.position.clone(),release:false};
+        if(kind==="hand"&&paired){
+            const mom=party.find(r=>r.id==="mother"),sis=party.find(r=>r.id==="sister");
+            if(person.id!=="father"||!mom||!sis){stop();return false;}
+            action.pair={mom,sis,mother:get(mom.actor.root,mom.id),little:get(sis.actor.root,sis.id),
+                tuck:0,momSpeed:0,sisSpeed:0};
+        }
         if(kind==="rest")action.benchCenter=bench.position;
         return true;
     }
@@ -260,7 +266,7 @@ export function familyTime({world,player,clear,height,notice}){
         stop();notice("这边有点挤，找块空地再一起玩吧。");
     }
     // Approach around the leader, without walking through their centre.
-    function seek(body,dest,face,leader,dt){
+    function seek(body,dest,face,leader,dt,avoid){
         const p=body.position,d=gap(p,dest);
         const turn=angle(face-body.rotation.y);
         body.rotation.y+=turn*(1-Math.exp(-dt*13));
@@ -269,14 +275,51 @@ export function familyTime({world,player,clear,height,notice}){
         const before=gap(p,leader);
         for(const dev of [0,.71,-.71,1.31,-1.31,1.69,-1.69]){
             const next=point(p,a+dev,0,0,step);
+            if(avoid?.some(q=>gap(next,q)<min(.405,gap(p,q)-.001)))continue;
             if(gap(next,leader)<min(.51,gap(dest,leader)-.018,before-.005)||!line(p,next))continue;
             p.set(next.x,height(next.x,next.z),next.z);break;
         }
         return gap(p,dest)<.025;
     }
+    // Children on the inside. Fold the second row behind the first on narrow
+    // paths, preserving the hand span instead of stretching either arm.
+    function secondRow(s,dt,locked){
+        const row=s.pair,p=player.position,side=s.side;
+        const m=row.mother.body,g=row.little.body;
+        const oldM=m.position.clone(),oldG=g.position.clone();
+        const goal=t=>{
+            const x=-side*(.65-.69*t),z=-.32-.74*t;
+            const child=point(p,s.yaw,x,0,z),adult=point(p,s.yaw,x-side*.46,0,z);
+            if(!line(p,child)||!line(p,adult)||!line(child,adult))return null;
+            child.y=height(child.x,child.z);adult.y=height(adult.x,adult.z);
+            return {child,adult};
+        };
+        row.hold=max(0,(row.hold||0)-dt);
+        const extend=row.hold?row.tuck:max(0,row.tuck-dt*1.6);
+        let t=extend,next=goal(t);
+        while(!next&&t<1){t=min(1,t+.2);next=goal(t);}
+        if(!next)return false;
+        if(t>extend)row.hold=.4;
+        row.tuck=t;
+        const {adult,child}=next;
+        if(locked){
+            if(gap(oldM,adult)>.85||gap(oldG,child)>.85||!line(oldM,adult)||!line(oldG,child))return false;
+            m.position.copy(adult);g.position.copy(child);
+            m.rotation.y=g.rotation.y=s.yaw;
+        }else{
+            const a=seek(m,adult,s.yaw,p,dt,[g.position,s.other.body.position]);
+            const b=seek(g,child,s.yaw,p,dt,[m.position,s.other.body.position]);
+            s.locked=s.locked&&a&&b&&abs(angle(m.rotation.y-s.yaw))<.14&&abs(angle(g.rotation.y-s.yaw))<.14;
+        }
+        row.momSpeed=gap(oldM,m.position)/dt;
+        row.sisSpeed=gap(oldG,g.position)/dt;
+        return true;
+    }
     function move(dt,yaw,party){
         if(!action)return;
         const s=action,{kind,other,person,girl,child,side}=s;
+        const locked=s.locked;
+        if(s.pair&&(!party.includes(s.pair.mom)||!party.includes(s.pair.sis)))return stop();
         s.yaw=yaw;s.age+=dt;
         if(!party.includes(person)||child&&!party.includes(child))return stop();
         const p=player.position;
@@ -312,11 +355,12 @@ export function familyTime({world,player,clear,height,notice}){
             if(gap(q,target)>.85||!line(q,target))return cancel();
             b.position.copy(target);b.position.y=height(q.x,q.z);b.rotation.y=yaw;
         }else if(!s.locked||carry){
-            const arrived=seek(b,target,face,p,dt);
+            const arrived=seek(b,target,face,p,dt,s.pair?[s.pair.mother.body.position,s.pair.little.body.position]:null);
             if(carry&&s.locked&&gap(q,p)>2.7)return cancel();
             if(!s.locked&&arrived&&abs(angle(b.rotation.y-face))<.13)s.locked=true;
         }
         s.speed=gap(old,q)/dt;
+        if(s.pair&&!secondRow(s,dt,locked))return cancel();
         if(carry){
             const stand=point(q,b.rotation.y,-side*.046,0,.435);
             if(!line(q,stand)){
@@ -347,6 +391,7 @@ export function familyTime({world,player,clear,height,notice}){
         if(kind==="rest")return;
         posed.push(boy,other);
         if(girl)posed.push(girl);
+        if(s.pair)posed.push(s.pair.little,s.pair.mother);
         for(const r of posed)r.save();
         if(kind==="carry"){
             const u=s.release?1.4-s.down:t;
@@ -357,6 +402,13 @@ export function familyTime({world,player,clear,height,notice}){
             const duration=kind==="hug"?2.66:1.91;
             const w=ease(t/.47)*(kind==="hand"?1:ease((duration-t)/.45));
             interactPose(kind,boy,other,side,t,w);
+            if(s.pair){
+                const {mother,little}=s.pair;
+                bend(mother,.095*w,.045*w);
+                mother.spine.rotateZ(-side*.09*w);
+                mother.head.rotateZ(side*.07*w);
+                interactPose("hand",little,mother,-side,t,w);
+            }
         }
     }
     return {start,move,pose,restore,stop,release,get current(){return action;}};

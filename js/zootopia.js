@@ -1,8 +1,8 @@
 import {rainwear} from "./zootopia-rainwear.js?v=1";
-import {company} from "./zootopia-company.js?v=1";
+import {company} from "./zootopia-company.js?v=2";
 import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
-import {familyTime} from "./zootopia-bonds.js?v=3";
+import {familyTime} from "./zootopia-bonds.js?v=4";
 import {seatBody,footboard} from "./zootopia-seats.js?v=1";
 import {treeClear} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
@@ -10,12 +10,12 @@ import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
 import { createFormation, sail } from "./zootopia-party.js?v=5";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=3";
-import { createTreehouse } from "./zootopia-home.js?v=9";
+import { createTreehouse } from "./zootopia-home.js?v=10";
 import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=15";
 import { createFishing } from "./zootopia-lake.js?v=5";
-import { createDive } from "./zootopia-dive.js?v=5";
+import { createDive } from "./zootopia-dive.js?v=6";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=43";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=44";
 import { airfield, createFlight } from "./zootopia-flight.js?v=8";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=5";
@@ -284,6 +284,7 @@ async function begin() {
             el.disabled=!world.residents.some(r=>r.id===el.dataset.buddy);
         }
         const who=world.residents.find(r=>r.id===id);
+        moments.querySelector('[data-bond="hand"]').textContent=followers.size===3?"全家牵手":"牵手散步";
         const carry=moments.querySelector('[data-bond="carry"]');
         carry.hidden=id==="sister"||!world.residents.some(r=>r.id==="sister");
         carry.textContent=(who?.name||"")+"抱妹妹";
@@ -301,7 +302,9 @@ async function begin() {
         const party=followedResidents();
         if(party.some(r=>r.actor.root.position.distanceTo(player.position)>3.45))regroup();
         social.reset();
-        if(!bond.start(kind,person,party,walkYaw,cameraYaw)){
+        const paired=kind==="hand"&&party.length===3;
+        const partner=paired?party.find(p=>p.id==="father"):person;
+        if(!partner||!bond.start(kind,partner,party,walkYaw,cameraYaw,paired)){
             notice("找一块平坦的空地，一起玩吧。");return;
         }
         if(kind==="rest"){
@@ -311,7 +314,7 @@ async function begin() {
         get("status").hidden=true;
         if(kind==="hand"){
             bond.current.deadline=performance.now()+6000;
-            notice("拖动摇杆一起走，点「松开手」就能分开。",3);
+            notice(paired?"爸爸牵六一，妈妈牵妹妹，一起走吧！":"拖动摇杆一起走，点「松开手」就能分开。",3);
         }
         updateMoments();
     }
@@ -2423,7 +2426,7 @@ async function begin() {
                 for(const member of followers){
                     const p=member.actor.root.position;
                     if(p.distanceTo(anchor)>3.8)continue;
-                    const weight=moment?.person===member?2:1;
+                    const weight=!moment?.pair&&moment?.person===member?2:1;
                     dx+=(p.x-anchor.x)*weight;dz+=(p.z-anchor.z)*weight;count+=weight;
                 }
             }
@@ -2745,7 +2748,7 @@ async function begin() {
         for (const r of world.residents) {
             const root = r.actor.root;
             if (mode==="tower" && outing.guests.includes(r)) {root.visible=!passenger;continue;}
-            if (r.attached || household.active && outing.guests.includes(r)) {root.visible=true;continue}
+            if (mode==="walk"&&followers.has(r) || r.attached || household.active && outing.guests.includes(r)) {root.visible=true;continue}
             rigBounds.radius = r.targetHeight*.7;
             rigBounds.center.copy(root.position);
             rigBounds.center.y += r.targetHeight*.5;
@@ -3011,7 +3014,7 @@ async function begin() {
         }
         if (!room) {
             const party = mode === "walk" ? followedResidents() : [];
-            if (party.length) {
+            if (party.length&&!bond.current?.pair) {
                 // Moving crowds can change a stationary group’s clearance.
                 const p=player.position,members=party.map(r=>r.id).join();
                 if(members!==layoutMembers||p.x!==layoutX||p.z!==layoutZ||layoutYaw!==walkYaw||elapsed-lastLayout>.12){
@@ -3043,9 +3046,10 @@ async function begin() {
                     resident.returning = false;
                     resident.followState = "following";
                     const s=bond.current;
-                    if(s&&(s.kind==="rest"||s.person===resident||s.child===resident)){
+                    if(s&&(s.pair||s.kind==="rest"||s.person===resident||s.child===resident)){
                         const rest=s.kind==="rest",carried=s.child===resident&&s.lifting;
-                        const pace=rest||carried?0:s.person===resident?Math.min(1.2,s.speed/4.1):.58;
+                        const speed=s.person===resident?s.speed:s.pair?(resident===s.pair.mom?s.pair.momSpeed:s.pair.sisSpeed):2.38;
+                        const pace=rest||carried?0:Math.min(1.35,speed/4.1);
                         resident.actor.animate(elapsed+i*.18,dt,pace,rest,0,null,0,rest?{outing:true,look:.27*Math.sin(elapsed+i)}:"walk");
                         continue;
                     }
@@ -3159,7 +3163,14 @@ async function begin() {
         world.water.uniforms.skyLight.value.copy(sun.color);
         world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
         world.water.uniforms.night.value = sky.night;
-        if(bond.current)bond.pose();
+        if(bond.current){
+            bond.pose();
+            const s=bond.current;
+            if(s.locked&&s.pair&&seasonEffects.index===1){
+                social.holdCover(s.other,s.person,s.side);
+                social.holdCover(s.pair.mother,s.pair.mom,-s.side);
+            }
+        }
         if (mode === "fishing") fishing.update(frameTime, activeTime);
         finishFrame(dt);
     }

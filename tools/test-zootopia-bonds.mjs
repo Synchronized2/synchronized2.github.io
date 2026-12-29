@@ -125,3 +125,75 @@ for(let i=0;i<4;i++){
     assert.ok(pieces.every(m=>!m.visible));
 }
 console.log("Both children's hoods and coats reuse four meshes and reset indoors.");
+
+blocked=false;
+for(const side of [-1,1]){
+    lineup.forEach(({actor:{root}},i)=>{
+        root.position.set([0,side*.91,-side*.91,0][i],0,[0,-.88,-.88,-1.84][i]);root.rotation.set(0,0,0);
+    });
+    assert.ok(bond.start("hand",party[0],party,0,0,true));
+    let worst=0,count=0;
+    for(let i=0;i<180;i++){
+        bond.restore();
+        const yaw=Math.max(0,i-60)*.048;
+        player.rotation.y=yaw;
+        if(i>60){player.position.x+=Math.sin(yaw)*.054;player.position.z+=Math.cos(yaw)*.054;}
+        bond.move(1/45,yaw,party);
+        for(const r of lineup)r.actor.animate(i/45,1/45,i>60?.65:0,false,0,null,"walk");
+        bond.pose();
+        const s=bond.current;
+        assert.ok(s);
+        if(s.t<.6)continue;
+        count++;
+        worst=Math.max(worst,palm(s.pair.little,-side).distanceTo(palm(s.pair.mother,side)));
+    }
+    console.log("second pair",side,count,worst);
+    assert.ok(count>100&&worst<.035);
+    bond.release();
+    assert.equal(bond.current,null);
+}
+
+const {keepBuildingsOutsideCamera}=await import("../js/zootopia-world.js");
+const focus=new T.Vector3(-16,1.2,5);
+let lastX;
+for(let i=0;i<90;i++){
+    const eye=new T.Vector3(-16+(i%2?.012:-.012),2,0);
+    keepBuildingsOutsideCamera(focus,eye);
+    assert.ok(Math.abs(eye.x+16)>1);
+    if(i)assert.ok(Math.abs(eye.x-lastX)<.1);
+    lastX=eye.x;
+}
+const {createHousehold}=await import("../js/zootopia-household.js");
+const indoor=createHousehold({scene:new T.Group(),residents:party,player:player.position});
+indoor.add(party[0],[.365,1]);
+const body=indoor.guests.get("father").body;
+const cam={position:new T.Vector3(0,1,0)},target=new T.Vector3(0,1,2);
+for(let i=0;i<90;i++){
+    body.position.x=i%2?.395:.365;
+    indoor.unobstruct(cam,target,true,1/60);
+    assert.equal(body.visible,false);
+}
+body.position.x=.62;
+for(let i=0;i<12;i++)indoor.unobstruct(cam,target,true,1/60);
+assert.ok(body.visible);
+indoor.restore();
+console.log("90 camera-side crossings and 90 indoor occlusion crossings stable.");
+
+let narrow=false;
+const lane=familyTime({player,world:{outside},clear:(x,z)=>z<3||z>6||x<.59,height:()=>0,notice(){}});
+lineup.forEach(({actor:{root}},i)=>{
+    root.position.set([0,-.91,.91,0][i],0,[0,-.88,-.88,-1.84][i]);
+    root.rotation.set(0,0,0);
+});
+lane.start("hand",party[0],party,0,0,true);
+for(let i=0;i<140;i++){
+    if(i>=30)player.position.z+=.1;
+    narrow=player.position.z>4.2&&player.position.z<6;
+    lane.move(.04,0,party);
+    assert.ok(lane.current);
+    if(narrow)assert.ok(lane.current.pair.mother.body.position.x<.59);
+}
+assert.equal(lane.current.pair.tuck,0);
+lane.move(.04,0,party.slice(0,2));
+assert.equal(lane.current,null);
+console.log("Narrow approach, return to full width and party change passed.");

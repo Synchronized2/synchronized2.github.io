@@ -5,7 +5,21 @@ const pulse=(t,d)=>T.MathUtils.smoothstep(t,0,.48)*T.MathUtils.smoothstep(d-t,0,
 export function company(player,height,clear){
     const cache=new WeakMap(),active=[],footPos=new T.Vector3(),orientation=new T.Quaternion();
     let pair=null,idle=0,index=0;
+    const held=[];
+    function holdCover(r,person,side){
+        const body=r.body,a=body.rotation.y;
+        const stick=r.limbs[side>0?1:0].arm.getWorldPosition(new T.Vector3());
+        stick.x+=sin(a)*.24;stick.z+=cos(a)*.24;stick.y-=.16;
+        if(!cache.has(body))cache.set(body,rig(body,r.id));
+        const cover=cache.get(body).cover??=rainCover(body.parent,r.id);
+        cover.visible=true;held.push(cover);
+        cover.position.copy(stick);
+        cover.position.y=body.position.y+person.targetHeight+.125;
+        reach(r,side,stick,1);
+    }
     function restore(){
+        for(const cover of held)cover.visible=false;
+        held.length=0;
         for(const r of active){r.restore();if(r.cover)r.cover.visible=false;}
         active.length=0;
     }
@@ -51,13 +65,7 @@ export function company(player,height,clear){
         r.head.rotateY(.32*turn+.085*sin(phase*.54)*(1-Math.min(1,pace)));
         r.head.rotateX(-.066*run);
         if(rain&&person&&id!=="sister"){
-            const a=body.rotation.y,side=id==="father"?1:-1;
-            const stick=r.limbs[side>0?1:0].arm.getWorldPosition(new T.Vector3());
-            stick.x+=sin(a)*.24;stick.z+=cos(a)*.24;stick.y-=.16;
-            const cover=r.cover??=rainCover(body.parent,id);
-            cover.visible=true;
-            cover.position.copy(stick);cover.position.y=body.position.y+person.targetHeight+.125;
-            reach(r,side,stick,1);
+            holdCover(r,person,id==="father"?1:-1);
         }else if(other){
             const t=pair.t,w=pulse(t,4.6),child=id==="sister",low=other.id==="sister";
             const reply=person===pair.a?t-.52:t-2.1;
@@ -88,7 +96,7 @@ export function company(player,height,clear){
             l.foot.quaternion.copy(l.foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation));
         }
     }
-    return {plan,partner,animate,restore,reset};
+    return {plan,partner,animate,restore,reset,holdCover};
 }
 
 // Two pooled parasols, attached to the outdoor scene rather than the skeleton.

@@ -139,6 +139,9 @@ export function keepBuildingsOutsideCamera(aim, eye) {
     keepHangarOutsideCamera(aim, eye);
 }
 
+// Keep the previous shoulder when the boom is nearly radial. Without a
+// dead band, sub-centimetre movement can flip the camera by 3.16 metres.
+const cameraShoulder=new WeakMap();
 function avoidCylinder(aim, eye, center, radius) {
     const dx = eye.x - aim.x;
     const dz = eye.z - aim.z;
@@ -156,7 +159,10 @@ function avoidCylinder(aim, eye, center, radius) {
         eye.lerp(aim, 1 - safe);
     } else {
         const radial = Math.hypot(ox, oz);
-        const tangent = dz * ox - dx * oz >= 0 ? 1.58 : -1.58;
+        const offset=(dz*ox-dx*oz)/Math.sqrt(a);
+        const previous=cameraShoulder.get(center);
+        const tangent=previous&&Math.abs(offset)<.24?previous:offset>=0?1.58:-1.58;
+        cameraShoulder.set(center,tangent);
         eye.set(aim.x - tangent * oz / radial, Math.max(eye.y, aim.y + .68), aim.z + tangent * ox / radial);
     }
 }

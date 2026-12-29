@@ -468,6 +468,7 @@ export function createDive(player,play,quality={}) {
         }
         return pace;
     }
+    let closeUp=false;
     function cameraPose(camera,yaw,tilt,zoom,first) {
         player.visible=!first;
         const pitch=tilt-(first?.41:.12);
@@ -490,7 +491,8 @@ export function createDive(player,play,quality={}) {
                 camera.position.copy(candidate);
             }
             camera.position.y=clamp(camera.position.y,.56,level-.18);
-            if (camera.position.distanceTo(look)<1.12) {
+            closeUp=camera.position.distanceTo(look)<(closeUp?1.52:1.12);
+            if(closeUp){
                 player.visible=false;
                 camera.position.copy(pos);
                 look.copy(pos).addScaledVector(offset,-4);
@@ -501,7 +503,7 @@ export function createDive(player,play,quality={}) {
         for (const b of buddies) {
             delta.subVectors(b.frame.position,camera.position);
             const t=clamp(delta.dot(ray)/Math.max(.001,ray.lengthSq()),0,1);
-            b.r.actor.root.visible=delta.addScaledVector(ray,-t).lengthSq()>.54;
+            b.r.actor.root.visible=delta.addScaledVector(ray,-t).lengthSq()>(b.r.actor.root.visible?.54:.79);
         }
         camera.lookAt(look);
     }
@@ -528,6 +530,7 @@ export function createDive(player,play,quality={}) {
                 b.r.actor.root.visible=true;
                 b.r.actor.root.removeFromParent();
             }
+            closeUp=false;
             buddies.length=0;
         },
         get depth(){return (level-pos.y).toFixed(1);}

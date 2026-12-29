@@ -1,4 +1,4 @@
-import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=5";
+import { createDailyLife, createHousehold, restSpot, applyRest } from "./zootopia-household.js?v=6";
 // One renderer, one animation loop and one CharacterKit rig shared with the park.
 // Geometry lives in metres, with the northwest corner at (0, 0) and +Z south.
 export function createTreehouse(R, actor, exit, residents = [], tv = null, animals = ()=>null) {
@@ -643,7 +643,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
         keys = {},
         jx = 0,
         jy = 0,
-        arm = 0,
+        clearTime = 0, arm = 0,
         slip = 0,
         seat = false,
         watch = false,
@@ -708,7 +708,8 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
         indoor.lookAt(indoor.position.clone().sub(dir));
         indoor.updateMatrixWorld();
         // Move to the player's eyes in tight spots. Never change shared materials.
-        if (firstPerson || arm < (boy.visible ? 0.42 : 0.55)) {
+        clearTime=arm>.62?clearTime+dt:0;
+        if (firstPerson || arm<.42 || (!snap&&!boy.visible&&clearTime<.17)) {
             indoor.position.copy(eye);
             indoor.lookAt(eye.clone().sub(dir));
             indoor.updateMatrixWorld();
@@ -1418,7 +1419,7 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
         if (!inside) mapCamera();
         else if (sleep || familyView) restCamera();
         else camera(dt);
-        family.unobstruct(indoor, new V(P.x, 1.16, P.z), inside && !sleep && !familyView);
+        family.unobstruct(indoor, new V(P.x, 1.16, P.z), inside && !sleep && !familyView,dt);
 
         decide();
         R.render(S, inside ? indoor : C);

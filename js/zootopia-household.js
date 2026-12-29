@@ -407,21 +407,30 @@ export function createHousehold({ scene, residents, player, resting, route, vali
             );
         }
     }
-    function unobstruct(camera, focus, inside) {
+    function unobstruct(camera, focus, inside, dt=1/60) {
         const eye = camera.position;
         const dx = focus.x - eye.x, dz = focus.z - eye.z;
         const lengthSq = Math.max(0.0001, dx * dx + dz * dz);
-        for (const { body, resident, rest } of guests.values()) {
-            body.visible = true;
-            if (!inside || rest?.kind === "sleep") continue;
+        for (const g of guests.values()) {
+            const {body,resident,rest}=g;
+            if (!inside || rest?.kind === "sleep") {
+                g.clearTime=0;body.visible=true;continue;
+            }
             // Closest point on the camera boom to the vertical body axis.
             // Projecting the feet in 3D alone misses an adult's head.
             const x = body.position.x - eye.x, z = body.position.z - eye.z;
             const t = Math.max(0, Math.min(1, (x * dx + z * dz) / lengthSq));
             const height = eye.y + (focus.y - eye.y) * t - body.position.y;
             const radius = 0.32 + 0.12 * (1 - t);
-            if (Math.hypot(x - t * dx, z - t * dz) < radius && height > -0.08 && height < resident.targetHeight + 0.08)
-                body.visible = false;
+            // A swaying head on the edge of the sightline shouldn't toggle every frame.
+            const margin=body.visible?0:.085;
+            const blocked=Math.hypot(x-t*dx,z-t*dz)<radius+margin&&
+                height>-.08-margin&&height<resident.targetHeight+.08+margin;
+            if(blocked){g.clearTime=0;body.visible=false;}
+            else if(!body.visible){
+                g.clearTime=(g.clearTime||0)+dt;
+                if(g.clearTime>=.14)body.visible=true;
+            }
         }
     }
     function clearOfFamily(x,z) {
