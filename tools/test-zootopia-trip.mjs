@@ -426,3 +426,59 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     assert.ok(camera.position.y>5&&Math.abs(camera.position.z-linkZ)<2,"camera inside bridge trees");
     drive.leave();
 }
+
+// Use the live lane controller with a repeatable traffic pattern. Check the
+// simulated hulls even for vehicles outside the current camera range.
+{
+    const {streets,overlap}=await import("../js/zootopia-streets.js");
+    const {atPerson}=await import("../js/zootopia-traffic.js");
+    let seed=61;
+    const street=festival(outside);
+    const city=street.streets=streets(town,street,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296));
+    const {cars,lights,walkers,posts}=city;
+    const seen=new Set(),stops=new Set();
+    assert.ok(cars.length>=30&&walkers.length>=20);
+    const scout=walkers.at(-1);
+    let crossed=false;
+    for(let n=0;n<1800;n++){
+        city.tick(.05,[],null);
+        for(const q of lights){
+            assert.ok(q.ew!==2||q.ns!==2,"conflicting greens");
+            seen.add(q.ew);
+        }
+        if(Math.abs(scout.z-linkZ)<4.5){
+            assert.equal(lights[0].ew,0);
+            crossed=true;
+        }
+        for(let j=0;j<cars.length;j++){
+            const c=cars[j];
+            if(c.wait>0){assert.ok(c.bus&&c.v===0);stops.add(c);}
+            for(let k=0;k<j;k++)assert.ok(!overlap(c,cars[k]),"overlapping lanes");
+            for(const w of walkers)assert.ok(!atPerson(c,w,.39),"walker in traffic");
+            for(const s of posts)assert.ok(!atPerson(c,s,s.r),"vehicle clipped signal");
+        }
+    }
+    assert.ok(crossed&&stops.size&&seen.size===3);
+    city.paint({x:0,z:0});
+    assert.ok(cars.some(c=>!c.g.visible)&&walkers.some(w=>w.g.visible));
+    const drive=createTrip({scene:town,camera,townWalk:canWalk,height:walkHeight,parade:street,
+        world:{player:boy.actor,residents:family},notice(){},stamp(){},reset(){}});
+    boy.actor.root.position.set(-16,0,5.2);
+    assert.ok(drive.enter("garage",family));
+    let red=false;
+    for(const id of ["camp","home","range","tower"]){
+        drive.routeTo(id);
+        for(let n=0;n<640&&drive.auto;n++){
+            drive.tick(.23,0,0,0,.33,1);
+            if(element("zoo-place").textContent.includes(" · 0 km/h · 红灯停车"))red=true;
+            const h=drive.parkedHull();
+            for(const c of cars)assert.ok(!overlap(h,c),"traffic collision en route to "+id);
+            for(const w of walkers)assert.ok(!atPerson(h,w,.39),"pedestrian collision en route to "+id);
+        }
+        assert.equal(drive.phase,"foot","traffic stalled on "+id);
+        go();
+    }
+    assert.ok(red,"expected red light and restart");
+    drive.leave();
+    console.log("Town traffic: traffic lights, bus stops, pedestrians, culling and four family journeys passed.");
+}

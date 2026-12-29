@@ -173,7 +173,7 @@ async function begin() {
     }
 
     let parade, paradeLoad, paradeRetry=0, waiting=false, watchingStreet=false, familyCamera=false;
-    const pavementClear=(x,z)=>canWalk(x,z)&&!trip?.aroundCar(x,z)&&!parade?.blocked(x,z);
+    const pavementClear=(x,z)=>canWalk(x,z)&&!trip?.aroundCar(x,z)&&!parade?.blocked(x,z)&&!parade?.streets?.blocked(x,z);
     const formation = createFormation(pavementClear,walkHeight);
     // At the kerb, stand side by side with the two children between the adults.
     // The normal trailing formation would put the youngest below the controls.
@@ -528,7 +528,7 @@ async function begin() {
         openPanel(panel.hidden ? panel : null, trigger);
     }
     let trip, loadingTrip=false, preparing, wildlife;
-    const warmTravel=()=>import("./zootopia-trip.js?v=10");
+    const warmTravel=()=>import("./zootopia-trip.js?v=11");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -612,8 +612,9 @@ async function begin() {
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=import("./zootopia-festival.js?v=6").then(({festival})=>{
+        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=6"),import("./zootopia-streets.js?v=1")]).then(([{festival},{streets}])=>{
             parade=festival(world.outside);
+            parade.streets=streets(scene,parade);
             parade.route(trip?.parkedAt);
             parade.root.visible=true;
             return parade;
@@ -668,11 +669,19 @@ async function begin() {
         updateFieldOfView();updateCamera(1,true);updateInterface();
     }
     function streetTick(dt){
-        if(!parade||room)return;
+        if(!parade)return;
+        const town=parade.streets;
+        town.root.visible=!room&&world.outside.visible;
+        if(!town.root.visible)return;
         const p=player.position;
+        const walkers=mode==="walk"?[p,...world.residents.map(r=>r.actor.root.position)]:[];
+        const car=trip?.parkedHull();
+        town.focus(p);
+        const count=Math.ceil(dt/.05);
+        for(let i=0;i<count;i++)town.tick(dt/count,walkers,car);
+        town.paint(p);
         parade.root.visible=mode!=="walk"||Math.abs(p.x)<68&&Math.abs(p.z+19.5)<56;
         if(!parade.root.visible)return;
-        const walkers=mode==="walk"?[p,...world.residents.map(r=>r.actor.root.position)]:[];
         const step=watchingStreet&&!waiting?Math.min(.32,dt):dt;
         const q=parade.tick(step,walkers,pavementClear,trip?.parkedHull());
         if(q){
@@ -818,6 +827,7 @@ async function begin() {
         roomSeated = false;
         roomSeatReturn = null;
         world.outside.visible = false;
+        if(parade)parade.streets.root.visible=false;
         world.rooms[id].room.visible = true;
         const origin = world.rooms[id].room.position.x;
         player.position.set(origin, .045, 3.32);
@@ -1755,7 +1765,7 @@ async function begin() {
             const local = x - roomData.room.position.x;
             return castleClear(local,z) ? .045 : null;
         } : (x, z, height) => {
-            if(trip?.aroundCar(x,z)||parade?.blocked(x,z))return null;
+            if(trip?.aroundCar(x,z)||parade?.blocked(x,z)||parade?.streets?.blocked(x,z))return null;
             if (treeJump) {
                 if (!canWalk(x, z)) return null;
                 if (treeJump.clearedRail || height >= treeJump.startHeight + .91) return height;
