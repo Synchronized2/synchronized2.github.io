@@ -310,6 +310,7 @@ function indoor(id,scene,team,ui){
         ball(visor,c,0,.024,0,.242,.145,.218);drum(visor,c,0,-.008,0,.267,.046);
         for(let i=0;i<2;i++)box(visor,c===red?gold:red,0,.063,.212,i?.028:.109,i?.11:.028,.019);
     }
+    let framing=0;
     let goal=-1,selection=-1,step=-1,count=0,clock=0,since=0,spray=false;
     const target=new T.Vector3(),focus=new T.Vector3(),look=new T.Vector3(0,1,0),head=boy.getObjectByName("Head");
     const nozzle=group(scene),hose=group(scene),tools=[];
@@ -539,7 +540,28 @@ function indoor(id,scene,team,ui){
             }
             look.lerp(focus,1-Math.exp(-dt*7));
             const reach=d*cos(el);
-            camera.position.set(look.x+reach*sin(angle),look.y+d*sin(el),look.z+reach*cos(angle));
+            // Bias the idle camera towards the clearest sightline. Compare
+            // projected heads, not body origins, since heights differ. The
+            // first drag or movement hands the view back to the player.
+            let best=0;
+            if(!seated&&!pace&&goal<0&&abs(yaw)<.025&&team.length>1){
+                let lowest=Infinity;
+                for(const offset of [0,-.26,.26,-.49,.49]){
+                    if(abs(look.x+reach*sin(offset))>4.86)continue;
+                    let cost=.085*abs(offset)+.067*abs(offset-framing);
+                    for(let i=1;i<team.length;i++)for(let j=0;j<i;j++){
+                        const a=team[i],b=team[j],u=a.actor.root.position,v=b.actor.root.position;
+                        const dx=u.x-v.x,dz=u.z-v.z;
+                        const dy=(a.motion?.scale||1)-(b.motion?.scale||1);
+                        const across=dx*cos(offset)-dz*sin(offset);
+                        const up=dy*cos(el)-(dx*sin(offset)+dz*cos(offset))*sin(el);
+                        cost+=Math.max(0,.67-hypot(across,up*.81));
+                    }
+                    if(cost<lowest){lowest=cost;best=offset;}
+                }
+            }
+            framing=T.MathUtils.damp(framing,best,5,dt);
+            camera.position.set(look.x+reach*sin(angle+framing),look.y+d*sin(el),look.z+reach*cos(angle+framing));
             camera.position.x=clamp(camera.position.x,-4.887,4.887);
             camera.position.z=look.z+Math.sqrt(Math.max(0,reach*reach-(camera.position.x-look.x)**2));
             camera.lookAt(look);

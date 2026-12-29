@@ -668,7 +668,7 @@ async function begin() {
         clearInput();openPanel(null);
         notice("准备出发…",5);
         try{
-            const {openVisit}=await import("./zootopia-workshops.js?v=3");
+            const {openVisit}=await import("./zootopia-workshops.js?v=4");
             if(mode!=="walk"||room||treehouse?.active)return;
             const guests=[{id:"boy",actor:world.player},...followedResidents()];
             const outing=await openVisit(id,guests,visitUI);
@@ -2649,6 +2649,22 @@ async function begin() {
         }
     }
     const frustum = new T.Frustum(), viewProjection = new T.Matrix4(), rigBounds = new T.Sphere();
+    // Only shorten the ground camera while drawing. At two fog lengths
+    // less than 2% of the scenery remains visible. Restore the long lens
+    // before projecting labels, flying, entering a ride or testing a ray.
+    function renderTown() {
+        const ground = mode==="trip" && !trip.onRiver ||
+            mode==="walk" && !room && !castlePortrait && !watchingStreet;
+        if (!ground || level<2 || camera.position.y>15) {
+            renderer.render(scene,camera);
+            return;
+        }
+        const far=camera.far;
+        camera.far=Math.min(far,Math.max(46,2/scene.fog.density));
+        camera.updateProjectionMatrix();
+        try { renderer.render(scene,camera); }
+        finally { camera.far=far;camera.updateProjectionMatrix(); }
+    }
     function cullOutside() {
         if (mode === "dive" || room) return;
         // The intro camera looks across the tower from behind. Show the
@@ -2749,7 +2765,7 @@ async function begin() {
                         world.park.setRange(camera.position,level>=2?45:88);
                         if(trip.phase==="foot")cutDepth.value=camera.position.distanceTo(p)-.6;
                     }
-                    scene.fog.density=.016;
+                    scene.fog.density=level>=4?.034:level>=2?.024:.016;
                     seasonEffects.update(camera,elapsed,sky.night,!trip.onRiver&&p.x<112,renderer.getPixelRatio());
                     const light=preset();
                     sky.update(light,.19,elapsed,true,renderer.getPixelRatio());
@@ -2760,8 +2776,13 @@ async function begin() {
                     fill.intensity=light.ambient;sun.intensity=light.sun;
                     world.water.uniforms.time.value=elapsed;
                     animals(Math.min(.2,frameTime),p);
+                }else{
+                    // A town stop can disembark during trip.tick. Reapply the
+                    // walking visibility ranges before that very first draw.
+                    cullOutside();
+                    trip.outside(true,player.position,sky.night>.48);
                 }
-                renderer.render(scene,camera);
+                renderTown();
             }
             frameRequested=requestAnimationFrame(frame);
             return;
@@ -3093,7 +3114,7 @@ async function begin() {
             }
         }
         if (messageUntil && activeTime > messageUntil) { get("status").hidden = true; messageUntil = 0; }
-        renderer.render(mode === "dive" ? dive.scene : scene, camera);
+        if(mode==="dive")renderer.render(dive.scene,camera);else renderTown();
         frameRequested = requestAnimationFrame(frame);
     }
     function schedule() {
