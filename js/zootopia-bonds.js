@@ -47,7 +47,7 @@ function solve(a,b,c,target,pole,weight,extra=0){
     aim(b,pos(c).sub(elbow),reach.clone(),weight);
     if(extra)aim(c,new V(0,1,.23).applyQuaternion(c.getWorldQuaternion(new Q())),reach,weight);
 }
-const direction=(body,x,y,z)=>new V(x,y,z).applyQuaternion(body.quaternion);
+const direction=(body,x,y,z)=>new V(x,y,z).applyQuaternion(body.getWorldQuaternion(new Q()));
 function reach(r,sign,target,w,high=false){
     const {arm,elbow,hand}=r.limbs[sign>0?1:0];
     solve(arm,elbow,hand,target,direction(r.body,sign*.62,-1,high?-.22:-.62),w,palm[r.id]);
@@ -361,3 +361,4 @@ export function familyTime({world,player,clear,height,notice}){
     }
     return {start,move,pose,restore,stop,release,get current(){return action;}};
 }
+export {rig,reach,bend,solve};

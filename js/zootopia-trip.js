@@ -1,3 +1,4 @@
+import {controls as poseControls,span} from "./zootopia-action.js?v=1";
 import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?v=2";
 import {carHull,atPerson} from "./zootopia-traffic.js?v=2";
 import {east,aisle,home,towerBay,linkZ,crossing,highway,forestRoad,coast,townClear,treeClear,navigate} from "./zootopia-roads.js?v=2";
@@ -6,7 +7,7 @@ import {instanceParts} from "./zootopia-art.js?v=3";
 import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
 import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=6";
-import {surrey,signals,sightseeing,honk} from "./zootopia-transit.js?v=1";
+import {surrey,signals,sightseeing,honk} from "./zootopia-transit.js?v=2";
 const trails={...activities,...gates};
 const T=window.THREE;
 const {PI,sin,cos,hypot,abs}=Math;
@@ -156,9 +157,14 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             const brace=bus?sitting(r):0;
             r.actor.animate(t,.06,0,!!bus,0,null,0,bus?{outing:true,look:sin(t+i)*.28,brace}:"walk");
         }
-        const a=yaw+(bus?bus.g.rotation.y+(view?.77:PI+.24):stop.sign>0?0:PI);
+        const a=yaw+(bus?bus.g.rotation.y+(view?1.139:PI+.48):stop.sign>0?0:PI);
         const d=(camera.aspect<.85?9.4:7.2)*clamp(zoom,.9,1.65),h=clamp(pitch+(bus?.42:.25),.49,1.23);
-        targetPos.set(p.x,bus?1.41:.96,p.z-(bus?0:stop.sign*1.6));
+        if(bus){
+            // Three r149 skips an object only for the boolean false (not numeric 0).
+            coach.panels.visible=Math.abs(sin(a-bus.g.rotation.y))>.812;
+            coach.roof.visible=h<.566;
+        }
+        targetPos.set(p.x,bus?1.646:.96,p.z-(bus?0:stop.sign*1.6));
         camera.position.copy(targetPos).addScaledVector(point.set(sin(a)*cos(h),sin(h),cos(a)*cos(h)),d);
         camera.lookAt(targetPos);camera.updateMatrixWorld();
         hud();
@@ -384,6 +390,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     }
     function seats(parent,raft=false) {
         clearSteps(parent);
+        if(!raft&&bike)for(const m of [...car.pedals,...car.arms])m.visible=false;
         if(!raft)car.boosters.forEach(b=>b.visible=false);
         people.forEach(({id,actor},i)=>{
             const slot=row(people,i);
@@ -395,7 +402,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 pad.scale.y=lift;pad.position.y=height+lift*.5;pad.visible=true;
             }
             const y=raft?.542:height+lift;
-            support(parent,i,id,x,y,z,raft?.122:.585);
+            if(raft||!bike)support(parent,i,id,x,y,z,raft?.122:.585);
             sit(actor,id,parent,x,y,z);
         });
         if(!raft)settle();
@@ -519,13 +526,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         steer=T.MathUtils.damp(steer,clamp(angle(car.root.rotation.y-a)/Math.max(.001,dt),-1,1),9,dt);
         car.steering.rotation.z=steer*.42;
         put(p.x+dx,p.z+dz,a);
-        if(bike){
-            pedal+=ds*2.4;
-            car.pedals.forEach((m,i)=>{
-                const pad=car.boosters[i>>1];
-                m.position.y=.596+(i>=4?.18:0)+(pad.visible?pad.scale.y:0)+(i%2?1:-1)*.055*sin(pedal);
-            });
-        }
+        if(bike)pedal+=ds*2.4;
         for(const w of car.wheels)w.rotation.x+=ds/.42;
     }
     function walk(dt,x,y,yaw) {
@@ -818,6 +819,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         people=[{actor:world.player,id:"boy"},...guests.map(({actor,id})=>({actor,id}))];
         friends=people.slice(1);
         for(const r of people) {
+            r.motion=poseControls(r);
             const body=r.actor.root;
             r.restore={parent:body.parent,p:body.position.clone(),q:body.quaternion.clone(),scale:body.scale.clone(),visible:body.visible};
             body.visible=true;r.hand=body.getObjectByName("Hand.R");
@@ -838,6 +840,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         return true;
     }
     function leave(here=false) {
+        for(const r of people)r.motion?.reset();
+        if(car.canopy)car.canopy.visible=true;
         alight();car.signal?.(false,0,t,0);car.brakes.visible=false;
         footpath.stop();targetRing(null);
         if(river)river.g.visible=false;
@@ -876,6 +880,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             if(rafting)tilt+=Math.max(0,m.rotation.x*(view?-.82:.82));
             targetPos.y+=.94;
             if(view){dist=5.7;targetPos.y+=rafting?.046:.54;tilt=rafting?.54:.375;}
+            if(bike&&view&&!rafting){tilt=.203;targetPos.y=1.256;dist=5.084;base+=.175;}
             if(rv&&!view&&!rafting)tilt=Math.max(tilt,.702);
         }else if(job){
             const [id,,x,z]=activities[job.id],site=pads[id];
@@ -936,6 +941,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 }
             }
         }
+        if(car.canopy)car.canopy.visible=!drive||el<.28;
         camera.position.copy(targetPos).addScaledVector(dir,dist);
         camera.lookAt(targetPos);camera.updateMatrixWorld();
         // Raise the family view instead of making a parent disappear when
@@ -973,6 +979,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     let heading=0;
     function tick(dt,x,y,yaw,pitch,zoom,weather) {
         if(!get("panel").hidden)return;
+        for(const r of people)r.motion?.reset();
         facing=heading+yaw;
         t+=dt;
         if(stop){transit(dt,yaw,pitch,zoom,weather===2);return;}
@@ -1062,11 +1069,25 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 k==="tent"||k==="cabin"?(job.reward.wood?"build":"snack"):k==="plant"?"feed":k;
             const pose=phase==="picnic"?"eat":k==="cook"&&job.finished?"cook":seated?{
                 outing:true,driver:i===0&&phase==="drive",
-                pedal:bike&&phase==="drive"?pedal:null,turning:phase==="drive"?steer:x,
+                turning:phase==="drive"?steer:x,
                 brace:phase==="river"?Math.max(0,river.boat.rotation.x):phase==="drive"?sitting(people[i]):0,
                 look:i===0?0:.31*sin(t*.8+i)
             }:!job||job.finished?"trip":k==="fish"?"fishing":k==="chop"||k==="dig"?"play":"cook";
             actor.animate(t+i*.13,Math.min(.1,dt),phase==="foot"?moving||0:0,seated,0,!seated&&t-landing<.29?{progress:1,landing:1-(t-landing)/.29}:null,0,pose);
+            const motion=people[i].motion;
+            if(motion&&phase==="drive"&&(bike||i===0)){
+                motion.begin();
+                for(const s of [-1,1]){
+                    if(!i)motion.hold(s,car.steering.localToWorld(new T.Vector3(s*.129,.018,-.012)));
+                    if(!bike)continue;
+                    const slot=row(people,i),k=slot*2+(s>0?1:0);
+                    const foot=car.pedals[k],arm=car.arms[k];
+                    foot.visible=arm.visible=true;
+                    foot.position.copy(car.root.worldToLocal(motion.pedal(s,pedal+(s>0?PI:0))));
+                    const [x,z]=seat(slot);
+                    span(arm,new T.Vector3(x,.689+(slot>=2?.18:0),z+.308),foot.position);
+                }
+            }
             if(job&&hand&&(!job.finished||k==="cook")) {
                 const prop=gear[i];
                 prop.g.visible=true;hand.getWorldPosition(prop.g.position);

@@ -1,4 +1,4 @@
-import {onAvenue,buildAvenue} from "./zootopia-avenue.js?v=1";
+import {onAvenue,buildAvenue} from "./zootopia-avenue.js?v=2";
 import {highway,linkZ,trunk,mainland,coast} from "./zootopia-roads.js?v=2";
 import { parks, trails } from "./zootopia-parks.js?v=9";
 

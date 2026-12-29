@@ -1,6 +1,6 @@
-import {groundEffects} from "./zootopia-climate.js?v=1";
-import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=1";
-import {familyTime} from "./zootopia-bonds.js?v=2";
+import {groundEffects} from "./zootopia-climate.js?v=2";
+import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
+import {familyTime} from "./zootopia-bonds.js?v=3";
 import {seatBody,footboard} from "./zootopia-seats.js?v=1";
 import {treeClear} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
@@ -9,11 +9,11 @@ import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.j
 import { createFormation, sail } from "./zootopia-party.js?v=5";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=3";
 import { createTreehouse } from "./zootopia-home.js?v=9";
-import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=14";
+import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=15";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=42";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=43";
 import { airfield, createFlight } from "./zootopia-flight.js?v=8";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=5";
@@ -668,7 +668,7 @@ async function begin() {
         clearInput();openPanel(null);
         notice("准备出发…",5);
         try{
-            const {openVisit}=await import("./zootopia-workshops.js?v=2");
+            const {openVisit}=await import("./zootopia-workshops.js?v=3");
             if(mode!=="walk"||room||treehouse?.active)return;
             const guests=[{id:"boy",actor:world.player},...followedResidents()];
             const outing=await openVisit(id,guests,visitUI);
@@ -698,7 +698,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=15");
+    const warmTravel=()=>import("./zootopia-trip.js?v=16");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});

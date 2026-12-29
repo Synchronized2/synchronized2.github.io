@@ -35,6 +35,59 @@ function decodeGLB(buffer) {
     return { json, view: new DataView(buffer, binStart, binLength) };
 }
 
+// Preserve the skin, bind pose, linear base colour and PBR response. Only
+// collapse rigidly coincident mesh nodes that have no animation tracks.
+function batchSkin(nodes, gltf) {
+    const animated = new Set((gltf.animations || []).flatMap(a => a.channels.map(c => c.target.node)));
+    const groups = new Map();
+    gltf.nodes.forEach((node, i) => {
+        if (animated.has(i) || node.skin == null || node.mesh == null) return;
+        const parent = nodes[i];
+        parent.updateMatrix();
+        if (!parent.matrix.equals(new T.Matrix4())) return;
+        for (const mesh of parent.children) {
+            const { geometry: g, material: m } = mesh;
+            if (!mesh.isSkinnedMesh || !g.index || g.attributes.color || m.transparent || m.alphaTest) continue;
+            const layout = Object.entries(g.attributes).map(([name,a]) =>
+                [name,a.itemSize,a.normalized,a.array.constructor.name].join(":")).join("/");
+            const key = [parent.parent?.uuid,node.skin,m.side,m.roughness,m.metalness,layout].join("|");
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(mesh);
+        }
+    });
+    for (const list of groups.values()) {
+        if (list.length < 2) continue;
+        const first = list[0], g = new T.BufferGeometry();
+        const count = list.reduce((n,m) => n + m.geometry.attributes.position.count, 0);
+        const colors = new Float32Array(count * 3);
+        const indices = new (count < 65535 ? Uint16Array : Uint32Array)(list.reduce((n,m) => n + m.geometry.index.count, 0));
+        for (const [name,a] of Object.entries(first.geometry.attributes)) {
+            const array = new a.array.constructor(count * a.itemSize);
+            let offset = 0;
+            for (const m of list) {
+                const data = m.geometry.attributes[name].array;
+                array.set(data,offset);
+                offset += data.length;
+            }
+            g.setAttribute(name,new T.BufferAttribute(array,a.itemSize,a.normalized));
+        }
+        let v = 0, j = 0;
+        for (const mesh of list) {
+            const src = mesh.geometry.index.array;
+            for (let i = 0; i < src.length; ++i) indices[j++] = v + src[i];
+            const end = v + mesh.geometry.attributes.position.count;
+            for (; v < end; ++v) mesh.material.color.toArray(colors,3*v);
+            if (mesh !== first) mesh.parent.remove(mesh);
+        }
+        g.setIndex(new T.BufferAttribute(indices,1));
+        g.setAttribute("color",new T.BufferAttribute(colors,3));
+        first.geometry = g;
+        first.material = first.material.clone();
+        first.material.color.set(0xffffff);
+        first.material.vertexColors = true;
+    }
+}
+
 function parseCharacterGLB(buffer) {
     const { json: gltf, view: binary } = decodeGLB(buffer);
     const cache = new Map();
@@ -146,6 +199,7 @@ function parseCharacterGLB(buffer) {
         if (node.mesh === undefined) return;
         for (const primitive of gltf.meshes[node.mesh].primitives || []) addPrimitive(objects[index], primitive, node.skin);
     });
+    batchSkin(objects, gltf);
     root.updateMatrixWorld(true);
 
     const clips = (gltf.animations || []).map(animation => {
@@ -369,14 +423,6 @@ export function boyAnimator({ root, clips }) {
             }
             bone.quaternion.premultiply(turn);
         });
-        if(seated&&mode?.pedal!=null){
-            layered=true;
-            limbs.forEach(({bone,saved},i)=>{
-                if(!bone)return;
-                saved.copy(bone.quaternion);
-                if(i>=2)bone.rotateX((i===2?1:-1)*.25*Math.sin(mode.pedal));
-            });
-        }
         if(usable && mode?.outing && (seated || mode.still)) {
             ridePose(time,mode);
             styled=true;
