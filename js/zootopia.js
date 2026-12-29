@@ -1,4 +1,4 @@
-import {familyTime} from "./zootopia-bonds.js?v=1";
+import {familyTime} from "./zootopia-bonds.js?v=2";
 import {seatBody,footboard} from "./zootopia-seats.js?v=1";
 import {treeClear} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
@@ -287,7 +287,10 @@ async function begin() {
         if(!bond.start(kind,person,party,walkYaw,cameraYaw)){
             notice("找一块平坦的空地，一起玩吧。");return;
         }
-        if(kind==="rest")boardingTransition();
+        if(kind==="rest"){
+            bond.current.benchTurn=bond.current.cam-cameraYaw;
+            boardingTransition();
+        }
         get("status").hidden=true;
         updateMoments();
     }
@@ -2285,9 +2288,10 @@ async function begin() {
             if(familyWalk&&moment&&!["hand","carry"].includes(moment.kind)){
                 const bench=moment.kind==="rest",d=Math.max(bench?3.78:2.48,(bench?2.24:1.23)/camera.aspect)*Math.max(.86,zoom);
                 if(!bench)look.lerp(moment.other.body.position,.48);
-                else look.copy(moment.benchCenter||anchor);
+                else look.copy(moment.benchCenter);
                 look.y=walkHeight(look.x,look.z)+.91;
-                wanted.set(look.x+Math.sin(cameraYaw)*d,look.y+(.15+Math.sin(tilt))*d,look.z+Math.cos(cameraYaw)*d);
+                const az=bench?cameraYaw+moment.benchTurn:cameraYaw;
+                wanted.set(look.x+Math.sin(az)*d,look.y+(.15+Math.sin(tilt))*d,look.z+Math.cos(az)*d);
             }
             if (room && outing.guests.length) {
                 wanted.y += camera.aspect < .85 ? 1.76 : 1.11;

@@ -71,3 +71,13 @@ assert.ok(bond.start("hand",party[0],party,0,0));
 blocked=true;
 bond.move(.05,0,party);
 assert.equal(bond.current,null);
+
+assert.ok(!bond.start("rest",party[0],party,0,0));
+player.position.set(0,0,0);
+const nearTree=familyTime({player,world:{outside},height:()=>0,notice(){},
+    clear:(x,z)=>Math.hypot(x-1.46,z+.25)>.52});
+assert.ok(nearTree.start("rest",party[0],party,0,0));
+assert.ok(nearTree.current.benchCenter.distanceTo(player.position)>.1);
+nearTree.move(.06,0,party);
+nearTree.stop();
+assert.ok(player.position.length()<1e-6);

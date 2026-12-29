@@ -201,6 +201,28 @@ export function familyTime({world,player,clear,height,notice}){
         }
         return true;
     }
+    // A folding bench can shift along the path, but never across railings.
+    // Probe only on request and include the full width and leg space.
+    function findBench(p,cam){
+        const offsets=[[0,0],[0,.65],[0,-.65],[-.61,0],[.61,0],[0,1.28],[0,-1.28],
+            [-.8,.8],[.8,.8],[-.8,-.8],[.8,-.8],[0,1.86],[0,-1.86]];
+        for(const tilt of [0,.48,-.48,1.22,-1.22]){
+            const a=cam+tilt;
+            candidate: for(const [dx,dz] of offsets){
+                const center=point(p,cam,dx,0,dz);
+                if(!line(p,center))continue;
+                center.y=height(center.x,center.z);
+                for(const x of [-1.48,1.48,-1.18,1.18,-.88,.88,-.59,.59,-.29,.29,0]){
+                    for(const z of [-.39,-.1,.22,.53]){
+                        const pt=point(center,a,x,0,z);
+                        if(!clear(pt.x,pt.z)||abs(height(pt.x,pt.z)-center.y)>.064)continue candidate;
+                    }
+                }
+                return {center,a};
+            }
+        }
+        return null;
+    }
     function start(kind,person,party,yaw,cam){
         stop();
         const boy=get(player,"boy"),other=get(person.actor.root,person.id);
@@ -212,11 +234,11 @@ export function familyTime({world,player,clear,height,notice}){
         const people=[boy,...party.map(r=>get(r.actor.root,r.id))];
         if(people.some(r=>!r))return false;
         if(kind==="rest"){
-            const a=cam;
-            for(let x=-1.48;x<1.51;x+=.16)for(const z of [-.39,0,.53])
-                if(!free(point(p,a,x,0,z),p.y))return false;
+            const site=findBench(p,cam);
+            if(!site)return false;
+            cam=site.a;
             bench??=foldingBench(world.outside);
-            bench.position.copy(p);bench.rotation.y=a;bench.visible=true;
+            bench.position.copy(site.center);bench.rotation.y=cam;bench.visible=true;
             bench.userData.pads.sister.visible=people.some(r=>r.id==="sister");
             for(const r of people){
                 r.stand=r.body.position.clone();r.yaw=r.body.rotation.y;
