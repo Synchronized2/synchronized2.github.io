@@ -83,7 +83,7 @@ function state(t,vertical){
 // Only approaching vehicles obey a stop line. Once the front crosses it,
 // finish clearing the junction, including on amber and all-red intervals.
 function signal(q,h,dir,hold=false){
-    const vertical=h.lane!=null?h.lane>=3:abs(h.c)>abs(h.s);
+    const vertical=h.lane!=null?h.lane>=3:abs(h.c)>(q.x>210?.5:.707);
     const sign=Math.sign(dir*(vertical?h.c:h.s));
     const front=sign*(vertical?q.z-h.z:q.x-h.x)-h.length;
     const line=q.x===89?7.5:13;
@@ -224,6 +224,11 @@ export function streets(scene,parade,rng=Math.random){
         if(dir)for(const q of nearLights){
             if(signal(q,h,dir))return "红灯停车";
             if(q.occupied&&signal(q,h,dir,true))return "路口礼让";
+            // The safari bay joins the ring inside the upstream stop line.
+            // A vehicle setting off there must still check for cross traffic.
+            if(q.occupied&&q.z===32&&abs(h.c)>.5&&abs(h.x-q.x)<15&&
+                (q.z-h.z)*dir*h.c>0&&abs(q.z-h.z)>9.5&&abs(q.z-h.z)<13.5&&
+                nearCars.some(a=>a.i===1&&abs(a.x-q.x)<13.5))return "路口礼让";
         }
         for(const w of global?walkers:nearFeet)if(atPerson(h,w,.46+pad))return "礼让行人";
         for(const s of global?posts:nearSigns)if(atPerson(h,s,s.r+pad))return "注意路灯";
@@ -252,7 +257,8 @@ export function streets(scene,parade,rng=Math.random){
     function occupied(v,p,people,h){
         if(h&&overlap(h,p,.09))return true;
         if(h&&!h.parked){
-            if(pivotTime>0&&within(h,p,8.8)&&!within(h,v,7.4))return true;
+            const closing=(h.x-v.x)*v.s+(h.z-v.z)*v.c>0;
+            if(pivotTime>0&&closing&&within(h,p,8.8)&&!within(h,v,7.4))return true;
             if(v.i===1&&abs(h.x-89)<23&&abs(h.z-32)<23&&
                 (p.x>=100&&p.x<102&&p.s<-.9||p.z>19&&p.z<=21&&p.c>.9))return true;
             for(const [lane,x,z,s,c] of ends){
@@ -317,9 +323,7 @@ export function streets(scene,parade,rng=Math.random){
             if(q.x===89&&crossingNow)q.ew=0;
             // Reserve the approach before a long vehicle swings across an
             // opposing lane. Traffic already past the line must clear it.
-            q.reserved=h&&!h.parked&&near(h,q,q.x===89?20:25)&&
-                (near(h,q,11)||((q.x-h.x)*h.s+(q.z-h.z)*h.c>0&&
-                abs((q.x-h.x)*h.c-(q.z-h.z)*h.s)<9));
+            q.reserved=h&&!h.parked&&near(h,q,pivotTime>0?16:q.x===89?20:25);
             q.occupied=q.reserved&&cars.some(v=>near(v,q,q.x===89?7.2:13.6));
         }
         for(const w of walkers)if(w!==scout)moveWalker(w,dt,people,h);

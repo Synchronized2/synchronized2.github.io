@@ -466,7 +466,7 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     boy.actor.root.position.set(-16,0,5.2);
     assert.ok(drive.enter("garage",family));
     let red=false;
-    for(const id of ["camp","home","range","tower"]){
+    for(const id of ["camp","home","range","tower","cove","home"]){
         drive.routeTo(id);
         for(let n=0;n<640&&drive.auto;n++){
             drive.tick(.23,0,0,0,.33,1);
@@ -480,5 +480,5 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     }
     assert.ok(red,"expected red light and restart");
     drive.leave();
-    console.log("Town traffic: traffic lights, bus stops, pedestrians, culling and four family journeys passed.");
+    console.log("Town traffic: traffic lights, bus stops, pedestrians, culling and six family journeys passed.");
 }
