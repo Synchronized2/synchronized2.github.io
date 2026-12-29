@@ -1791,7 +1791,7 @@ function buildBoy(scene, kit, model, targetHeight = null) {
             if (thighRight) thighRight.position.y -= roomSofaPelvisLift;
         }
     }
-    return { root, animate, baseScale };
+    return { root, animate, baseScale, contact };
 }
 
   function buildFamilyNPC(scene, kit, model, targetHeight = null) {

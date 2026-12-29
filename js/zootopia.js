@@ -1,3 +1,4 @@
+import {familyTime} from "./zootopia-bonds.js?v=1";
 import {seatBody,footboard} from "./zootopia-seats.js?v=1";
 import {treeClear} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
@@ -10,7 +11,7 @@ import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=13";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=40";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=41";
 import { airfield, createFlight } from "./zootopia-flight.js?v=8";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=4";
@@ -247,6 +248,106 @@ async function begin() {
         get("status").hidden = false;
         messageUntil = activeNow() + seconds;
     }
+    const together=get("together"),moments=get("moments"),invite=get("invite");
+    const bond=familyTime({world,player,clear:(x,z)=>pavementClear(x,z)&&!stumpAt(x,z),height:walkHeight,notice});
+    let chosen="father",nextInvite=18,offer=null;
+    function closeMoments(){
+        moments.hidden=true;together.setAttribute("aria-expanded","false");
+        invite.hidden=true;offer=null;nextInvite=elapsed+24+Math.random()*30;
+    }
+    function endMoment(){
+        if(bond.current){
+            bond.stop();lastLayout=-1;
+        }
+        closeMoments();
+    }
+    function pickBuddy(id){
+        chosen=id;
+        for(const el of moments.querySelectorAll("[data-buddy]")){
+            el.setAttribute("aria-pressed",String(el.dataset.buddy===id));
+            el.disabled=!world.residents.some(r=>r.id===el.dataset.buddy);
+        }
+        const who=world.residents.find(r=>r.id===id);
+        const carry=moments.querySelector('[data-bond="carry"]');
+        carry.hidden=id==="sister"||!world.residents.some(r=>r.id==="sister");
+        carry.textContent=(who?.name||"")+"抱妹妹";
+    }
+    function beginMoment(kind,id){
+        if(mode!=="walk"||room||treehouse?.active||jump.progress<1||player.position.y>.62)return;
+        const person=world.residents.find(r=>r.id===id);
+        if(!person)return;
+        clearInput();
+        watchingStreet=waiting=castlePortrait=false;
+        const needed=[person];
+        if(kind==="carry")needed.push(world.residents.find(r=>r.id==="sister"));
+        if(needed.some(r=>!r))return;
+        for(const r of needed)if(!followers.has(r))requestResidentRest(r);
+        const party=followedResidents();
+        if(party.some(r=>r.actor.root.position.distanceTo(player.position)>3.45))regroup();
+        if(!bond.start(kind,person,party,walkYaw,cameraYaw)){
+            notice("找一块平坦的空地，一起玩吧。");return;
+        }
+        if(kind==="rest")boardingTransition();
+        get("status").hidden=true;
+        updateMoments();
+    }
+    together.onclick=()=>{
+        if(bond.current){bond.release();updateMoments();return;}
+        if(!moments.hidden){closeMoments();return;}
+        clearInput();pickBuddy(followedResidents().find(r=>r.id===chosen)?.id||followedResidents()[0]?.id||world.residents[0].id);
+        moments.hidden=false;together.setAttribute("aria-expanded","true");
+    };
+    moments.onclick=e=>{
+        const el=e.target.closest("button");
+        if(el?.dataset.buddy)pickBuddy(el.dataset.buddy);
+        if(el?.dataset.bond)beginMoment(el.dataset.bond,chosen);
+    };
+    invite.onclick=()=>{
+        if(!offer)return;
+        const {kind,id,ride}=offer;
+        closeMoments();
+        if(ride)approach(ride);else beginMoment(kind,id);
+    };
+    const endings={hand:"松开手",hug:"结束拥抱",five:"结束击掌",wave:"结束挥手",carry:"放下妹妹",rest:"站起来"};
+    function updateMoments(){
+        const s=bond.current;
+        const enabled=mode==="walk"&&!room&&world.residents.length&&mapPanel.hidden&&guide.hidden&&
+            !treehouse?.active&&!route.goal&&jump.progress===1&&player.position.y<.62&&!perch;
+        together.hidden=!enabled;
+        if(!enabled){if(offer||!moments.hidden)closeMoments();return;}
+        const label=s?endings[s.kind]:"亲子互动";
+        if(together.textContent!==label)together.textContent=label;
+        const state=s?s.locked?s.kind:"approach":"idle";
+        if(together.dataset.state!==state)together.dataset.state=state;
+        if(!moments.hidden||s||!followers.size||sway>.14||watchingStreet||castlePortrait){
+            if(offer){offer=null;invite.hidden=true;}
+            return;
+        }
+        if(elapsed>nextInvite&&!offer){
+            const party=followedResidents();
+            const r=party[Math.floor(Math.random()*party.length)];
+            if(!r)return;
+            const ride=places[hint]?.ride||["carousel","wheel","airfield","dock"].includes(hint)?hint:null;
+            const tired=r.id==="sister"&&party.find(p=>p.id!=="sister");
+            const choices=[["hand","牵着手散散步吧"],["five","击个掌吧"],["hug","来抱一下吧"],["rest","坐下来歇歇吧"]];
+            if(tired)choices.push(["carry","想让"+tired.name+"抱抱"]);
+            const [kind,msg]=choices[Math.floor(Math.random()*choices.length)];
+            offer={kind,id:kind==="carry"?tired.id:r.id,ride,r,until:elapsed+6};
+            invite.textContent=r.name+" · "+(ride?"一起去"+places[ride].name+"吧":msg);
+            nextInvite=elapsed+28+Math.random()*37;
+        }
+        if(offer){
+            if(elapsed>offer.until){invite.hidden=true;offer=null;return;}
+            const r=offer.r;
+            projected.copy(r.actor.root.position);projected.y+=r.targetHeight+.31;projected.project(camera);
+            invite.hidden=outsideView(projected);
+            if(!invite.hidden){
+                invite.style.left=T.MathUtils.clamp(innerWidth*(projected.x+1)/2,93,innerWidth-106)+"px";
+                invite.style.top=T.MathUtils.clamp(innerHeight*(1-projected.y)/2,85,innerHeight-122)+"px";
+            }
+        }
+    }
+    function outsideView(p){return Math.abs(p.x)>.9||Math.abs(p.y)>.79||p.z>1||p.z<0;}
     function renderGuide() {
         get("count").textContent = stamps.size;
         get("stamps").replaceChildren(...Object.entries(stampNames).map(([id, title]) => {
@@ -280,6 +381,7 @@ async function begin() {
         return false;
     }
     function clearInput() {
+        endMoment();
         route.stop();
         if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
         drag = null;
@@ -290,7 +392,9 @@ async function begin() {
     function followedResidents() {
         return world.residents.filter(resident => followers.has(resident) && !resident.pendingRest);
     }
+    let lastLayout=0,layoutYaw=0,layoutX=0,layoutZ=0,layoutMembers="";
     function regroup() {
+        lastLayout=-1;
         currentFormation().arrange(followedResidents(), player.position, walkYaw, true);
     }
     function nearestResidentAt(x, z, limit = 1.95) {
@@ -350,6 +454,7 @@ async function begin() {
         updateFamilyButtons();
     }
     function toggleFamilyResident(id) {
+        endMoment();
         if (failedModels.delete(id)) {
             updateFamilyButtons();
             loadCharacter(id).then(model => familyReady(id, model), () => familyFailed(id));
@@ -1185,6 +1290,7 @@ async function begin() {
 
     function enterLake(kind) {
         if (!canPlayAtLake()) return;
+        endMoment();
         shoreReturn = { position: player.position.clone(), walkYaw, cameraYaw, tilt, zoom };
         clearInput();
         enableSound();
@@ -1286,6 +1392,7 @@ async function begin() {
         updateInterface();
     }
     function interact(arrival) {
+        endMoment();
         if(mode==="trip"){trip.action();return;}
         if (mode === "intro" || !mapPanel.hidden || !guide.hidden) return;
         if(mode==="parade"){parade.requestExit();updateInterface();return;}
@@ -1520,6 +1627,7 @@ async function begin() {
         return nearbyResident ? "resident" : null;
     }
     function updateInterface() {
+        updateMoments();
         get("travel").hidden=mode!=="trip" && (mode!=="walk"||!!room||!guide.hidden||!mapPanel.hidden);
         if(mode==="trip") {
             targetRing(null);
@@ -1620,6 +1728,7 @@ async function begin() {
     }
 
     function startJump() {
+        endMoment();
         route.stop();
         if (mode !== "walk" || roomSeated || jump.progress < 1 || !mapPanel.hidden || !guide.hidden) return;
         const { x, y, z } = player.position;
@@ -1649,6 +1758,7 @@ async function begin() {
     window.addEventListener("keydown", event => {
         if (treehouse?.active) return;
         if (event.key === "Escape") {
+            if(bond.current||!moments.hidden){endMoment();return;}
             if(route.goal){route.stop();updateInterface();return;}
             if(mode==="trip"){trip.panel();return;}
             if (mapPanel.hidden && guide.hidden) {
@@ -1802,7 +1912,7 @@ async function begin() {
         const p = player.position;
         const climbing = !room && p.y > .6;
         const running = playerKeys.has("ShiftLeft") || playerKeys.has("ShiftRight");
-        const speed = treeJump ? 3.6 : climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
+        const speed = bond.current ? 2.55 : treeJump ? 3.6 : climbing ? 2.65 : room ? 2.9 : running ? 6.9 : 4.8;
         const oldX = p.x, oldZ = p.z;
         const surface = room ? (x, z) => {
             const roomData = world.rooms[room];
@@ -1820,23 +1930,28 @@ async function begin() {
             if (stump && jump.height + perch < stump.height - .025) return null;
             return walkingSurface(x, z, height);
         };
-        const x = p.x + dx * speed * dt;
-        const z = p.z + dz * speed * dt;
-        const height = surface(x, z, p.y);
-        if (height !== null) {
-            p.set(x, height, z);
-        } else {
-            const side = surface(x, p.z, p.y);
-            if (side !== null) p.set(x, side, p.z);
-            const straight = surface(p.x, z, p.y);
-            if (straight !== null) p.set(p.x, straight, z);
+        // Check the complete path during a slow frame. Sliding along a wall
+        // must use the last valid height, including the steps on the pier.
+        const steps=Math.max(1,Math.ceil(speed*dt/.14));
+        const stride=speed*dt/steps;
+        for(let i=0;i<steps;i++){
+            const x=p.x+dx*stride,z=p.z+dz*stride;
+            const height=surface(x,z,p.y);
+            if(height!==null)p.set(x,height,z);
+            else {
+                const side=surface(x,p.z,p.y);
+                if(side!==null)p.set(x,side,p.z);
+                const straight=surface(p.x,z,p.y);
+                if(straight!==null)p.set(p.x,straight,z);
+            }
         }
         const traveled = Math.hypot(p.x - oldX, p.z - oldZ);
         sway = T.MathUtils.damp(sway, dt > 0 ? traveled / (dt * 4.8) : 0, 14, dt);
         const turn = Math.atan2(dx, dz) - walkYaw;
         const turnAngle = Math.atan2(Math.sin(turn), Math.cos(turn));
         turning = T.MathUtils.damp(turning, T.MathUtils.clamp(turnAngle, -.82, .82), 12, dt);
-        walkYaw += turnAngle * (1 - Math.exp(-dt * 10));
+        const change=turnAngle*(1-Math.exp(-dt*10));
+        walkYaw+=bond.current?T.MathUtils.clamp(change,-dt*3.85,dt*3.85):change;
         player.rotation.y = walkYaw;
     }
     function updateTowerDeck(dt, horizontal, forward) {
@@ -2150,6 +2265,30 @@ async function begin() {
             wanted.set(look.x + Math.sin(cameraYaw) * distance, look.y + Math.sin(tilt) * distance + .25,
                 look.z + Math.cos(cameraYaw) * Math.cos(tilt) * distance);
             if (familyWalk) wanted.y += 1.38;
+            const moment=bond.current;
+            if(familyWalk&&moment?.kind==="carry"){
+                let a=cameraYaw+moment.side*.535;
+                const d=Math.max(4.05,3.02/camera.aspect)*Math.max(.88,zoom);
+                look.lerp(moment.other.body.position,.5);
+                look.y=anchor.y+1;
+                // Try an open sightline before resorting to an overhead view.
+                for(const delta of [0,-.36,.36,-.72,.72]){
+                    const b=a+delta;
+                    let clear=true;
+                    for(let i=.44;i<d;i+=.29){
+                        if(!treeClear(look.x+Math.sin(b)*i,look.z+Math.cos(b)*i,.55)){clear=false;break;}
+                    }
+                    if(clear){a=b;break;}
+                }
+                wanted.set(look.x+Math.sin(a)*d,look.y+(.354+Math.sin(tilt))*d,look.z+Math.cos(a)*d);
+            }
+            if(familyWalk&&moment&&!["hand","carry"].includes(moment.kind)){
+                const bench=moment.kind==="rest",d=Math.max(bench?3.78:2.48,(bench?2.24:1.23)/camera.aspect)*Math.max(.86,zoom);
+                if(!bench)look.lerp(moment.other.body.position,.48);
+                else look.copy(moment.benchCenter||anchor);
+                look.y=walkHeight(look.x,look.z)+.91;
+                wanted.set(look.x+Math.sin(cameraYaw)*d,look.y+(.15+Math.sin(tilt))*d,look.z+Math.cos(cameraYaw)*d);
+            }
             if (room && outing.guests.length) {
                 wanted.y += camera.aspect < .85 ? 1.76 : 1.11;
                 if (room) look.z += .38;
@@ -2200,6 +2339,10 @@ async function begin() {
         }
         const blend = snap || mode==="wheel" || mode==="parade" || mode==="tower" || mode==="glide" || overview || passenger || mode==="park" ? 1 : 1-Math.exp(-dt*12);
         camera.position.lerp(wanted, blend);
+        // During a fast orbit, interpolation can cut through a building even
+        // when the endpoint is clear. Check the actual camera as well.
+        if(mode==="walk"&&!room&&!castlePortrait&&!watchingStreet&&!snap)
+            keepBuildingsOutsideCamera(look,camera.position);
         lastLook.lerp(look, blend);
         const range = camera.position.distanceTo(lastLook);
         // Scale both haze and depth precision with the actual camera distance,
@@ -2426,6 +2569,7 @@ async function begin() {
         }
     }
     function frame(now) {
+        bond.restore();
         const frameTime = Math.max(0, (now - clock) * .001);
         // A menu owns input. Freeze both the ride and the GPU until it closes.
         if (!mapPanel.hidden || !guide.hidden) {
@@ -2515,7 +2659,10 @@ async function begin() {
             const moveZ = forward || stick.forward;
             if(castlePortrait && (moveX||moveZ||jump.progress<1))orientCamera("castle");
             if(watchingStreet&&(moveX||moveZ||jump.progress<1))watchingStreet=false;
-            if(moveX||moveZ)route.stop();
+            if(moveX||moveZ){
+                route.stop();
+                if((bond.current&&!["hand","carry"].includes(bond.current.kind))||!moments.hidden)endMoment();
+            }
             if(route.goal){
                 const p=player.position;
                 const result=route.advance(p,dt,followedResidents());
@@ -2532,6 +2679,8 @@ async function begin() {
                     interact(result.arrived.id);
                     if(treehouse?.active){frameRequested=requestAnimationFrame(frame);return;}
                 }
+            }else if(bond.current?.kind==="rest"){
+                sway=turning=0;
             }else if (treeJump) updateTreeJump(dt, moveX, moveZ);
             else updateWalking(dt, moveX, moveZ);
             if(!room && player.position.x>45&&!preparing)prepareRoads().catch(()=>{});
@@ -2627,9 +2776,9 @@ async function begin() {
         world.tiller.rotation.z = T.MathUtils.damp(world.tiller.rotation.z, -.76 * steering, 9.0, dt);
         if (!room) world.wake.update(dt, world.boat.position, boatYaw, boatTravel);
         world.player.animate(elapsed, dt, sway,
-            room ? roomSeated : mode !== "walk" && mode !== "tower" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive",
+            bond.current?.kind==="rest" || (room ? roomSeated : mode !== "walk" && mode !== "tower" && mode !== "towerDeck" && mode !== "glide" && mode !== "intro" && mode !== "fishing" && mode !== "dive"),
             mode === "walk" || mode === "towerDeck" ? turning : 0,
-            mode === "walk" ? jump : null, 0, room ? "indoors" :
+            mode === "walk" ? jump : null, 0, bond.current?.kind==="rest"?{outing:true,look:.12*Math.sin(elapsed)}:room ? "indoors" :
                 mode==="parade"?parade.pose(0,elapsed):watchingStreet||castlePortrait&&weatherIndex===2?{outing:true,still:true}:mode);
         if (household.active) household.tick(Math.min(2,frameTime),elapsed);
         else if (room || mode==="towerDeck") outing.indoors(!!room,roomSeated,walkYaw,elapsed,dt);
@@ -2645,7 +2794,15 @@ async function begin() {
         }
         if (!room) {
             const party = mode === "walk" ? followedResidents() : [];
-            if (party.length) currentFormation().arrange(party, player.position, walkYaw);
+            if (party.length) {
+                // Moving crowds can change a stationary group’s clearance.
+                const p=player.position,members=party.map(r=>r.id).join();
+                if(members!==layoutMembers||p.x!==layoutX||p.z!==layoutZ||layoutYaw!==walkYaw||elapsed-lastLayout>.12){
+                    currentFormation().arrange(party,p,walkYaw);
+                    lastLayout=elapsed;layoutX=p.x;layoutZ=p.z;layoutYaw=walkYaw;layoutMembers=members;
+                }
+            }else layoutMembers="";
+            if(bond.current)bond.move(dt,walkYaw,party);
             for (const [i, resident] of world.residents.entries()) {
                 const actor = resident.actor.root;
                 if (outing.guests.includes(resident)) {
@@ -2653,6 +2810,7 @@ async function begin() {
                     continue;
                 }
                 if (mode !== "walk") {
+                    if(!resident.attached&&!actor.visible)continue;
                     resident.actor.animate(elapsed,dt,0,resident.attached,0,null,0,
                         resident.attachedRide==="parade"?parade.pose(i+1,elapsed):resident.attachedRide);
                     continue;
@@ -2661,13 +2819,27 @@ async function begin() {
                 if (followers.has(resident)) {
                     resident.returning = false;
                     resident.followState = "following";
+                    const s=bond.current;
+                    if(s&&(s.kind==="rest"||s.person===resident||s.child===resident)){
+                        const rest=s.kind==="rest",carried=s.child===resident&&s.lifting;
+                        const pace=rest||carried?0:s.person===resident?Math.min(1.2,s.speed/4.1):.58;
+                        resident.actor.animate(elapsed+i*.18,dt,pace,rest,0,null,0,rest?{outing:true,look:.27*Math.sin(elapsed+i)}:"walk");
+                        continue;
+                    }
+                    const beforeX=actor.position.x,beforeZ=actor.position.z;
                     const moved = currentFormation().follow(resident,party,player.position,dt);
                     const watching=watchingStreet||castlePortrait&&weatherIndex===2;
-                    const face=moved&&resident.motionYaw!=null?resident.motionYaw:watchingStreet?walkYaw:watching?Math.PI:Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
+                    const sight=!moved&&!watching&&!s&&sway<.1&&choices.current&&
+                        Math.sin(elapsed*.65+i*1.7)>.64?choices.current:null;
+                    const face=moved&&resident.motionYaw!=null?resident.motionYaw:watchingStreet?walkYaw:watching?Math.PI:
+                        sight?Math.atan2(sight.x-actor.position.x,sight.z-actor.position.z):
+                        Math.atan2(player.position.x-actor.position.x,player.position.z-actor.position.z);
                     const turn = face - actor.rotation.y;
                     actor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 7));
-                    resident.actor.animate(elapsed,dt,moved?.64:.08,false,0,null,0,
-                        watching&&!moved?{outing:true,still:true,look:.07*Math.sin(elapsed+i)}:"walk");
+                    const pace=Math.min(1.39,Math.hypot(actor.position.x-beforeX,actor.position.z-beforeZ)/(4.5*dt));
+                    resident.stride=T.MathUtils.damp(resident.stride||0,moved?Math.max(.41,pace):0,14,dt);
+                    resident.actor.animate(elapsed,dt,resident.stride,false,0,null,0,
+                        (watching||sight)&&!moved?{outing:true,still:true,look:.07*Math.sin(elapsed+i)}:"walk");
                     continue;
                 }
                 if (resident.returning) {
@@ -2688,6 +2860,8 @@ async function begin() {
                     }
                     continue;
                 }
+                // Offscreen resting rigs have no navigation or interaction work.
+                if(!actor.visible&&actor.position.distanceToSquared(player.position)>144)continue;
                 resident.followState = followers.has(resident) ? "following" : "resting";
                 const dx = player.position.x - actor.position.x;
                 const dz = player.position.z - actor.position.z;
@@ -2758,6 +2932,7 @@ async function begin() {
         world.water.uniforms.skyLight.value.copy(sun.color);
         world.water.uniforms.lamp.value = T.MathUtils.lerp(world.water.uniforms.lamp.value, light.lamps * .59, fade);
         world.water.uniforms.night.value = sky.night;
+        if(bond.current)bond.pose();
         if (mode === "fishing") fishing.update(frameTime, activeTime);
         finishFrame(dt);
     }

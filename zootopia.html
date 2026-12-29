@@ -7,18 +7,18 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=15">
+    <link rel="stylesheet" href="css/zootopia.css?v=16">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin fetchpriority="low">
-    <link rel="modulepreload" href="js/zootopia-world.js?v=40">
+    <link rel="modulepreload" href="js/zootopia-world.js?v=41">
     <link rel="modulepreload" href="js/zootopia-boy.js?v=13">
     <link rel="modulepreload" href="js/zootopia-art.js?v=4">
     <link rel="modulepreload" href="js/zootopia-home.js?v=7">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=54"></script>
+    <script type="module" src="js/zootopia.js?v=55"></script>
 </head>
 <body>
     <main class="zoo">
@@ -89,7 +89,19 @@
                 <img src="images/family-sister.png" alt="妹妹头像">
                 <span class="zoo-family-copy"><strong>妹妹</strong><small>休息</small></span>
             </button>
+            <button type="button" id="zoo-together" aria-expanded="false" aria-controls="zoo-moments" hidden>亲子互动</button>
+            <section id="zoo-moments" aria-label="亲子互动" hidden>
+                <div class="bond-people" aria-label="选择家人">
+                    <button data-buddy="father">爸爸</button><button data-buddy="mother">妈妈</button><button data-buddy="sister">妹妹</button>
+                </div>
+                <div class="bond-actions">
+                    <button data-bond="hand">牵手散步</button><button data-bond="hug">抱一抱</button>
+                    <button data-bond="five">击掌</button><button data-bond="wave">挥挥手</button>
+                    <button data-bond="carry">抱妹妹</button><button data-bond="rest">一起坐坐</button>
+                </div>
+            </section>
         </aside>
+        <button type="button" id="zoo-invite" hidden></button>
         <div id="zoo-depth" class="zoo-depth" hidden>
             <button type="button" data-move="rise">↑ 上浮</button>
             <button type="button" data-move="sink">↓ 下潜</button>

@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
+const T=createRequire(import.meta.url)("../js/vendor/three-r149.min.js");
+globalThis.window={THREE:T};
+const {parseBoy,boyAnimator}=await import("../js/zootopia-boy.js");
+const {familyTime}=await import("../js/zootopia-bonds.js");
+const outside=new T.Group();
+const lineup=Object.entries({boy:1.2,father:1.8,mother:1.6,sister:.8}).map(([id,h])=>{
+    const model=parseBoy(new Uint8Array(readFileSync(new URL("../models/characterkit-"+id+".glb",import.meta.url))).buffer);
+    const root=new T.Group(),scale=h/model.height;
+    root.add(new T.Group(),model.root);
+    root.scale.setScalar(scale);
+    outside.add(root);
+    return {id,actor:{root,contact:root.children[0],animate:boyAnimator(model)},scale};
+});
+const player=lineup[0].actor.root,party=lineup.slice(1);
+let blocked=false;
+const bond=familyTime({player,world:{outside},clear:()=>!blocked,height:()=>0,notice(){}});
+const pos=b=>b.getWorldPosition(new T.Vector3());
+const palm=(r,s)=>{const b=r.limbs[s>0?1:0].hand;return new T.Vector3(0,1,.23).normalize()
+    .applyQuaternion(b.getWorldQuaternion(new T.Quaternion())).multiplyScalar({boy:.051,father:.083,mother:.062,sister:.037}[r.id]).add(pos(b));};
+for(const person of party)for(const kind of ["hand","hug","five","wave","carry","rest"]){
+    if(person.id==="sister"&&kind==="carry")continue;
+    for(const [i,r] of lineup.entries()){
+        const body=r.actor.root;
+        body.position.set([0,-.9,.9,0][i],0,[0,-.85,-.85,-1.8][i]);body.rotation.set(0,0,0);
+    }
+    assert.ok(bond.start(kind,person,party,0,0));
+    let seen=false,miss=0;
+    for(let n=0;n<250;n++){
+        const dt=1/45;
+        bond.restore();
+        if(n>100&&["hand","carry"].includes(kind))player.position.z+=dt*2.5;
+        const yaw=n>110&&["hand","carry"].includes(kind)?Math.min(.7,(n-110)*dt*2):0;
+        bond.move(dt,yaw,party);
+        const s=bond.current;
+        if(!s)break;
+        for(const r of lineup)r.actor.animate(n*dt,dt,n>100?.56:0,kind==="rest",0,null,"walk");
+        bond.pose();
+        outside.updateMatrixWorld();
+        if(!s.locked||s.t<.68)continue;
+        seen=true;
+        for(const r of lineup){
+            assert.ok(r.actor.root.matrixWorld.elements.every(Number.isFinite));
+            assert.ok(Math.abs(r.actor.root.getWorldScale(new T.Vector3()).y-r.scale)<1e-6);
+        }
+        if(kind==="hand"||kind==="five"&&s.t<1.21){
+            const a=kind==="hand"?s.side:-s.side,b=-a;
+            miss=Math.max(miss,palm(s.boy,a).distanceTo(palm(s.other,b)));
+        }
+        if(kind==="carry"&&s.t>1.55&&!s.release){
+            assert.ok(s.girl.body.position.y>.55);
+            if(n>137)bond.release();
+        }
+    }
+    console.log(kind,person.id,seen,miss);
+    assert.ok(miss<.032,kind+" palm separation "+person.id+" "+miss);
+    if(kind==="carry")assert.equal(bond.current,null,"release failed");
+    assert.ok(seen);
+    bond.stop();
+    for(const {actor} of lineup){
+        assert.equal(actor.root.parent,outside);
+        assert.ok(actor.root.children[0].visible);
+        assert.equal(actor.root.position.y,0);
+    }
+}
+
+// An obstruction during a hold must leave two independent walking bodies.
+assert.ok(bond.start("hand",party[0],party,0,0));
+blocked=true;
+bond.move(.05,0,party);
+assert.equal(bond.current,null);
