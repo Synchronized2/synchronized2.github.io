@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v103-town-days";
+const CACHE_NAME = "solar-system-v104-town-views";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -26,14 +26,14 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=17",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=57",
+    "./js/zootopia.js?v=58",
     "./js/zootopia-avenue.js?v=1",
     "./js/zootopia-climate.js?v=1",
     "./js/zootopia-bonds.js?v=2",
     "./js/zootopia-seats.js?v=1",
     "./js/zootopia-access.js?v=2",
     "./js/zootopia-world.js?v=42",
-    "./js/zootopia-home.js?v=8",
+    "./js/zootopia-home.js?v=9",
     "./js/zootopia-household.js?v=5",
     "./js/zootopia-party.js?v=5",
     "./js/zootopia-outings.js?v=3",

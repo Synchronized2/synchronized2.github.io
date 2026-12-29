@@ -498,6 +498,8 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
         assert.equal(drive.phase,"foot","bus stuck "+i);
         assert.ok(Math.abs(drive.position.x-city.stopsAt[i^1].x)<5);
         assert.ok(family.every(r=>r.actor.root.parent===town));
+        const arrival=city.stopsAt[i^1];
+        assert.ok(family.every(r=>arrival.sign*(r.actor.root.position.z-arrival.z)>.09),"waiting on pavement");
         drive.leave();
     }
     console.log("Four scheduled bus departures, four seats and safe arrivals passed.");

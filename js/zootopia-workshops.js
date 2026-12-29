@@ -386,7 +386,8 @@ function indoor(id,scene,team,ui){
             }
             const d=(camera.aspect<.81?8.88:7.52)*clamp(zoom,.75,1.37);
             const el=clamp(.48+pitch,.35,1.18);
-            focus.set(seated?0:p.x*.72,1,seated?-.74:p.z*.66-.54);
+            // Keep the foreground chair above the thumb controls on short screens.
+            focus.set(seated?0:p.x*.72,seated?.78:1,seated?.09:p.z*.66-.54);
             look.lerp(focus,1-Math.exp(-dt*7));
             const reach=d*cos(el);
             camera.position.set(look.x+reach*sin(angle),look.y+d*sin(el),look.z+reach*cos(angle));
@@ -398,7 +399,7 @@ function indoor(id,scene,team,ui){
 
 export async function openVisit(id,party,ui){
     const field=fields.find(([key])=>key===id);
-    const make=field?(await import("./zootopia-meadows.js?v=1")).outdoors:indoor;
+    const make=field?(await import("./zootopia-meadows.js?v=2")).outdoors:indoor;
     const scene=new T.Scene(),sun=new T.DirectionalLight(0xffebca,1.4);
     scene.background=new T.Color(field?0x98dafa:0xf6d8aa);
     scene.add(new T.HemisphereLight(0xfff8e6,0xe5bda2,1.25),sun);

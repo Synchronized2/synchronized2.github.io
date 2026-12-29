@@ -8,7 +8,7 @@ import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
 import { createFormation, sail } from "./zootopia-party.js?v=5";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=3";
-import { createTreehouse } from "./zootopia-home.js?v=8";
+import { createTreehouse } from "./zootopia-home.js?v=9";
 import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=14";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=5";
@@ -668,7 +668,7 @@ async function begin() {
         clearInput();openPanel(null);
         notice("准备出发…",5);
         try{
-            const {openVisit}=await import("./zootopia-workshops.js?v=1");
+            const {openVisit}=await import("./zootopia-workshops.js?v=2");
             if(mode!=="walk"||room||treehouse?.active)return;
             const guests=[{id:"boy",actor:world.player},...followedResidents()];
             const outing=await openVisit(id,guests,visitUI);
@@ -698,7 +698,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=14");
+    const warmTravel=()=>import("./zootopia-trip.js?v=15");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});

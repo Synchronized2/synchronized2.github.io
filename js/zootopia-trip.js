@@ -97,6 +97,20 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             if(pass(x,z)&&!busy(x,z,.45))return {x,z};
         }
     }
+    // At a stop the carriageway must never be a fallback standing slot.
+    function unload(q,slot){
+        const safe=(x,z)=>q.sign*(z-q.z)>.09&&pass(x,z)&&!busy(x,z,.43);
+        const platformGroup=createFormation(safe,groundY,[]);
+        const facing=q.sign>0?Math.PI:0;
+        platformGroup.arrange(friends,slot,facing);
+        if(friends.some(r=>!r.slot))return false;
+        if(phase==="river")river.g.visible=false;
+        for(const prop of gear)prop.g.visible=false;
+        alight();
+        scatter(slot.x,slot.z,facing);
+        platformGroup.arrange(friends,slot,facing,true);
+        return true;
+    }
     function alight(){
         if(!stop)return;
         coach?.release();bus=null;stop=null;
@@ -105,11 +119,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         const q=streets?.stopsAt[i];
         if(!q)return false;
         const slot=platform(q);
-        if(!slot){notice("站台太挤啦，请换一个站。");return false;}
-        if(phase==="river")river.g.visible=false;
-        for(const prop of gear)prop.g.visible=false;
-        alight();
-        scatter(slot.x,slot.z,q.sign>0?PI:0);
+        if(!slot||!unload(q,slot)){notice("站台太挤啦，请换一个站。");return false;}
         stop=q;phase="station";view=0;hud();
         return true;
     }
@@ -130,8 +140,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             }
             if(bus.last===next&&bus.wait>0){
                 const q=platform(next);
-                if(!q){bus.wait=1;continue;}
-                alight();scatter(q.x,q.z,next.sign>0?PI:0);
+                if(!q||!unload(next,q)){bus.wait=1;continue;}
                 notice("到达"+next.name+"，全家下车啦！");
                 if(q.x<93)exit?.(true);
                 return;
@@ -534,6 +543,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(open(p.x,p.z+dz))p.z+=dz;
         if(pace>.05)root.rotation.y+=angle(dir-root.rotation.y)*(1-Math.exp(-dt*14));
         people[0].moving=result?.yaw!=null?1:pace;
+        // Hold the reserved pavement positions until the leader sets off.
+        if(!pace&&!footpath.goal&&!result?.arrived&&nearestStop()>=0){
+            for(const r of friends)r.moving=0;
+            return;
+        }
         formation.arrange(friends,p,root.rotation.y);
         for(const r of friends) {
             r.moving=formation.follow(r,friends,p,dt)?.88:0;

@@ -67,18 +67,20 @@ function sandcastle(g,team,ui){
         instanceParts(layer);
     }
     for(const [i,{actor,id}] of team.entries()){
-        const x=[-1.95,1.95,-1.37,1.37][i],z=i<2?.83:-1.24;
+        const x=[-1.79,1.79,-2.77,2.77][i],z=i<2?1.09:-1.12;
         actor.root.position.set(x,0,z);actor.root.rotation.y=Math.atan2(-x,-z);
         const pile=group(g,x*.88,0,z*1.34);buckets.push(pile);
         drum(pile,colors[i],.0,.185,.0,.18,.37);drum(pile,ivory,0,.38,0,.19,.037);
-        drum(pile,0xe2ad66,0,.405,0,.15,.023);
+        drum(pile,0xe2ad66,0,.405,0,.15,.023).visible=false;
         const tool=group(g);spades.push(tool);
         rod(tool,woodColor,[0,0,0],[0,-.26,.21],.024);box(tool,colors[i],0,-.3,.26,.138,.191,.044).rotation.x=-.62;
         tool.scale.setScalar(id==="sister"?.59:1);
     }
     let level=0;
     const action=i=>{
-        level=i===2?0:Math.min(4,level+1);
+        level=i===2?0:i===0?Math.max(1,level):Math.min(4,level+1);
+        for(const bucket of buckets)bucket.children[2].visible=i===0;
+        if(i===0&&level>1){ui.say("小桶又装满沙子了");return;}
         ui.say(["小铲子准备好了","挖出沙丘了！","压出四座城墙","盖上尖尖的屋顶","城堡上飘起了小红旗！"][level]);
     };
     ui.buttons(["挖沙","堆城堡","推平重来"],action);ui.say("一起挖沙，堆一座城堡吧");
@@ -89,7 +91,7 @@ function sandcastle(g,team,ui){
             actor.animate(t+i*.21,dt,0,false,0,null,0,level<4?"play":"walk");
             actor.root.getObjectByName("Hand.R")?.getWorldPosition(spades[i].position);
             spades[i].rotation.y=actor.root.rotation.y;spades[i].visible=level<4;
-        });aim.set(0,.86,0);return 7.9;
+        });aim.set(0,.66,.12);return 8.21;
     }};
 }
 const woodColor=0x935736;
@@ -259,7 +261,7 @@ export function outdoors(id,scene,team,ui){
         time+=dt;
         const range=play.tick(time,dt,x,y,aim);
         const a=yaw+(range<0?PI:0);
-        const angle=clamp(pitch+(id==="kite"?.025:.26),.02,.97);
+        const angle=clamp(pitch+(id==="kite"?.025:beach?.497:.26),beach?.486:.02,.97);
         const r=abs(range)*(camera.aspect<.82?(beach?1.05:id==="kite"?1.17:1.185):1)*clamp(zoom,.74,1.48);
         camera.position.set(aim.x+r*sin(a)*cos(angle),aim.y+r*sin(angle),aim.z+r*cos(a)*cos(angle));
         camera.lookAt(aim);

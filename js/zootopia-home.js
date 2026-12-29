@@ -1434,7 +1434,9 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
         pts.clear();
     }
     // Listeners and pointer lock belong to one visit, not the lifetime of the park.
-    const souvenirs=group(2.52,.526,9.93);
+    // The original treasure bear sits on the opposite edge of the coffee table.
+    const souvenirs=group(2.327,.523,10.032);
+    souvenirs.name="从风铃商街带回的玩具";
     const train=group(0,0,0,souvenirs),bear=group(0,0,0,souvenirs),plane=group(0,0,0,souvenirs);
     b(green,0,.066,0,.239,.088,.109,train);
     b(coral,-.056,.138,0,.103,.084,.109,train);
