@@ -453,3 +453,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     margin-right:46px;
 }
 #zoo-map-title{font-size:20px}
+
+/* Keep the active ride and alternate choice in the thumb zone. */
+.zoo :is(#zoo-next,#trip-next) {background:#ffe2a0;color:#59340f;min-height:42px}
+.zoo #trip-board {background:#19584c;color:white}
+@media(pointer:coarse){
+    .zoo :is(#trip-go,#trip-next,#trip-board){min-height:44px}
+    .zoo-actions:has(#zoo-next:not([hidden])) #zoo-center{display:none}
+    #trip-controls:has(#trip-next:not([hidden])) #trip-swap{order:2}
+}

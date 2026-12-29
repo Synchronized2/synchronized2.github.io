@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v98-atlas-guests";
+const CACHE_NAME = "solar-system-v99-family-paths";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -24,13 +24,14 @@ const APP_SHELL = [
     "./js/beijing-studios.js",
     "./js/beijing-experiences.js",
     "./zootopia.html",
-    "./css/zootopia.css?v=14",
+    "./css/zootopia.css?v=15",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=52",
+    "./js/zootopia.js?v=53",
+    "./js/zootopia-access.js?v=1",
     "./js/zootopia-world.js?v=39",
     "./js/zootopia-home.js?v=7",
     "./js/zootopia-household.js?v=5",
-    "./js/zootopia-party.js?v=3",
+    "./js/zootopia-party.js?v=4",
     "./js/zootopia-outings.js?v=2",
     "./js/zootopia-penthouse.js?v=3",
     "./js/zootopia-glide.js?v=1",

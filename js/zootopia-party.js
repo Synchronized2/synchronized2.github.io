@@ -40,6 +40,17 @@ const sideSlots = alternatives.filter(([dx, dz]) => dz >= 0 || Math.abs(dx) >= 0
 const distance = (p, x, z) => Math.hypot(p.x - x, p.z - z);
 
 export function createFormation(canWalk, walkHeight, obstacles = posts, slots = offsets) {
+    // Only sample the leader's trail after actual movement. At a corner a
+    // follower can trace the last safe turn instead of cutting the inside.
+    const trail=[];
+    function connected(a,b){
+        const n=Math.ceil(distance(a,b.x,b.z)/.26);
+        for(let i=1;i<n;i++){
+            const t=i/n;
+            if(!canWalk(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false;
+        }
+        return true;
+    }
     function clear(x, z) {
         if (!canWalk(x, z)) return false;
         for (const [px, pz] of obstacles) if ((x - px) ** 2 + (z - pz) ** 2 < 0.42 ** 2) return false;
@@ -49,6 +60,11 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
     // Reserve distinct destinations before moving anyone. Narrow piers and
     // bridge approaches often cannot accommodate the default triangle.
     function arrange(group, leader, yaw, snap = false) {
+        if(snap||trail.length&&distance(trail[0],leader.x,leader.z)>3)trail.length=0;
+        if(!trail.length||distance(trail[0],leader.x,leader.z)>.38){
+            trail.unshift({x:leader.x,z:leader.z});
+            if(trail.length>26)trail.pop();
+        }
         const taken = [leader];
         const c = Math.cos(yaw),
             s = Math.sin(yaw);
@@ -58,12 +74,22 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
                 const x = leader.x + c * dx + s * dz,
                     z = leader.z - s * dx + c * dz;
                 if (taken.some((p) => distance(p, x, z) < 0.84) || !clear(x, z)) return false;
+                if(!connected(leader,{x,z}))return false;
                 r.slot = { x, z };
                 return true;
             };
             r.slot = null;
             const preferred = slots[i];
             if (!choose(preferred) && !sideSlots.some(choose)) alternatives.some(choose);
+            if(!r.slot){
+                // A safe point along the path is preferable to a free slot
+                // across a railing, particularly at the far end of a pier.
+                for(const q of trail){
+                    if(taken.every(p=>distance(p,q.x,q.z)>.86)&&clear(q.x,q.z)){
+                        r.slot={x:q.x,z:q.z};break;
+                    }
+                }
+            }
             if (!r.slot) continue;
             taken.push(r.slot);
             if (snap) {
@@ -87,7 +113,7 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
         const free = (x, z) => others.every((q) => distance(q, x, z) >= 0.69);
         // A map jump or a newly summoned relative can be on the other side
         // of the island. Never interpolate a long straight line through water.
-        if ((gap > 5 || r.blockedTime > 0.9) && free(target.x, target.z)) {
+        if ((gap > 9 || r.blockedTime > 1.75) && free(target.x, target.z)) {
             p.set(target.x, walkHeight(target.x, target.z), target.z);
             r.blockedTime = 0;
             return false;
@@ -96,14 +122,23 @@ export function createFormation(canWalk, walkHeight, obstacles = posts, slots = 
             r.blockedTime = 0;
             return false;
         }
-        const dir = Math.atan2(target.x - p.x, target.z - p.z);
+        let goal=target;
+        if(gap>.8&&!connected(p,target)){
+            for(const q of trail){
+                const d=distance(p,q.x,q.z);
+                if(d<.31||d>Math.min(3.8,gap+1)||!free(q.x,q.z))continue;
+                if(connected(p,q)){goal=q;break;}
+            }
+        }
+        const dir = Math.atan2(goal.x - p.x, goal.z - p.z);
         const step = Math.min(gap, dt * Math.min(6, 1 + gap * 5));
         for (const a of [0, 0.57, -0.57, 1.16, -1.16, 1.64, -1.64]) {
             const x = p.x + Math.sin(dir + a) * step,
                 z = p.z + Math.cos(dir + a) * step;
-            if (!clear(x, z)) continue;
+            if (!clear(x,z)||step>.26&&!canWalk((p.x+x)*.5,(p.z+z)*.5)) continue;
             if (others.some((q) => distance(q, x, z) < 0.69 && distance(q, x, z) <= distance(q, p.x, p.z)))
                 continue;
+            r.motionYaw=dir+a;
             p.set(x, walkHeight(x, z), z);
             r.blockedTime = Math.abs(a) > 1.15 ? (r.blockedTime || 0) + dt : 0;
             return true;

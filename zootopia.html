@@ -7,7 +7,7 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=14">
+    <link rel="stylesheet" href="css/zootopia.css?v=15">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
@@ -18,7 +18,7 @@
     <link rel="modulepreload" href="js/zootopia-home.js?v=7">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=52"></script>
+    <script type="module" src="js/zootopia.js?v=53"></script>
 </head>
 <body>
     <main class="zoo">
@@ -65,6 +65,7 @@
         <div id="zoo-life" hidden style="position:absolute;left:50%;transform:translateX(-50%);bottom:24%;padding:6px 10px;border-radius:18px;background:#183d37da;color:#fff7df;font-size:clamp(10px,2.9vw,13px);white-space:nowrap;pointer-events:none"></div>
         <nav id="zoo-plan" aria-label="98 层户型，点房间直达" hidden></nav>
         <div id="zoo-actions" class="zoo-actions" hidden>
+            <button id="zoo-next" type="button" hidden aria-label="切换附近的项目">换一个</button>
             <button id="zoo-action" type="button" hidden></button>
             <button id="zoo-pack" type="button" hidden>收起鱼竿</button>
             <button id="zoo-free" type="button" hidden>家人自由活动</button>
@@ -158,7 +159,7 @@
             <div id="trip-pins"></div>
             <div id="trip-controls">
                 <div id="trip-dest"><button data-to="garage">车站</button><button data-to="camp">开去露营</button><button data-to="dino">开去恐龙岛</button></div>
-                <div><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-go"></button></div>
+                <div><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-board" hidden>上车</button><button id="trip-next" hidden aria-label="切换附近的项目">换一个</button><button id="trip-go"></button></div>
             </div>
             <section id="trip-panel" hidden class="zoo-panel">
                 <button id="trip-close" aria-label="关闭" class="trip-x">×</button>
