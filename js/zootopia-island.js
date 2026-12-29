@@ -1,3 +1,4 @@
+import {onAvenue,buildAvenue} from "./zootopia-avenue.js?v=1";
 import {highway,linkZ,trunk,mainland,coast} from "./zootopia-roads.js?v=2";
 import { parks, trails } from "./zootopia-parks.js?v=9";
 
@@ -11,6 +12,7 @@ const blocked = [
 ];
 
 export function insidePark(x,z) {
+    if(onAvenue(x,z))return false;
     if(!mainland(x,z,.66)||x>98&&x<155&&Math.abs(Math.abs(z-linkZ)-4.86)<.67)return false;
     const beach = Math.abs(x-65);
     if ((beach/15)**2+((z-17)/11)**2<1 && !(beach<1.85 && z>=23)) return false;
@@ -19,6 +21,7 @@ export function insidePark(x,z) {
 }
 
 function clearForTree(x,z) {
+    if(x>34&&x<76&&z>-15&&z<-3)return false;
     if (sites.some(p=>Math.hypot(p.cx-x,p.cz-z)<p.radius+4)) return false;
     if (Math.abs(z-20.75)<6 && x<22 && x>-46) return false;
     for(const path of trails)for(let i=1;i<path.length;i++){
@@ -32,6 +35,7 @@ function clearForTree(x,z) {
 export function buildIsland(outside,kit,glowing,water) {
     const {mesh,batch,group}=kit;
     const land=group(outside);
+    buildAvenue(land,kit,trunk,glowing);
     // Keep the original lake and river cutouts. A separate island apron starts
     // just inside the old shoreline, beneath its edge.
     const terrain=group(land);

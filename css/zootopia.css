@@ -479,3 +479,25 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     #zoo-moments button {min-height:35px}
     .zoo #zoo-together {min-height:34px}
 }
+
+/* Walk-in shops and family field trips */
+#zoo-district{grid-column:1/-1}
+#zoo-district summary{font-weight:bold;cursor:pointer;font-size:14px;margin:4px 0 9px}
+#zoo-fields button,#local-routes button{background:#924728}
+#zoo-cycle[aria-pressed=true]{background:#374987}
+.visiting>:not(#zoo-stage,#zoo-joystick,#zoo-visit){display:none!important}
+#zoo-visit{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(17px,env(safe-area-inset-bottom));color:#fff}
+#zoo-visit>div{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:19px;text-shadow:1px 1px 5px #163626}
+#zoo-visit button{pointer-events:auto;min-height:41px;padding:9px 16px;border-radius:18px;background:#15594f;color:#fffbea;border:2px solid #fff1cc;box-shadow:0 3px 9px #18352d42;font-weight:bold}
+#zoo-visit #zoo-visit-exit{background:#84482a}
+#zoo-visit-tip{margin:3px 0;padding:6px 13px;border-radius:18px;background:#1a433ade;font-size:13px;text-align:center;max-width:95vw}
+#zoo-visit-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:auto}
+#trip-wheelhouse[hidden],#zoo-visit[hidden]{display:none!important}
+#trip-wheelhouse button{background:#fcf1ce;color:#214a41}
+#trip-wheelhouse #trip-stop{background:#a43e26;color:white}
+@media(pointer:coarse),(max-width:600px){
+ #zoo-visit-tools{align-self:flex-end;max-width:calc(100% - 104px);justify-content:flex-end}
+ #zoo-visit button{padding:6px 11px;font-size:13px}
+ #trip-wheelhouse button,#trip-dest button{padding:6px 9px;font-size:12px;min-height:35px}
+}
+@media(max-height:440px){#zoo-visit-tip{position:absolute;top:13px;max-width:48vw;font-size:12px}}

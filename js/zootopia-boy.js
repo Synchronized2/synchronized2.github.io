@@ -369,6 +369,14 @@ export function boyAnimator({ root, clips }) {
             }
             bone.quaternion.premultiply(turn);
         });
+        if(seated&&mode?.pedal!=null){
+            layered=true;
+            limbs.forEach(({bone,saved},i)=>{
+                if(!bone)return;
+                saved.copy(bone.quaternion);
+                if(i>=2)bone.rotateX((i===2?1:-1)*.25*Math.sin(mode.pedal));
+            });
+        }
         if(usable && mode?.outing && (seated || mode.still)) {
             ridePose(time,mode);
             styled=true;

@@ -7,18 +7,18 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=16">
+    <link rel="stylesheet" href="css/zootopia.css?v=17">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin fetchpriority="low">
-    <link rel="modulepreload" href="js/zootopia-world.js?v=41">
-    <link rel="modulepreload" href="js/zootopia-boy.js?v=13">
+    <link rel="modulepreload" href="js/zootopia-world.js?v=42">
+    <link rel="modulepreload" href="js/zootopia-boy.js?v=14">
     <link rel="modulepreload" href="js/zootopia-art.js?v=4">
-    <link rel="modulepreload" href="js/zootopia-home.js?v=7">
+    <link rel="modulepreload" href="js/zootopia-home.js?v=8">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=56"></script>
+    <script type="module" src="js/zootopia.js?v=57"></script>
 </head>
 <body>
     <main class="zoo">
@@ -119,6 +119,11 @@
         <section id="zoo-map-panel" class="zoo-panel" aria-labelledby="zoo-map-title" hidden>
             <button type="button" class="zoo-dismiss" aria-label="关闭地图">×</button>
             <h2 id="zoo-map-title">小镇地图</h2>
+            <details id="zoo-district" open><summary>风铃商街 · 职业体验</summary>
+                <nav class="trip-links" id="zoo-shops"></nav>
+                <nav class="trip-links" id="zoo-fields"></nav>
+            </details>
+            <nav class="trip-links" id="local-routes"><button data-trip="bus">风铃公交</button><button data-trip="bike">家庭脚踏车</button><button id="zoo-cycle">自动昼夜和天气 · 关</button></nav>
             <nav class="trip-links" id="shows"><button id="zoo-night-castle">切到星夜看烟花</button><button id="zoo-parade">路边看花车</button></nav>
             <nav class="trip-links" id="trip-routes" aria-label="全家自驾">
                 <button data-trip="garage">家庭汽车</button><button data-trip="camp">森林露营</button><button data-trip="dino">恐龙岛</button>
@@ -166,16 +171,23 @@
                 </div>
             </div>
         </section>
+        <section id="zoo-visit" hidden>
+            <div><strong id="zoo-visit-name"></strong><button id="zoo-visit-exit">回小镇</button></div>
+            <p id="zoo-visit-tip" role="status"></p>
+            <nav id="zoo-visit-tools"></nav>
+        </section>
         <div id="trip-ui" hidden>
             <div id="trip-pack"></div>
             <div id="trip-pins"></div>
             <div id="trip-controls">
+                <div id="trip-wheelhouse" hidden><button id="trip-horn">鸣笛</button><button id="trip-lamps">自动灯</button><button id="trip-stop">刹车</button><button id="trip-cycle">脚踏车</button></div>
                 <div id="trip-dest"><button data-to="garage">车站</button><button data-to="camp">开去露营</button><button data-to="dino">开去恐龙岛</button></div>
                 <div><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-board" hidden>上车</button><button id="trip-next" hidden aria-label="切换附近的项目">换一个</button><button id="trip-go"></button></div>
             </div>
             <section id="trip-panel" hidden class="zoo-panel">
                 <button id="trip-close" aria-label="关闭" class="trip-x">×</button>
                 <h2>石桥小镇 · 全域自驾</h2>
+                <div class="trip-links"><button data-stop="0">风铃商街站</button><button data-stop="1">松林桥东站</button><button data-stop="2">森林大道站</button><button data-stop="3">星光东站</button></div>
                 <div id="trip-bag"></div>
                 <svg viewBox="0 0 320 150" role="img" aria-label="风铃大陆，小镇沿海湾大桥或林间大道前往东部">
                     <rect width="320" height="150" rx="14" fill="#83d1db"/>

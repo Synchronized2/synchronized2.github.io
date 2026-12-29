@@ -1434,7 +1434,24 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
         pts.clear();
     }
     // Listeners and pointer lock belong to one visit, not the lifetime of the park.
+    const souvenirs=group(2.52,.526,9.93);
+    const train=group(0,0,0,souvenirs),bear=group(0,0,0,souvenirs),plane=group(0,0,0,souvenirs);
+    b(green,0,.066,0,.239,.088,.109,train);
+    b(coral,-.056,.138,0,.103,.084,.109,train);
+    b(cream,-.056,.19,0,.124,.019,.13,train);
+    for(const s of [-1,1]){
+        for(const u of [-1,1])e(dark,s*.075,.03,u*.054,.056,.056,.023,train);
+        e(oak,s*.063,.221,0,.059,.059,.055,bear);
+        e(dark,s*.029,.173,.076,.019,.019,.019,bear);
+    }
+    e(oak,0,.069,0,.143,.15,.121,bear);e(oak,0,.165,0,.167,.151,.157,bear);
+    e(cream,0,.141,.079,.07,.048,.034,bear);
+    e(0xffbb32,0,.062,0,.089,.09,.252,plane);
+    b(green,0,.069,0,.29,.02,.062,plane);b(coral,0,.107,-.09,.034,.09,.047,plane);
     function enter(following = []) {
+        let toy;
+        try{toy=localStorage.getItem("zoo-home-present");}catch{}
+        [train,bear,plane].forEach((m,i)=>m.visible=toy===String(i));
         if (saved) return;
         const root = actor.root;
         const events = new AbortController();

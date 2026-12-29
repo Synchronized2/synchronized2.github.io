@@ -56,7 +56,26 @@ export function createSeasons(scene) {
         changes.push(i => material.color.copy(colors[i]));
         return material;
     }
+    const breeze={value:0},leaves=new Map();
     function batch(mesh, shape, transforms) {
+        if(["crown","pine","tuft","leaf","shrub"].includes(shape)){
+            const src=mesh.material;
+            if(!leaves.has(src)){
+                const m=src.clone();
+                m.customProgramCacheKey=()=>"park-wind-v1";
+                m.onBeforeCompile=shader=>{
+                    shader.uniforms.parkWind=breeze;
+                    shader.vertexShader="uniform float parkWind;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+                        #include <begin_vertex>
+                        #ifdef USE_INSTANCING
+                        float phase = dot(instanceMatrix[3].xz,vec2(.61,.32));
+                        transformed.x += .045 * clamp(position.y+.83,0.,1.7) * sin(parkWind*1.84+phase);
+                        #endif`);
+                };
+                leaves.set(src,m);
+            }
+            mesh.material=leaves.get(src);
+        }
         const kind = {
             crown: "tree", shrub: "tree", tuft: "tree", leaf: "tree", pine: "pine",
             cobble: "stone", cobbleWide: "stone", shingle: "roof", roofBoard: "roof"
@@ -103,6 +122,7 @@ export function createSeasons(scene) {
         u.speed.value = season.speed;
     }
     function update(camera, time, night, visible, pixelRatio) {
+        breeze.value=time;
         particles.visible = visible;
         if (!visible) return;
         const u = particles.material.uniforms;

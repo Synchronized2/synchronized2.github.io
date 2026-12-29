@@ -117,7 +117,7 @@ export function streets(scene,parade,rng=Math.random){
     const crossingLights=[-1,1].map(s=>head(6.7-3.6*s,linkZ+5.04*s,-s*PI/2,false));
     for(const [x,z,sign] of [[59,linkZ+5.74,1],[171,linkZ-5.74,-1],[166,37.7,1],[381,26.35,-1]]){
         posts.push({x,z,g:stopSign(root,x,z,sign>0?PI:0),r:.2});
-        stopsAt.push({x,z,sign});
+        stopsAt.push({x,z,sign,name:["风铃商街","松林桥东","森林大道","星光东站"][stopsAt.length]});
     }
     for(const [i,n] of [7,11,1,10,10].entries()){
         const lane=loop(i),phase=rnd(.12,.85);
@@ -341,15 +341,26 @@ export function streets(scene,parade,rng=Math.random){
         }
         for(const a of cars)progress(a,dt,people,h);
     }
-    function paint(p){
+    const beams=new window.THREE.InstancedMesh(new window.THREE.BoxGeometry(.34,.15,.055),new window.THREE.MeshBasicMaterial({color:0xffefac}),cars.length*2);
+    beams.frustumCulled=false;beams.visible=false;root.add(beams);
+    const beacon=new window.THREE.Matrix4();
+    function paint(p,night=false){
+        let count=0;
         crossing.visible=abs(p.x-83.7)<80&&abs(p.z-linkZ)<80;
         for(const a of cars){
             a.g.visible=within(a,p,83);
             if(!a.g.visible)continue;
             a.g.position.set(a.x,ground(a.x,a.z,a.i),a.z);
             a.g.rotation.y=Math.atan2(a.s,a.c);
+            if(night)for(const side of [-1,1]){
+                const d=a.length-.05,w=side*a.width*.63;
+                beacon.makeRotationY(a.g.rotation.y).setPosition(a.x+d*a.s+w*a.c,a.g.position.y+.79,a.z+d*a.c-w*a.s);
+                beams.setMatrixAt(count++,beacon);
+            }
             a.brake.visible=a.v<a.max-.8;
         }
+        beams.visible=count>0;
+        if(count){beams.count=count;beams.instanceMatrix.needsUpdate=true;}
         // No character work on initial load. Spread first-time model
         // construction over frames and prioritise the nearest pedestrian.
         let next=null,closest=53;
@@ -370,5 +381,5 @@ export function streets(scene,parade,rng=Math.random){
         for(const a of crossingLights)aspect(a,zebra.active?0:2);
     }
     root.visible=false;
-    return {root,cars,walkers,lights,posts,blocked,focus,hazard,tick,paint,pivot};
+    return {root,cars,walkers,lights,posts,stopsAt,blocked,focus,hazard,tick,paint,pivot};
 }

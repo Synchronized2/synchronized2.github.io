@@ -1,10 +1,10 @@
 import {sizeCabin} from "./zootopia-seats.js?v=1";
 import { buildPenthouse } from "./zootopia-penthouse.js?v=3";
-import { boyAnimator } from "./zootopia-boy.js?v=13";
+import { boyAnimator } from "./zootopia-boy.js?v=14";
 import { parks, buildParks } from "./zootopia-parks.js?v=9";
 import {highway,crossing} from "./zootopia-roads.js?v=2";
-import { buildIsland, insidePark } from "./zootopia-island.js?v=11";
-import { createSeasons } from "./zootopia-seasons.js?v=4";
+import { buildIsland, insidePark } from "./zootopia-island.js?v=12";
+import { createSeasons } from "./zootopia-seasons.js?v=5";
 import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=4";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=8";
 import { moonDirection } from "./zootopia-sky.js?v=5";
@@ -783,7 +783,7 @@ function buildLandscape(outside, kit, glowing) {
 
     const water = new T.ShaderMaterial({
         uniforms: {
-            time: { value: 0 }, light: { value: 1 },
+            time: { value: 0 }, rain:{value:0}, light: { value: 1 },
             sky: { value: new T.Color(0xd3e3d0) },
             zenith: { value: new T.Color(0x78b1c5) },
             skyLight: { value: new T.Color(0xffe8c5) },
@@ -798,7 +798,7 @@ function buildLandscape(outside, kit, glowing) {
             }`,
         fragmentShader: `
             varying vec3 world;
-            uniform float time, light, lamp, night;
+            uniform float time, light, lamp, night, rain;
             uniform vec3 sky, zenith, skyLight, lunar;
             uniform vec4 lakeOval;
 
@@ -816,6 +816,12 @@ function buildLandscape(outside, kit, glowing) {
                 float swell = sin(dot(p,vec2(.98,2.78))+skew.x*1.7-time*1.13);
                 float ripple = cos(dot(p,vec2(-2.86,2.47))+skew.y*1.92+time*1.57);
                 float detail = sin(dot(p,vec2(6.7,5.9))+swell*1.19-time*2.4);
+                if(rain>.01){
+                    vec2 grid = p*1.58;
+                    float life = fract(time*1.35+dot(floor(grid),vec2(.47,.81)));
+                    float edgeDrop = length(fract(grid)-.5)-life*.49;
+                    detail += rain*1.85*cos(edgeDrop*100.)*max(0.,1.-abs(edgeDrop)*12.)*(1.-life);
+                }
                 vec3 n = normalize(vec3(.070*swell+.024*detail,1.0,.073*ripple+.030*detail));
                 vec3 view = normalize(cameraPosition-world);
                 float grazing = pow(1.0-clamp(dot(view,n),0.0,1.0),3.0);

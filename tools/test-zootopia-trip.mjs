@@ -480,6 +480,27 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     }
     assert.ok(red,"expected red light and restart");
     drive.leave();
+    for(let i=0;i<4;i++){
+        assert.ok(drive.enter("bus",family));
+        if(i)click("",{stop:String(i)});
+        assert.equal(drive.phase,"station");
+        let boarded=false;
+        for(let j=0;j<540&&drive.phase!=="foot";j++){
+            drive.tick(.26,0,0,0,.33,1,2);
+            if(drive.phase==="bus"){
+                boarded=true;
+                const cabin=boy.actor.root.parent;
+                assert.ok(family.every(r=>r.actor.root.parent===cabin));
+                assert.ok(cars.some(v=>v.bus&&v.g===cabin.parent));
+            }
+        }
+        assert.ok(boarded,"no pickup "+i);
+        assert.equal(drive.phase,"foot","bus stuck "+i);
+        assert.ok(Math.abs(drive.position.x-city.stopsAt[i^1].x)<5);
+        assert.ok(family.every(r=>r.actor.root.parent===town));
+        drive.leave();
+    }
+    console.log("Four scheduled bus departures, four seats and safe arrivals passed.");
     console.log("Town traffic: traffic lights, bus stops, pedestrians, culling and six family journeys passed.");
 }
 
