@@ -3,7 +3,7 @@ import {linkZ} from "./zootopia-roads.js?v=2";
 import {instanceParts} from "./zootopia-art.js?v=3";
 import {atPerson} from "./zootopia-traffic.js?v=2";
 import {motor,light,aspect,stopSign} from "./zootopia-street-art.js?v=3";
-import {guest,names,guestRadius} from "./zootopia-guests.js?v=2";
+import {guest,names,guestRadius} from "./zootopia-guests.js?v=3";
 const {abs,sin,cos,hypot,PI,min,max,sqrt}=Math;
 const clamp=window.THREE.MathUtils.clamp;
 const near=(a,b,d)=>abs(a.x-b.x)<d&&abs(a.z-b.z)<d;
@@ -156,7 +156,9 @@ export function streets(scene,parade,rng=Math.random){
     // the castle doors and the family boarding spots.
     // Both sides of town get the four heroes. Alternate taller silhouettes
     // with low plants so the family remains visible on the footpaths.
-    const roster=[0,1,3,4,2,5,9,6,8,7,0,5,3,9,4,1,7,6,8,2];
+    // The full 150-character pool is sampled per pedestrian. Models remain lazy
+    // and are built only when a walker enters the player's nearby streaming ring.
+    const roster=Array.from({length:names.length},(_,i)=>i);
     for(const [i,p] of [
         [-11,1.2,-2,1.2],[6.9,-7,16,-7],[-20,29,-11,29],[-17,11.3,-12.7,11.3],
         [-23.6,-11,-23.6,4],[-33.14,-4,-33.14,19],[-23.6,11.5,-23.6,16],
@@ -164,7 +166,7 @@ export function streets(scene,parade,rng=Math.random){
         [35,-13.53,50,-13.53],[55,-13.53,71,-13.53],[44,-25.55,79,-25.55],
         [82,1,82,21],[100,37.6,130,37.6],[172,26.3,204,26.3],
         [260,37.6,299,37.6],[362,37.6,395,37.6],[163,-25.3,205,-25.3]
-    ].entries())stroll(...p,roster[i]);
+    ].entries())stroll(...p,roster[Math.floor(rng()*roster.length)]);
     for(const [j,a] of Object.values(stops).entries()){
         const p=road(a-.067,5.8),q=road(a+.067,5.8);
         if(abs(p.z-32)<10||abs(p.z-linkZ)<8&&p.x<245)continue;

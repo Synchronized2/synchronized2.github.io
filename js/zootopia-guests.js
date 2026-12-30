@@ -5,8 +5,29 @@ import {group,box,ball,rod,cone} from "./zootopia-isles.js?v=6";
 import {piece as part} from "./zootopia-street-art.js?v=3";
 const T=window.THREE;
 const {PI,sin,cos,max,abs,atan2,acos,hypot}=Math;
-export const guestRadius=k=>k<4?.58:k<8?.45:.63;
-export const names=["迪迦","赛罗","银河","特利迦","向日葵","豌豆射手","坚果墙","大嘴花","普通僵尸","路障僵尸"];
+export const ultramanNames=[
+    "迪迦","赛罗","银河","特利迦","梦比优斯","泽塔","布莱泽","欧布","艾克斯","维克特利",
+    "戴拿","盖亚","阿古茹","高斯","奈克瑟斯","麦克斯","杰克","赛文","初代","泰罗",
+    "雷欧","爱迪","葛雷","帕瓦特","乔尼亚斯","阿斯特拉","希卡利","泰迦","风马","泰塔斯",
+    "罗索","布鲁","格丽乔","捷德","捷德终极","银河维克特利","赛罗无限","迪迦闪耀","特利迦永恒","泽塔德尔塔天爪",
+    "欧布三位一体","艾克斯贝塔火花","盖亚至高","阿古茹SV","奈克瑟斯红色青年","高斯日蚀","梦比优斯凤凰勇者","赛文X","黑暗迪迦","银河初升"
+];
+export const plantNames=[
+    "向日葵","豌豆射手","坚果墙","大嘴花","寒冰射手","樱桃炸弹","高坚果","冰西瓜投手","小喷菇","阳光菇",
+    "胆小菇","大喷菇","魅惑菇","火爆辣椒","地刺","地刺王","玉米投手","西瓜投手","南瓜头","三叶草",
+    "仙人掌","海蘑菇","灯笼草","磁力菇","卷心菜投手","花盆","金盏花","双发射手","三线射手","火炬树桩",
+    "香蒲","杨桃","咖啡豆","忧郁菇","冰菇","毁灭菇","土豆地雷","窝瓜","玉米加农炮","棱镜草",
+    "保龄球射手","菜问","能量花","激光豆","原始豌豆射手","原始向日葵","猫尾草","闪电芦苇","甜菜护卫","月光花"
+];
+export const zombieNames=[
+    "普通僵尸","路障僵尸","铁桶僵尸","读报僵尸","舞王僵尸","小丑僵尸","撑杆僵尸","铁栅门僵尸","橄榄球僵尸","矿工僵尸",
+    "跳舞僵尸","潜水僵尸","雪橇车僵尸","海豚骑士僵尸","气球僵尸","蹦极僵尸","梯子僵尸","投石车僵尸","伽刚特尔","小鬼僵尸",
+    "巨人僵尸","旗帜僵尸","报纸僵尸","戴夫僵尸","喷火僵尸","冰车僵尸","章鱼僵尸","渔夫僵尸","机器僵尸","鸡舍僵尸",
+    "野人僵尸","骑士僵尸","法师僵尸","海盗僵尸","船长僵尸","滚筒僵尸","路障海盗僵尸","失落之城僵尸","未来僵尸","黑暗时代僵尸",
+    "埃及僵尸","电工僵尸","旗帜路障僵尸","西部牛仔僵尸","钢琴僵尸","巨浪沙滩僵尸","冰鼬僵尸","飞行员僵尸","机械巨人","彩陶僵尸"
+];
+export const names=[...ultramanNames,...plantNames,...zombieNames];
+export const guestRadius=k=>k<50?.58:k<100?.45:.63;
 const cream=0xfff3d6,silver=0xb6c4d5,pewter=0x57677c,white=0xfffdf5,ink=0x172139,red=0xe42436,
     blue=0x175eb8,purple=0x503aac,gold=0xf6ab18,ice=0x16dffb,light=0xb2ffff;
 // Convert painted sRGB swatches once before the park's filmic tone map.
@@ -192,10 +213,11 @@ function bloom(t){
     for(const s of sides)bead(t,0xff9d54,s*.189,-.025,.129,.053,.027,.015);
     line(t,brown,.012,[-.169,-.063,.135],[-.092,-.106,.15],[0,-.123,.152],[.092,-.106,.15],[.169,-.063,.135]);
 }
-function shooter(t){
-    oval(t,pea,0,.025,-.034,.294,.286,.284);
-    line(t,stem,.035,[0,.127,-.264],[0,.166,-.353],[0,.1,-.413]);
-    oval(t,leaf,0,.097,-.388,.062,.098,.034).rotation.x=.52;
+function shooter(t,cold=false){
+    const body=cold?0x8ee8ff:pea, leafColor=cold?0x59b86b:leaf, stemColor=cold?0x3c8f4b:stem;
+    oval(t,body,0,.025,-.034,.294,.286,.284);
+    line(t,stemColor,.035,[0,.127,-.264],[0,.166,-.353],[0,.1,-.413]);
+    oval(t,leafColor,0,.097,-.388,.062,.098,.034).rotation.x=.52;
     for(const s of sides){
         oval(t,ink,s*.151,.114,.171,.038,.062,.028,0,s*.57);
         bead(t,white,s*.151,.138,.197,.012);
@@ -205,6 +227,15 @@ function shooter(t){
         [.354,.189,.189,leaf],[.381,.159,.159,stem],[.371,.127,.127,ink],[.282,.085,.085]],16);
     snout.rotation.x=PI/2;
     oval(t,0x112508,0,0,.351,.123,.123,.018);
+}
+function cherry(t){
+    oval(t,0xd92f45,-.16,.08,0,.18,.2,.18);
+    oval(t,0xf04a55,.16,.08,0,.18,.2,.18);
+    line(t,stem,.025,[0,.2,0],[-.06,.38,.01],[-.02,.53,.07]);
+    line(t,stem,.025,[0,.2,0],[.08,.37,-.01],[.03,.53,.07]);
+    oval(t,leaf,-.08,.47,.04,.13,.04,.07,-.25);
+    oval(t,leaf,.08,.47,.04,.13,.04,.07,.25);
+    eyes(t,.17,.1,.09,.72);
 }
 function walnut(t){
     profile(t,[[0,.244,.193,0x9d5b1f],[.046,.326,.264,0xbb7525],[.23,.38,.318,0xdd9127],
@@ -238,23 +269,28 @@ function maw(t,top){
     }
 }
 function plant(parent,k){
-    const g=group(parent),base=piece(g,"root"+k,t=>{
-        if(k===6)return walnut(t);
+    const g=group(parent);
+    const variant=k>=50&&k<100?(k-50)%4:null;
+    const baseKind=variant===0?5:variant===1?4:variant===2?6:variant===3?7:4;
+    const base=piece(g,"root"+k,t=>{
+        if(baseKind===6)return walnut(t);
         foliage(t);
-        line(t,stem,.047,[0,.073,0],[.014,.36,-.022],[0,k===7?.445:.711,0]);
+        line(t,stem,.047,[0,.073,0],[.014,.36,-.022],[0,baseKind===7?.445:.711,0]);
         for(const s of sides)oval(t,leaf,s*.097,.294,0,.112,.047,.061,s*.52);
     });
-    const top=group(g,0,k===4?.801:k===7?.783:.727,0);
-    if(k===4||k===5)piece(top,"bloom"+k,k===4?bloom:shooter);
+    const top=group(g,0,baseKind===4?.801:baseKind===7?.783:.727,0);
+    if(k===15)piece(top,"cherry",cherry);
+    else if(k===14)piece(top,"icepea",t=>shooter(t,true));
+    else if(baseKind===4||baseKind===5)piece(top,"bloom"+k,baseKind===4?bloom:shooter);
     let jaws;
-    if(k===7){
+    if(baseKind===7){
         top.rotation.y=.59;
         jaws=sides.map(s=>piece(top,"jaw"+s,t=>maw(t,s>0)));
     }
     return {g,update(step,idle){
         const bounce=abs(sin(step)),roll=.112*sin(step)+.035*sin(idle);
-        g.position.y=bounce*(k===6?.077:.046);
-        if(k===6){
+        g.position.y=bounce*(baseKind===6?.077:.046);
+        if(baseKind===6){
             base.rotation.z=roll;base.position.y=abs(roll)*.263;
         }else{
             top.rotation.z=roll;top.rotation.x=.063*sin(step*2+idle);
@@ -302,7 +338,7 @@ function zombieFace(t,k){
     }else for(let i=-2;i<=2;i++)
         line(t,ink,.011,[i*.077,.278-abs(i)*.022,0],[i*.092,.368-abs(i)*.027,-.04],[i*.097+.036,.352-abs(i)*.03,-.045]);
 }
-function biped(parent,k){
+function biped(parent,k,type=k){
     const g=group(parent),zombie=k>=8;
     const body=piece(g,"body"+k,t=>zombie?zombieBody(t):torso(t,k));
     const face=piece(body,"helmet"+k,t=>zombie?zombieFace(t,k):helmet(t,k));
@@ -339,6 +375,18 @@ function biped(parent,k){
         foot.position.y=zombie?-.29:-.34;
         joints.push({s,arm,thigh,calf,foot});
     }
+    if(type<50){
+        const accent=[0xff7b2f,0x39d9ff,0x88f4ff,0xffa52e,0xd842ff,0x38f4ba,0xff5b52,0x6f7cff][type%8];
+        oval(g,accent,0,1.312,.205,.035,.046,.018);
+        line(g,accent,.009,[-.105,1.28,.173],[0,1.37,.199],[.105,1.28,.173]);
+    }else if(type>=100){
+        const accent=[0x6d7885,0xf4e6c8,0xc52a3a,0xffc21c,0x3b83f6,0x7c4dff][type%6];
+        oval(g,accent,0,1.32,.205,.045,.052,.018);
+        if(type===100)oval(g,0x4d5561,0,1.63,.03,.22,.035,.18);
+        if(type===101)box(g,0xfff6d3,0,1.31,.23,.13,.02,.015);
+        if(type===102)for(let i=-2;i<=2;i++)line(g,0xd1323d,.012,[i*.055,1.65,.02],[i*.075,1.78,-.02]);
+        if(type===103)for(const side of sides)bead(g,0xff4d67,side*.17,1.57,.13,.04,.06,.03);
+    }
     return {g,update(step,idle){
         const pace=step===0?0:1,up=-.022*sin(step)**2;
         const pelvis=zombie?.747:.790;
@@ -365,8 +413,10 @@ function biped(parent,k){
 export function guest(parent,k){
     const g=group(parent);
     g.name=names[k];
-    const flowers=k>=4&&k<=7;
-    const person=flowers?plant(g,k):biped(g,k);
+    const flowers=k>=50&&k<100;
+    const heroBase=k<50 ? k%4 : 0;
+    const zombieBase=k>=100 ? 8+(k%2) : heroBase;
+    const person=flowers?plant(g,k):biped(g,zombieBase,k);
     if(flowers){
         g.scale.setScalar(.914);
         return {g,update:person.update};

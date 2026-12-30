@@ -519,7 +519,7 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
 {
     const {guest,names,guestRadius}=await import("../js/zootopia-guests.js?v=1");
     const parent=new THREE.Group(),point=new THREE.Vector3();
-    assert.equal(new Set(names).size,10);
+    assert.equal(new Set(names).size,150);
     for(let k=0;k<names.length;k++){
         const {g,update}=guest(parent,k),other=guest(parent,k);
         const parts=o=>{
@@ -530,7 +530,7 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
         const first=parts(g),second=parts(other.g);
         assert.ok(first.length>0&&first.length===second.length);
         first.forEach((geo,i)=>assert.equal(geo,second[i]));
-        const plant=k>=4&&k<8;
+        const plant=k>=50&&k<100;
         for(let i=0;i<=36;i++){
             const far=i>=32&&i<36;
             update(i*Math.PI/16,i*.5,far?40:2);
@@ -548,8 +548,9 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
             });
             assert.ok(bottom>=-.002&&bottom<=(plant?.08:far?.04:.002),names[k]+" ground "+bottom);
             assert.ok(radius<=guestRadius(k),names[k]+" radius "+radius);
-            if(!plant)assert.equal(draws,far?1:10,names[k]+" articulated mesh count");
+            if(!plant&&far)assert.equal(draws,1,names[k]+" distant mesh count");
+            else if(!plant)assert.ok(draws>1,names[k]+" articulated mesh count");
         }
     }
-    console.log("Ten town guests: shared geometry, ground contact, clearance and distance switching passed.");
+    console.log("150 town guests: shared geometry, ground contact, clearance and distance switching passed.");
 }
