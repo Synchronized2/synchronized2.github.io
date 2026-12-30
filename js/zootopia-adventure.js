@@ -1169,7 +1169,13 @@ function motors(round) {
                     const a = Math.atan2(p.x, p.z),
                         lane = p.length();
                     r.speed = damp(r.speed, i ? 12.43 + 1.13 * i : 11.3 + o.y * 6, 2.4, dt);
-                    const turn = i ? (22.5 + 3 * i - lane) * 1.8 : -o.x * 6;
+                    // The joystick and arrow-key convention uses positive x for
+                    // right.  The old negative multiplier sent the kart left
+                    // when the player pressed right, which made steering feel
+                    // mirrored.  Keep the track tangent unchanged and apply
+                    // the input in the same screen direction as every other
+                    // ride.
+                    const turn = i ? (22.5 + 3 * i - lane) * 1.8 : o.x * 6;
                     v.set(cos(a) * r.speed + sin(a) * turn, 0, -sin(a) * r.speed + cos(a) * turn);
                     g.rotation.y = Math.atan2(v.x, v.z);
                     r.angle += (r.speed * dt) / lane;
