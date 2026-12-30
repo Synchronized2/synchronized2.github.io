@@ -68,6 +68,16 @@ const carouselMelody = [
     [659.25, 783.99, 880, 783.99, 659.25, 523.25]
 ];
 const daylight = seasons.map(({ sky, zenith, fill, sun }) => ({ ...weather[0], sky, zenith, fill, color: sun }));
+// Remote districts use the same world coordinates as the family-car road
+// system.  They are also used by the intro's full-island camera and hit test.
+const overviewDestinations = {
+    camp: { name: "森林露营谷", x: 268.57, z: -61.81, cx: 268.57, cz: -61.81, ride: true },
+    dino: { name: "远古恐龙岛", x: 465.75, z: -26.23, cx: 465.75, cz: -26.23, ride: true },
+    cove: { name: "海盗岛", x: 444.99, z: 52.09, cx: 444.99, cz: 52.09, ride: true },
+    range: { name: "野生动物园", x: 246.84, z: 44.31, cx: 246.84, cz: 44.31, ride: true },
+    frost: { name: "冰雪山谷", x: 299.41, z: 75.53, cx: 299.41, cz: 75.53, ride: true },
+    future: { name: "星际未来城", x: 410.54, z: -72.06, cx: 410.54, cz: -72.06, ride: true },
+};
 
 async function begin() {
     const startupRequiredIds = ["stage","start","hint","map","book","map-panel","map-art","map-compat","shops","fields","cycle","night-castle","parade","visit-tools","plan"];
@@ -976,6 +986,22 @@ async function begin() {
         cameraYaw = .015;
         tilt = .285;
         zoom = 1;
+        if (wideOverview && !trip) {
+            get("overview").disabled = true;
+            prepareRoads().then(() => {
+                get("overview").disabled = false;
+                updateCamera(1, true);
+                updateInterface();
+            }).catch(error => {
+                console.warn("整岛场景准备失败", error);
+                get("overview").disabled = false;
+                notice("整岛场景还在加载，请再点一次俯瞰全岛。", 3.5);
+            });
+        }
+    });
+    for (const label of labels) label.addEventListener("click", () => {
+        const id = label.dataset.place;
+        if (wideOverview && overviewDestinations[id]) enterTrip(id);
     });
     companionButton.addEventListener("click", () => {
         if (!companion) return;
@@ -2051,6 +2077,15 @@ async function begin() {
             if(!tap||!mapPanel.hidden||!guide.hidden||room||treehouse?.active||loadingTrip)return;
             const box=canvas.getBoundingClientRect();
             const ndc={x:(event.clientX-box.left)*2/box.width-1,y:1-(event.clientY-box.top)*2/box.height};
+            if(mode==="intro"&&wideOverview){
+                let nearest=null,best=.11;
+                for(const [id,place] of Object.entries(overviewDestinations)){
+                    projected.set(place.x,1.5,place.z).project(camera);
+                    const distance=Math.hypot(projected.x-ndc.x,projected.y-ndc.y);
+                    if(projected.z>-1&&projected.z<1&&distance<best){best=distance;nearest=id;}
+                }
+                if(nearest){enterTrip(nearest);return;}
+            }
             if(mode==="trip"){trip.tap(ndc);return;}
             if(mode!=="walk"||player.position.y>1||jump.progress<1)return;
             const hit=pickSurface(scene,camera,ndc,sites);
@@ -2331,7 +2366,18 @@ async function begin() {
             const span = Math.cos(elevation) * distance;
             // Leave room below the railway for the start buttons on wide screens.
             const islandCenter = 7 + 14 * T.MathUtils.smoothstep(camera.aspect, .72, 1.4);
-            look.set(wideOverview ? 0 : -1, wideOverview ? 2 : 5.75, wideOverview ? islandCenter : 4.5);
+            // Intro overview must frame the same merged mainland used by the
+            // family-car route.  The old target stayed over the town at x=0,
+            // so the eastern camp and dinosaur district were never reachable.
+            const overviewX = 218, overviewZ = 0;
+            const overviewDistance = wideOverview ? Math.max(470, 360 / Math.max(.25, Math.tan(camera.fov * Math.PI / 360) * camera.aspect)) : 0;
+            look.set(wideOverview ? overviewX : -1, wideOverview ? 2 : 5.75, wideOverview ? overviewZ : 4.5);
+            if (wideOverview) {
+                wanted.set(Math.sin(angle) * Math.cos(elevation) * overviewDistance,
+                    Math.sin(elevation) * overviewDistance,
+                    Math.cos(angle) * Math.cos(elevation) * overviewDistance).add(look);
+                return;
+            }
             wanted.set(Math.sin(angle) * span, Math.sin(elevation) * distance, Math.cos(angle) * span).add(look);
         } else if (mode === "tower") {
             if (outing.guests.length && !passenger) {
@@ -3280,7 +3326,7 @@ async function begin() {
         if(mode==="walk"&&!room&&!castlePortrait&&!watchingStreet)
             cutDepth.value=camera.position.distanceTo(lastLook);
         cullOutside();
-        trip?.outside(!room&&mode!=="dive"&&mode!=="intro",player.position,sky.night>.48);
+        trip?.outside(!room&&mode!=="dive"&&mode!=="intro" || mode==="intro"&&wideOverview,player.position,sky.night>.48,mode==="intro"&&wideOverview);
         animals(dt,player.position);
         seasonEffects.update(camera, elapsed, sky.night, !room && mode !== "dive" && mode !== "towerDeck", renderer.getPixelRatio());
         updateInterface();
@@ -3289,9 +3335,9 @@ async function begin() {
             const labelWidth = innerWidth <= 650 ? 68 : 86;
             const margin = labelWidth / 2 + 4;
             for (const label of labels) {
-                const place = places[label.dataset.place];
-                if (label.dataset.place==="tower" || !!place.ride !== wideOverview) { label.hidden = true; continue; }
-                if (wideOverview) projected.set(place.cx, 14, place.cz);
+                const place = places[label.dataset.place] || overviewDestinations[label.dataset.place];
+                if (!place || label.dataset.place==="tower" || !!place.ride !== wideOverview) { label.hidden = true; continue; }
+                if (wideOverview) projected.set(place.cx ?? place.x, 14, place.cz ?? place.z);
                 else projected.fromArray(place.label);
                 projected.project(camera);
                 const x = T.MathUtils.clamp((projected.x + 1) * .5 * innerWidth, margin, innerWidth - margin);
