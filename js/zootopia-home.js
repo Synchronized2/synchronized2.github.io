@@ -1146,15 +1146,6 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
         mode(true);
     };
     $("leave").onclick = exit;
-    $("pets").onclick=()=>{
-        if(!animals())return;
-        clearInput();closeFamily();$("panel").hidden=$("list").hidden=true;
-        if(!animals().friends.pets.some(f=>f.hearts===3)){
-            toast("先在屋外点「小动物」，喂满三颗心再带回家吧！");
-            return;
-        }
-        animals().ui.open(true);
-    };
     $("reset").onclick = () => {
         stand();
         path = [];
@@ -1365,19 +1356,6 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
     function tick(dt, familyTime=dt) {
         W = R.domElement.clientWidth || innerWidth;
         H = R.domElement.clientHeight || innerHeight;
-        const pets=animals();
-        if(pets?.ui.selected){
-            const eye=pets.ui.camera(Math.min(.5,familyTime));
-            pets.room(S,dt);
-            // Keep the balcony close-up unobstructed, even with four visitors.
-            const actors=[balconyDoor.p,A,...residents.map(r=>r.actor.root)];
-            const seen=actors.map(o=>o.visible);
-            for(const o of actors)o.visible=false;
-            R.render(S,eye);
-            actors.forEach((o,i)=>o.visible=seen[i]);
-            return;
-        }
-        pets?.room(S,dt);
         let moving = false;
         elapsed += dt;
         doorsTick(dt);
@@ -1500,7 +1478,6 @@ export function createTreehouse(R, actor, exit, residents = [], tv = null, anima
     }
     function leave() {
         if (!saved) return;
-        animals()?.ui.close();
         if (ui.pointerLockElement) document.exitPointerLock();
         saved.events.abort();
         closeFamily();

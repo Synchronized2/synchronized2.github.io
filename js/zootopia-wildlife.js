@@ -1,4 +1,4 @@
-import {createFriends,companionPanel} from "./zootopia-pets.js?v=2";
+import {createFriends,companionPanel} from "./zootopia-pets.js?v=3";
 import {east,highway,townClear} from "./zootopia-roads.js?v=2";
 const T=window.THREE;
 const {random,cos,sin,hypot,PI}=Math;
@@ -79,7 +79,7 @@ export function createWildlife(scene,walkable,height,api) {
         if(!q)return;
         const active=Math.max(f.eat,f.pat),pulse=sin(PI*Math.min(1,active/1.22));
         const y=indoor?f.y:friends.ground(q.x,q.z);
-        const bird=f.i===2,s=f.size*(indoor?1:f.i===1?1.5:1.2);
+        const bird=f.i===2,nativeHeight=f.i===0?.56:f.i===1?1.4:.31,s=f.height/nativeHeight;
         const flap=bird&&(q.moving||f.pat>0);
         draw({kind:f.kind,pet:f,scale:s,seed:f.seed,x:q.x,z:q.z,dir:q.dir,
             y:y+(flap?(q.moving?.56:.18*pulse):0)+(f.pat>0&&f.i===0?.22*pulse:0)+(bird&&f.eat>0?.04*sin(18*t):0),
@@ -116,7 +116,7 @@ export function createWildlife(scene,walkable,height,api) {
         friends.advance(dt);
         const env=api?.environment();
         for(const f of friends.pets){
-            if(f.hearts===3&&!f.stay&&env?.allowed)friends.follow(f,env,dt);
+            if(f.hearts===3&&env?.allowed)friends.follow(f,env,dt);
             else f.pos=null;
         }
         const safe=(x,z,r)=>x<152?townClear(x,z,r)&&walkable(x,z)&&!highway(x,z)&&!trip?.aroundCar(x,z):
@@ -207,7 +207,7 @@ export function createWildlife(scene,walkable,height,api) {
     update.focus=(dt)=>{
         const view=ui.camera(dt);
         begin(scene,dt);
-        if(!ui.selected.stay)renderFriend(ui.selected);
+        renderFriend(ui.selected);
         finish();
         return view;
     };

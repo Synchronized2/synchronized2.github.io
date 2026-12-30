@@ -21,13 +21,11 @@ for(const pet of friends.pets){
         assert.equal(pet.hearts,i);friends.advance(1.25);
         assert.equal(createFriends(canWalk,walkHeight).pets[pet.i].hearts,i);
     }
-    friends.stay(pet,true);
-    assert.ok(!friends.feed(pet));
+    assert.ok(!("stay" in pet));
     assert.ok(friends.feed(pet,true));
 }
 friends=createFriends(canWalk,walkHeight);
-assert.ok(friends.pets.every(f=>f.stay&&f.meals===4));
-friends.pets.forEach(f=>friends.stay(f,false));
+assert.ok(friends.pets.every(f=>!("stay" in f)&&f.meals===4));
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 let count=0;
 for(const [x,z] of [[0,16.7],[-16,5.2],[-30,3],[0,8],[95,-19.5]]){
@@ -58,10 +56,10 @@ for(const f of friends.pets){
 }
 const key=[...store.keys()][0];
 store.set(key,'{"兔子":{"hearts":10,"stay":true},"麻雀":{"hearts":1,"stay":true}}');
-assert.ok(!createFriends(canWalk,walkHeight).pets.some(f=>f.stay));
+assert.ok(createFriends(canWalk,walkHeight).pets.every(f=>!("stay" in f)));
 store.set(key,"invalid");
 assert.ok(createFriends(canWalk,walkHeight).pets.every(f=>!f.hearts));
 globalThis.localStorage.setItem=()=>{throw Error("quota");};
 assert.ok(friends.feed(friends.pets[0]));
 assert.equal(friends.writable,false);
-console.log("Food, trust, cooldown, adoption, reload, bridge parking and "+count+" safe companion positions passed.");
+console.log("Food, trust, cooldown, outdoor-only companions, reload, bridge parking and "+count+" safe companion positions passed.");

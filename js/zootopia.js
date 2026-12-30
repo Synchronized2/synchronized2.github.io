@@ -10,7 +10,7 @@ import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
 import { createFormation, sail } from "./zootopia-party.js?v=6";
 import { createOutings, castleClear } from "./zootopia-outings.js?v=3";
-import { createTreehouse } from "./zootopia-home.js?v=10";
+import { createTreehouse } from "./zootopia-home.js?v=11";
 import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=15";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=6";
@@ -341,7 +341,7 @@ async function begin() {
         if(resident.id==="father")return nearby(places.fishing)?places.fishing:null;
         if(resident.id==="mother")return atDoor(player.position);
         if(!wildlife?.friends)return null;
-        for(const animal of wildlife.friends.pets)if(!animal.stay&&nearby(animal.pos))return animal.pos;
+        for(const animal of wildlife.friends.pets)if(nearby(animal.pos))return animal.pos;
         return null;
     }
     function updateMoments(){
@@ -745,15 +745,6 @@ async function begin() {
         return {allowed,away,trip,p:player.position,yaw:player.rotation.y,
             others:world.residents.filter(r=>!away||followers.has(r)).map(r=>r.actor.root.position)};
     }
-    function bringPetHome(away,index){
-        if(away){trip.routeTo("home");return;}
-        if(!animalContext().allowed)return;
-        mapPanel.querySelector('[data-destination="treehouse"]').click();
-        enterTreehouse();
-        const f=wildlife.friends.pets[index];
-        wildlife.friends.stay(f,true);
-        wildlife.ui.open(true,index);
-    }
     function animals(dt,p){
         const visible=!room && (mode==="walk"||mode==="trip"&&!trip.onRiver);
         if(wildlife)wildlife(visible,dt,p,mode==="trip"&&trip.phase==="drive",trip);
@@ -953,9 +944,9 @@ async function begin() {
             if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:4000});
             else setTimeout(warm,1800);
         }
-        import("./zootopia-wildlife.js?v=3").then(({createWildlife})=>{
+        import("./zootopia-wildlife.js?v=4").then(({createWildlife})=>{
             wildlife=createWildlife(scene,canWalk,walkHeight,{
-                canvas,camera,park,environment:animalContext,notice,clear:clearInput,goHome:bringPetHome
+                canvas,camera,park,environment:animalContext,notice,clear:clearInput
             });
         }).catch(e=>console.warn("小动物暂时没来",e));
         updateInterface();

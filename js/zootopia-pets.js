@@ -1,13 +1,13 @@
-// One familiar animal per species. Trust and the choice of where to live
-// outlast any particular rendering of the transient woodland population.
+// One familiar animal per species. Feeding builds trust and lets a friend
+// follow 六一 around the town. Animals remain outdoor companions.
 import {treeClear} from "./zootopia-roads.js?v=2";
 const T=window.THREE;
 const {sin,cos,hypot,PI}=Math;
 const key="zoo-animal-friends-v1";
 const kinds=[
-    {kind:"兔子",name:"棉花",food:"喂胡萝卜",reach:.39,size:.76,x:3.42,z:12.63,y:.064},
-    {kind:"小鹿",name:"点点",food:"喂青草",reach:.67,size:.59,x:1.04,z:12.57,y:.064},
-    {kind:"麻雀",name:"啾啾",food:"撒谷子",reach:.23,size:.96,x:1.79,z:12.77,y:.905}
+    {kind:"兔子",name:"棉花",food:"喂胡萝卜",reach:.33,height:.40,x:3.42,z:12.63,y:.064},
+    {kind:"小鹿",name:"点点",food:"喂青草",reach:.67,height:1.12,x:1.04,z:12.57,y:.064},
+    {kind:"麻雀",name:"啾啾",food:"撒谷子",reach:.20,height:.14,x:1.79,z:12.77,y:.905}
 ];
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function createFriends(walk,height){
@@ -16,25 +16,21 @@ export function createFriends(walk,height){
     const pets=kinds.map((k,i)=>{
         const data=save[k.kind]||{};
         const hearts=Number.isInteger(data.hearts)&&data.hearts>=0&&data.hearts<=3?data.hearts:0;
-        return {...k,i,hearts,stay:hearts===3&&data.stay===true,meals:Number.isSafeInteger(data.meals)&&data.meals>=0?data.meals:0,
+        return {...k,i,hearts,meals:Number.isSafeInteger(data.meals)&&data.meals>=0?data.meals:0,
             seed:Number.isFinite(data.seed)?data.seed:[1.3,2.1,4.8][i],pos:null,eat:0,pat:0,blocked:0};
     });
     function persist(){
         try{
-            localStorage.setItem(key,JSON.stringify(Object.fromEntries(pets.map(({kind,hearts,stay,meals,seed})=>
-                [kind,{hearts,stay,meals,seed}]))));
+            localStorage.setItem(key,JSON.stringify(Object.fromEntries(pets.map(({kind,hearts,meals,seed})=>
+                [kind,{hearts,meals,seed}]))));
             writable=true;
         }catch{writable=false;}
     }
     function feed(pet,inside=false){
-        if(pet.eat>0||inside&&pet.hearts<3||!inside&&pet.stay)return false;
+        if(pet.eat>0||inside&&pet.hearts<3)return false;
         pet.hearts=Math.min(3,pet.hearts+1);
         pet.meals++;pet.eat=1.22;
         persist();return true;
-    }
-    function stay(pet,value) {
-        if(pet.hearts<3)return;
-        pet.stay=value;pet.pos=null;persist();
     }
     function advance(dt){
         for(const pet of pets){
@@ -105,7 +101,7 @@ export function createFriends(walk,height){
         pet.blocked+=dt;
     }
     function ground(x,z){return x<152?height(x,z):.043;}
-    return {pets,feed,stay,spot,advance,follow,ground,get writable(){return writable;}};
+    return {pets,feed,spot,advance,follow,ground,get writable(){return writable;}};
 }
 
 // Shared controls for the outdoor encounter and the balcony camera.
@@ -119,25 +115,21 @@ export function companionPanel(friends,api){
         const f=chosen,full=f.hearts===3;
         for(const [i,b] of tabs.entries()){
             b.setAttribute("aria-pressed",String(f===friends.pets[i]));
-            b.disabled=inside&&friends.pets[i].hearts!==3;
+            b.disabled=false;
         }
         get("title").textContent=f.kind+" · "+f.name;
         get("hearts").textContent="♥".repeat(f.hearts)+"♡".repeat(3-f.hearts);
         get("hearts").setAttribute("aria-label","亲近度 "+f.hearts+"/3");
         get("feed").textContent=f.food;
-        get("feed").hidden=!inside&&f.stay;
         get("feed").disabled=f.eat>0;
-        get("pat").hidden=!full||!inside&&f.stay;
-        get("reside").hidden=!full;
-        get("reside").textContent=inside?(f.stay?"带出门":"留在树屋"):
-            env.away?"开回树屋":f.stay?"去树屋看它":"带回树屋";
-        get("place").textContent=inside?"风铃树屋 · 阳台":f.stay?"住在树屋":full?"跟随六一":"林间相遇";
-        tip(!full?"再喂 "+(3-f.hearts)+" 次，"+f.name+"就愿意跟你走啦":
-            f.stay?"在树屋安家啦 · 已喂 "+f.meals+" 次":inside?"出门会跟随六一，也可以留在这里。":"已经是好朋友啦 · 已喂 "+f.meals+" 次");
+        get("pat").hidden=!full;
+        get("place").textContent=full?"跟随六一":"林间相遇";
+        tip(!full?"再喂 "+(3-f.hearts)+" 次，"+f.name+"就会跟着六一走啦":
+            "已经是好朋友啦 · 已喂 "+f.meals+" 次，正在小镇里陪着六一");
         if(!friends.writable)tip("浏览器无法保存，本次游玩仍可继续。");
     }
     function choose(f){
-        if(!inside&&!f.stay){
+        if(!inside){
             const q=friends.spot(f,env,true);
             if(!q){api.notice("走到旁边宽敞的地方，再叫小动物过来吧。");return false;}
             f.pos=q;
@@ -149,7 +141,7 @@ export function companionPanel(friends,api){
         if(chosen)return;
         inside=home;env=api.environment();
         if(!inside&&!env.allowed)return;
-        const f=friends.pets[index]||friends.pets.find(k=>home?k.hearts===3:!k.stay)||(!home?friends.pets[0]:null);
+        const f=friends.pets[index]||friends.pets.find(k=>home?k.hearts===3:k.hearts<3)||friends.pets[0];
         if(!f||!choose(f))return;
         api.clear();
         if(document.pointerLockElement)document.exitPointerLock();
@@ -175,15 +167,6 @@ export function companionPanel(friends,api){
         if(!chosen)return;
         chosen.pat=1.25;tip(chosen.name+["开心地蹦了一下！","亲昵地点点头！","扑扑翅膀和你打招呼！"][chosen.i]);
     };
-    get("reside").onclick=()=>{
-        if(!chosen||chosen.hearts!==3)return;
-        if(inside){
-            friends.stay(chosen,!chosen.stay);paint();
-        }else{
-            const index=chosen.i,away=env.away;
-            close();api.goHome(away,index);
-        }
-    };
     window.addEventListener("keydown",e=>{
         if(!chosen)return;
         e.stopImmediatePropagation();
@@ -200,14 +183,14 @@ export function companionPanel(friends,api){
             view.position.set(2.10,1.32,10.68);
             view.lookAt(x,aspect<1?f.y+[.38,.49,.19][f.i]:.46,12.64);
             view.fov=aspect<1?65:Math.max(49,2*Math.atan(1.12/aspect)*180/PI);
-        }else if(!f.stay){
+        }else{
             const q=f.pos,y=friends.ground(q.x,q.z),d=Math.min(distance(q,env.p)-.33,[1.48,1.97,1.1][f.i]);
             view.position.set(q.x+d*sin(q.dir),y+[.91,1.56,.62][f.i],q.z+d*cos(q.dir));
             view.lookAt(q.x,y+[.31,.61,.16][f.i],q.z);
             view.fov=aspect<1?77:[70,84,67][f.i];
         }
         view.updateProjectionMatrix();view.updateMatrixWorld();
-        return !inside&&f.stay?api.camera:view;
+        return view;
     }
     return {open,close,camera,get selected(){return chosen;},get inside(){return inside;}};
 }
