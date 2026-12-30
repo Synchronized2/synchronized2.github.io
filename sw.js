@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v128-webgl-fallback";
+const CACHE_NAME = "solar-system-v129-map-dom-fix";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -26,7 +26,7 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=20",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=81",
+    "./js/zootopia.js?v=82",
     "./js/zootopia-company.js?v=2",
     "./js/zootopia-rainwear.js?v=4",
     "./js/zootopia-guests.js?v=3",
