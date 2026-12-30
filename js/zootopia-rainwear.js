@@ -92,45 +92,18 @@ function make(root,girl){
         for(const {geometry,color,rain} of sleeves)geometry.setAttribute("color",on?rain:color);
     }}];
 }
-function winterMake(root,girl){
-    const head=root.getObjectByName("Head");
-    const left=root.getObjectByName("Hand.L"),right=root.getObjectByName("Hand.R");
-    if(!head||!left||!right)return [];
-    const color=girl?0xff76a9:0x4e8ed1,trim=girl?0xffe8f4:0xffd8a8;
-    // Use compact ear pads instead of a torus. The CharacterKit head bone is
-    // already rotated into face space, so a large ring would surround the body.
-    const earmuff=piece(head,(add,ball)=>{
-        ball(color,-.14,.015,.11,.062,.082,.045);
-        ball(color,.14,.015,.11,.062,.082,.045);
-        add(new T.CylinderGeometry(.018,.018,.25,8),color,0,.055,.05,1,1,1,.0);
-        ball(trim,-.14,.015,.112,.026,.032,.018);
-        ball(trim,.14,.015,.112,.026,.032,.018);
-    });
-    earmuff.name=girl?"粉色暖耳套":"蓝色暖耳套";
-    const gloves=[];
-    for(const [hand,side] of [[left,-1],[right,1]]){
-        const glove=piece(hand,(add,ball)=>{
-            ball(color,0,0,.015,.062,.071,.052);
-            ball(trim,side*.032,.004,.042,.026,.018,.02);
-        });
-        glove.name=girl?"粉色暖手套":"蓝色暖手套";
-        gloves.push(glove);
-    }
-    return [earmuff,...gloves];
-}
 export function rainwear(){
     const suits=new Map();
-    return (wet,boy,residents,winter=false)=>{
-        const children=[{root:boy,girl:false},{root:residents.find(r=>r.id==="sister")?.actor.root,girl:true}];
-        for(const child of children){
-            if(!child.root)continue;
-            let entry=suits.get(child.root);
-            if(!entry){
-                entry={rain:make(child.root,child.girl),winter:winterMake(child.root,child.girl),wet:null,cold:null};
-                suits.set(child.root,entry);
-            }
-            if(entry.wet!==wet){for(const part of entry.rain)part.visible=wet;entry.wet=wet;}
-            if(entry.cold!==winter){for(const part of entry.winter)part.visible=winter;entry.cold=winter;}
+    return (wet,boy,residents)=>{
+        if(wet){
+            if(!suits.has(boy))suits.set(boy,make(boy,false));
+            for(const r of residents)if(r.id==="sister"&&!suits.has(r.actor.root))
+                suits.set(r.actor.root,make(r.actor.root,true));
+        }
+        for(const suit of suits.values()){
+            if(suit.wet===wet)continue;
+            for(const part of suit)part.visible=wet;
+            suit.wet=wet;
         }
     };
 }
