@@ -2059,7 +2059,11 @@ async function begin() {
         // camera.  Keep the mobile pointer path explicit as well, otherwise
         // a touch that starts over the intro copy never reaches the canvas.
         const introOverview = mode === "intro" && wideOverview;
-        if (event.button !== 0 || drag || (overview && !introOverview)) return;
+        // `overview` is the penthouse floor-plan flag. It must lock input
+        // only while that floor plan is actually on screen. A stale value
+        // must never disable orbiting in the island intro or family car.
+        const planOverview = mode === "towerDeck" && overview;
+        if (event.button !== 0 || drag || planOverview) return;
         event.preventDefault();
         canvas.setPointerCapture(event.pointerId);
         drag = { id:event.pointerId,x:event.clientX,y:event.clientY,sx:event.clientX,sy:event.clientY,time:performance.now(),moved:false };
