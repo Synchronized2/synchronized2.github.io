@@ -135,6 +135,13 @@ for(let mask=0;mask<8;mask++){
         assert.equal(r.actor.root.scale.x,r.id==="sister"?.43:.83);
     }
 }
+// A real user can start at the treehouse, board the SUV there, and then pick
+// a remote destination. Keep that route covered separately from garage starts.
+team=[boy];
+trip.enter("garage",[]);
+route("home");
+route("camp");
+trip.leave();
 // On foot and behind the wheel the bridge uses the same world coordinates.
 const {createWildlife}=await import("../js/zootopia-wildlife.js");
 const updateAnimals=createWildlife(town,canWalk,walkHeight);
