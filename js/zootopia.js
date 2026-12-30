@@ -4,7 +4,7 @@ import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
 import {familyTime} from "./zootopia-bonds.js?v=4";
 import {seatBody,footboard} from "./zootopia-seats.js?v=1";
-import {treeClear} from "./zootopia-roads.js?v=2";
+import {treeClear,coast} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
 import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
@@ -2579,7 +2579,20 @@ async function begin() {
     }
 
     const mapState = { scale: 1, panX: 0, panY: 0, pointers: new Map(), moved: false, lastX: 0, lastY: 0, pinch: null, facilities: true };
-    const mapBase = (x, z) => [420 + x * 4.1, 300 + z * 3.44];
+    // The merged mainland spans roughly x=-116..552 and z=-151..146.
+    // Keep the whole diorama inside the 840x600 canvas at the default zoom,
+    // so the eastern camp and dinosaur island are reachable by a normal drag.
+    const mapProjection = { cx: 218, cz: 0, sx: 1.05, sz: 1.67 };
+    const mapBase = (x, z) => [420 + (x - mapProjection.cx) * mapProjection.sx, 300 + (z - mapProjection.cz) * mapProjection.sz];
+    const mapPlaces = {
+        ...places,
+        camp: { name: "森林露营谷", x: 268.57, z: -61.81 },
+        dino: { name: "远古恐龙岛", x: 465.75, z: -26.23 },
+        cove: { name: "海盗岛", x: 444.99, z: 52.09 },
+        range: { name: "野生动物园", x: 246.84, z: 44.31 },
+        frost: { name: "冰雪山谷", x: 299.41, z: 75.53 },
+        future: { name: "星际未来城", x: 410.54, z: -72.06 },
+    };
     function mapPoint(x, z) {
         const [u, v] = mapBase(x, z);
         return [420 + (u - 420) * mapState.scale + mapState.panX, 300 + (v - 300) * mapState.scale + mapState.panY];
@@ -2587,10 +2600,10 @@ async function begin() {
     function drawMap() {
         const map = get("map-art");
         const context = map.getContext("2d");
-        const project = (x, z) => [x * 4.1, z * 3.44];
+        const project = (x, z) => [(x - mapProjection.cx) * mapProjection.sx, (z - mapProjection.cz) * mapProjection.sz];
         const scale = mapState.scale;
-        const names = {castle:"城堡",treehouse:"树屋",wheel:"摩天轮",carousel:"木马",dock:"码头",airfield:"飞行站",coaster:"过山车",cups:"茶杯",rocket:"飞船",pirate:"海盗船",balloon:"风车花田",jungle:"小火车",tower:"天际塔",fishing:"钓鱼",dive:"潜水"};
-        const tones = {castle:"#d85d75",treehouse:"#6a9b54",wheel:"#d8874f",carousel:"#d9a03c",dock:"#368ea4",airfield:"#6274b7",coaster:"#cf654d",cups:"#df7fa1",rocket:"#6677b7",pirate:"#5b708d",balloon:"#c77a3f",jungle:"#4d9b72",tower:"#7c68a8",fishing:"#378a9b",dive:"#277f8c"};
+        const names = {castle:"城堡",treehouse:"树屋",wheel:"摩天轮",carousel:"木马",dock:"码头",airfield:"飞行站",coaster:"过山车",cups:"茶杯",rocket:"飞船",pirate:"海盗船",balloon:"风车花田",jungle:"小火车",tower:"天际塔",fishing:"钓鱼",dive:"潜水",camp:"露营谷",dino:"恐龙岛",cove:"海盗岛",range:"动物园",frost:"冰雪山谷",future:"未来城"};
+        const tones = {castle:"#d85d75",treehouse:"#6a9b54",wheel:"#d8874f",carousel:"#d9a03c",dock:"#368ea4",airfield:"#6274b7",coaster:"#cf654d",cups:"#df7fa1",rocket:"#6677b7",pirate:"#5b708d",balloon:"#c77a3f",jungle:"#4d9b72",tower:"#7c68a8",fishing:"#378a9b",dive:"#277f8c",camp:"#e17b35",dino:"#228761",cove:"#c2583e",range:"#6b9b45",frost:"#6da9cf",future:"#6575b9"};
         const drawShadow = (x,y,w,h=7,alpha="#21433842") => { context.fillStyle=alpha; context.beginPath(); context.ellipse(x+4,y+6,w,h,0,0,Math.PI*2); context.fill(); };
         const prism = (x,y,w,h,color,roof=0) => {
             drawShadow(x,y,w*.7,5);
@@ -2647,15 +2660,20 @@ async function begin() {
         context.translate(420+mapState.panX,300+mapState.panY); context.scale(scale,scale);
         const backdrop=context.createLinearGradient(-420,-300,420,300);backdrop.addColorStop(0,"#dff2cf");backdrop.addColorStop(.52,"#bfe3b0");backdrop.addColorStop(1,"#9ecb9f");context.fillStyle=backdrop;context.fillRect(-420,-300,840,600);
         // A warm miniature-island base gives the map a diorama feel.
-        context.fillStyle="#a8d391";context.strokeStyle="#f2dfb3";context.lineWidth=8;context.beginPath();context.moveTo(-392,-244);context.quadraticCurveTo(-220,-288,20,-254);context.quadraticCurveTo(270,-287,390,-194);context.quadraticCurveTo(422,-42,374,166);context.quadraticCurveTo(250,270,20,246);context.quadraticCurveTo(-238,278,-395,164);context.quadraticCurveTo(-430,-30,-392,-244);context.closePath();context.fill();context.stroke();
-        const [lx,ly]=project(lake.x,lake.z);context.fillStyle="#6fbcc2";context.beginPath();context.ellipse(lx,ly,lake.rx*4.1,lake.rz*3.44,0,0,Math.PI*2);context.fill();context.strokeStyle="#c7ead2";context.lineWidth=4;context.stroke();
-        context.fillStyle="#68aeb8";context.beginPath();context.moveTo(-420,project(0,8)[1]-18);context.lineTo(project(10,0)[0]-420,project(0,8)[1]-18);context.lineTo(project(10,0)[0]-420,project(0,8)[1]+18);context.lineTo(-420,project(0,8)[1]+18);context.closePath();context.fill();
+        context.fillStyle="#a8d391";context.strokeStyle="#f2dfb3";context.lineWidth=8;context.beginPath();
+        coast.forEach(([x,z],i)=>{const [px,py]=project(x,z);if(i)context.lineTo(px,py);else context.moveTo(px,py);});
+        context.closePath();context.fill();context.stroke();
+        const [lx,ly]=project(lake.x,lake.z);context.fillStyle="#6fbcc2";context.beginPath();context.ellipse(lx,ly,lake.rx*mapProjection.sx,lake.rz*mapProjection.sz,0,0,Math.PI*2);context.fill();context.strokeStyle="#c7ead2";context.lineWidth=4;context.stroke();
         // Roads are raised ribbons with a dashed center, like a tiny park model.
         context.lineCap="round";context.lineJoin="round";
         for(const path of world.paths){context.beginPath();for(const [i,[x,z]] of path.entries())i?context.lineTo(...project(x,z)):context.moveTo(...project(x,z));context.strokeStyle="#6d6a57";context.lineWidth=17;context.stroke();context.strokeStyle="#f7e7c3";context.lineWidth=11;context.stroke();context.strokeStyle="#d1b783";context.lineWidth=1.5;context.setLineDash([7,8]);context.stroke();context.setLineDash([]);}
+        // The merged island's ring road connects every outer district.
+        context.beginPath();
+        for(let i=0;i<=160;i++){const a=i*Math.PI*2/160,x=350-122*Math.cos(a),z=-83*Math.sin(a),[px,py]=project(x,z);i?context.lineTo(px,py):context.moveTo(px,py);}
+        context.strokeStyle="#6d6a57";context.lineWidth=13;context.stroke();context.strokeStyle="#f7e7c3";context.lineWidth=8;context.stroke();context.strokeStyle="#d1b783";context.lineWidth=1.4;context.setLineDash([6,7]);context.stroke();context.setLineDash([]);
         const treeGroups=[[-19,-12,11],[-14,-14,9],[18,-8,10],[-19,11,12],[-10,11,9],[28,29,12],[14,27,9],[36,11,8],[17,28,10]];
         for(const [gx,gz,count] of treeGroups)for(let i=0;i<count;i++){const ang=i*2.399+gx*.1,r=1.1+(i%4)*.55,[x,y]=project(gx+Math.cos(ang)*r,gz+Math.sin(ang)*r);tree(x,y,.72+(i%3)*.12);}
-        if(mapState.facilities)for(const [id,place] of Object.entries(places)){const [x,y]=project(place.x,place.z);facility(id,x,y);}
+        if(mapState.facilities)for(const [id,place] of Object.entries(mapPlaces)){const [x,y]=project(place.x,place.z);facility(id,x,y);}
         const actor=shoreReturn?.position??(room?places[room]:player.getWorldPosition(anchor));const [px,py]=project(actor.x,actor.z);context.fillStyle="#fff7df";context.strokeStyle="#244638";context.lineWidth=2.5;context.beginPath();context.moveTo(px,py-23);context.lineTo(px+11,py+7);context.lineTo(px,py+2);context.lineTo(px-11,py+7);context.closePath();context.fill();context.stroke();context.fillStyle="#d85d75";context.beginPath();context.arc(px,py-3,4,0,Math.PI*2);context.fill();
         context.fillStyle="#244638";context.font="bold 18px sans-serif";context.textAlign="left";context.textBaseline="top";context.fillText("风铃小镇",-386,-278);context.font="11px sans-serif";context.fillStyle="#527464";context.fillText("微缩景观地图 · 点击设施前往",-386,-256);
         context.restore();
@@ -2674,7 +2692,7 @@ async function begin() {
     mapCanvas.addEventListener("wheel", event => { event.preventDefault(); const r = mapCanvas.getBoundingClientRect(); setMapScale(mapState.scale * (event.deltaY < 0 ? 1.14 : .88), (event.clientX - r.left) * mapCanvas.width / r.width, (event.clientY - r.top) * mapCanvas.height / r.height); }, { passive: false });
     mapCanvas.addEventListener("pointerdown", event => { mapCanvas.setPointerCapture(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); mapState.moved = false; mapState.lastX = event.clientX; mapState.lastY = event.clientY; mapCanvas.classList.add("is-dragging"); });
     mapCanvas.addEventListener("pointermove", event => { if (!mapState.pointers.has(event.pointerId)) return; const previous = mapState.pointers.get(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); const dx = event.clientX - previous[0], dy = event.clientY - previous[1]; if (Math.abs(dx) + Math.abs(dy) > 1) mapState.moved = true; if (mapState.pointers.size === 1) { mapState.panX += dx * mapCanvas.width / mapCanvas.clientWidth; mapState.panY += dy * mapCanvas.height / mapCanvas.clientHeight; drawMap(); } else if (mapState.pointers.size === 2) { const points = [...mapState.pointers.values()]; const distance = Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]); if (!mapState.pinch) mapState.pinch = { distance, scale: mapState.scale }; else setMapScale(mapState.pinch.scale * distance / mapState.pinch.distance); } });
-    function finishMapPointer(event) { const wasMoved = mapState.moved; mapState.pointers.delete(event.pointerId); if (!mapState.pointers.size) { mapState.pinch = null; mapCanvas.classList.remove("is-dragging"); } if (wasMoved) return; const r = mapCanvas.getBoundingClientRect(); const px = (event.clientX - r.left) * mapCanvas.width / r.width, py = (event.clientY - r.top) * mapCanvas.height / r.height; const worldX = ((px - 420 - mapState.panX) / mapState.scale) / 4.1, worldZ = ((py - 300 - mapState.panY) / mapState.scale) / 3.44; let nearest = null, distance = 4.8; for (const [id, place] of Object.entries(places)) { const d = Math.hypot(worldX - place.x, worldZ - place.z); if (d < distance) { nearest = id; distance = d; } } if (nearest) navigateToPlace(nearest); }
+    function finishMapPointer(event) { const wasMoved = mapState.moved; mapState.pointers.delete(event.pointerId); if (!mapState.pointers.size) { mapState.pinch = null; mapCanvas.classList.remove("is-dragging"); } if (wasMoved) return; const r = mapCanvas.getBoundingClientRect(); const px = (event.clientX - r.left) * mapCanvas.width / r.width, py = (event.clientY - r.top) * mapCanvas.height / r.height; const worldX = ((px - 420 - mapState.panX) / mapState.scale) / mapProjection.sx + mapProjection.cx, worldZ = ((py - 300 - mapState.panY) / mapState.scale) / mapProjection.sz + mapProjection.cz; let nearest = null, distance = 5.8; for (const [id, place] of Object.entries(mapPlaces)) { const d = Math.hypot(worldX - place.x, worldZ - place.z); if (d < distance) { nearest = id; distance = d; } } if (nearest) ["camp","dino","cove","range","frost","future"].includes(nearest) ? enterTrip(nearest) : navigateToPlace(nearest); }
     mapCanvas.addEventListener("pointerup", finishMapPointer); mapCanvas.addEventListener("pointercancel", finishMapPointer);
     get("map-plus").onclick = () => setMapScale(mapState.scale * 1.25);
     get("map-minus").onclick = () => setMapScale(mapState.scale * .8);
