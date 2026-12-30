@@ -2,7 +2,7 @@ import {controls,bake,span} from "./zootopia-action.js?v=1";
 import {decorate} from "./zootopia-decor.js?v=1";
 import {placesToVisit,fields} from "./zootopia-avenue.js?v=2";
 import {group,box,ball,rod,drum,cone,sit,support} from "./zootopia-isles.js?v=6";
-import {instanceParts} from "./zootopia-art.js?v=3";
+import {instanceParts} from "./zootopia-art.js?v=5";
 import {createFormation} from "./zootopia-party.js?v=5";
 
 const T=window.THREE,{PI,sin,cos,hypot,abs}=Math,clamp=T.MathUtils.clamp;

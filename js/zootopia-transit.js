@@ -1,5 +1,5 @@
 import {group,box,ball,rod,drum,wheel,sit,support,row,seat} from "./zootopia-isles.js?v=6";
-import {instanceParts} from "./zootopia-art.js?v=3";
+import {instanceParts} from "./zootopia-art.js?v=5";
 const T=window.THREE, ink=0x234459,ivory=0xfff4cf,red=0xe85438,mint=0x149b93,gold=0xffb634;
 const {PI,sin,cos}=Math;
 

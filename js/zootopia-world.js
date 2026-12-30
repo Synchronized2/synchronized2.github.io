@@ -5,7 +5,7 @@ import { parks, buildParks } from "./zootopia-parks.js?v=9";
 import {highway,crossing} from "./zootopia-roads.js?v=2";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=13";
 import { createSeasons } from "./zootopia-seasons.js?v=5";
-import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=4";
+import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=5";
 import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=8";
 import { moonDirection } from "./zootopia-sky.js?v=5";
 import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=7";
@@ -185,10 +185,32 @@ function cobbleGeometry(offset) {
 function leafGeometry() {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute("position", new T.Float32BufferAttribute([
-        0, 0, 0, -.37, .40, .12, -.28, .76, .29, .04, 1, .52,
-        .34, .64, .26, .32, .30, .12, 0, .49, .27
+        0, 0, 0, -.37, .40, .08, -.28, .76, .20, 0, 1, .37,
+        .30, .76, .19, .37, .40, .06, 0, .46, .39
     ], 3));
-    geometry.setIndex([0, 6, 1, 1, 6, 2, 2, 6, 3, 3, 6, 4, 4, 6, 5, 5, 6, 0]);
+    // The center ridge gives leaves a readable highlight instead of a flat card.
+    // Back faces keep the small plants visible when the camera circles them.
+    geometry.setIndex([
+        0, 6, 1, 1, 6, 2, 2, 6, 3, 3, 6, 4, 4, 6, 5, 5, 6, 0,
+        1, 6, 0, 2, 6, 1, 3, 6, 2, 4, 6, 3, 5, 6, 4, 0, 6, 5
+    ]);
+    geometry.computeVertexNormals();
+    return geometry;
+}
+
+function grassGeometry() {
+    const geometry = new T.BufferGeometry();
+    // Three crossed blades make a small tuft read from both low and overhead
+    // cameras while remaining a single instanced mesh.
+    geometry.setAttribute("position", new T.Float32BufferAttribute([
+        -.5,0,0, 0,1,.08, .5,0,0,
+        0,0,-.5, .08,1,0, 0,0,.5,
+        -.36,0,-.36, .04,.86,.04, .36,0,.36
+    ], 3));
+    geometry.setIndex([
+        0,1,2, 2,1,0, 3,4,5, 5,4,3, 6,7,8, 8,7,6
+    ]);
+    geometry.setAttribute("color", new T.Float32BufferAttribute(new Array(9 * 3).fill(1), 3));
     geometry.computeVertexNormals();
     return geometry;
 }
@@ -287,7 +309,7 @@ function modeling(seasons) {
     const geometries = {
         box: new T.BoxGeometry(), rounded: roundedBox(.20), sphere: new T.SphereGeometry(1, 14, 10),
         shingle: shingleGeometry(),
-        crown: crownGeometry(), pine: crownGeometry(true),
+        crown: crownGeometry(), pine: crownGeometry(true), grass: grassGeometry(),
         tuft: new T.SphereGeometry(1,6,4), bud: new T.SphereGeometry(1,8,5),
         bead: new T.IcosahedronGeometry(1,0),
         pad: new T.CircleGeometry(1,16,.14,TAU-.28).rotateX(-Math.PI/2),
@@ -297,7 +319,9 @@ function modeling(seasons) {
         rod: new T.CylinderGeometry(1, 1, 1, 9),
         cone: new T.ConeGeometry(1, 1, 24)
     };
-    geometries.shrub = geometries.pebble;
+    // Bushes use the same faceted foliage silhouette as tree crowns instead of
+    // the old rock-like icosahedron. The shared buffer keeps the draw count flat.
+    geometries.shrub = crownGeometry();
     geometries.roofBoard = geometries.box;
     seasons.canopy(geometries.crown);
     seasons.canopy(geometries.pine);
@@ -307,7 +331,7 @@ function modeling(seasons) {
     const dummy = new T.Object3D();
     const batches = new Map();
     const foliage = new T.MeshStandardMaterial({ vertexColors: true, roughness: .93 });
-    const tiled = new Set(["pine", "crown", "tuft", "cobble", "cobbleWide", "bud", "leaf"]);
+    const tiled = new Set(["pine", "crown", "shrub", "grass", "tuft", "cobble", "cobbleWide", "bud", "leaf"]);
     let seed = 382419;
     function random() {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -348,7 +372,7 @@ function modeling(seasons) {
     }
     function flush() {
         for (const { parent, shape, color, shadow, transforms } of batches.values()) {
-            const material = shape === "crown" || shape === "pine" ? foliage : mat(color?.isMaterial ? color : 0xffffff);
+            const material = shape === "crown" || shape === "pine" || shape === "shrub" || shape === "grass" ? foliage : mat(color?.isMaterial ? color : 0xffffff);
             const set = new T.InstancedMesh(geometries[shape], material, transforms.length);
             transforms.forEach(({matrix, color}, i) => {
                 set.setMatrixAt(i, matrix);
@@ -956,6 +980,9 @@ function buildLandscape(outside, kit, glowing) {
                 batch(outside, "leaf", leaves[(i + j) % leaves.length], px, -.022, pz, height * .42,
                     height * (.82 + random() * .45), height * 1.02, angle + j * 2.4);
             }
+            if (i % 2 === 0) batch(outside, "grass", [0x4d8b4b, 0x659f4f, 0x82b85a][i % 3],
+                px + .06 * Math.cos(angle), -.02, pz + .06 * Math.sin(angle),
+                .18 + height * .35, .26 + height * .72, .18 + height * .35, angle);
         }
     }
 
@@ -981,6 +1008,9 @@ function buildLandscape(outside, kit, glowing) {
             for (let j=0;j<4;j++) {
                 batch(outside,"leaf",leaves[(i+j)%4],px,-.021,pz,.16,height*.67,.36,a+j*1.57);
             }
+            if (i % 3 === 0) batch(outside, "grass", [0x4d8b4b, 0x659f4f, 0x82b85a][i % 3],
+                px - .05 * Math.sin(a), -.02, pz - .05 * Math.cos(a),
+                .16 + height * .28, .28 + height * .64, .16 + height * .28, a + .7);
             batch(outside, "box", 0x55774b, px, height / 2, pz, .025, height, .025, a);
             if (i % 3) {
                 const pollen = [.069, .065, .077, .071, .062];

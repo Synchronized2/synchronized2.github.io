@@ -11,15 +11,20 @@ function turned(profile, steps = 24) {
 // Variation in the silhouette and baked-in occlusion keep the forest legible from the air.
 export function crownGeometry(pine = false) {
     const geometry = pine
-        ? turned([[0,-.56],[.71,-.57],[1,-.42],[.69,-.06],[.48,.16],[.24,.41],[0,.73]], 12)
-        : new T.SphereGeometry(1, 12, 8);
+        ? turned([[0,-.60],[.62,-.59],[.94,-.48],[.82,-.27],[.58,-.04],[.45,.19],[.25,.45],[0,.78]], 14)
+        : new T.SphereGeometry(1, 14, 9);
     const vertices = geometry.attributes.position;
     const shades = [];
     for (let i = 0; i < vertices.count; i++) {
         const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i);
-        const r = 1 + .094*Math.sin(x*6+z*3)*Math.cos(y*7) + .036*Math.cos(z*12-x*5);
-        vertices.setXYZ(i, x*r, y + .06*Math.sin(z*8+x*6), z*r);
-        const shade = (.71 + y*.32) * (.94 + .06*Math.sin(x*5-z*9));
+        const angle = Math.atan2(z, x);
+        // A gentle three-lobed silhouette reads as foliage from every camera
+        // angle, while keeping one shared buffer for all trees.
+        const lobes = pine ? 1 : 1 + .075 * Math.sin(angle * 3 + .45) + .035 * Math.sin(angle * 7);
+        const skirt = !pine && y < -.23 ? .88 + (y + .23) * .10 : 1;
+        const r = (1 + .094*Math.sin(x*6+z*3)*Math.cos(y*7) + .036*Math.cos(z*12-x*5)) * lobes * skirt;
+        vertices.setXYZ(i, x*r, y * (pine ? 1 : 1.04) + .06*Math.sin(z*8+x*6), z*r);
+        const shade = (.69 + y*.34) * (.94 + .06*Math.sin(x*5-z*9));
         shades.push(shade*(1+y*.18), shade, shade*(1-y*.22));
     }
     geometry.setAttribute("color",new T.Float32BufferAttribute(shades,3));

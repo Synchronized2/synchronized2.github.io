@@ -1,4 +1,4 @@
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 const T = window.THREE;
 const { clamp, damp, lerp, smoothstep } = T.MathUtils;
 

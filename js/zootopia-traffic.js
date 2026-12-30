@@ -1,6 +1,6 @@
 import {linkZ} from "./zootopia-roads.js?v=2";
 import {group,box,ball,drum,rod} from "./zootopia-isles.js?v=6";
-import {instanceParts} from "./zootopia-art.js?v=3";
+import {instanceParts} from "./zootopia-art.js?v=5";
 
 const T=window.THREE;
 const {abs,cos,sin,min,max,PI}=Math;

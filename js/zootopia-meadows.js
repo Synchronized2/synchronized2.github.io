@@ -1,7 +1,7 @@
 import {span,bake} from "./zootopia-action.js?v=1";
 import {harbour,ramparts,windmill,lodge} from "./zootopia-landscape.js?v=1";
 import {group,box,ball,drum,cone,rod,pine,sit} from "./zootopia-isles.js?v=6";
-import {instanceParts} from "./zootopia-art.js?v=3";
+import {instanceParts} from "./zootopia-art.js?v=5";
 const T=window.THREE,{sin,cos,PI,abs}=Math,clamp=T.MathUtils.clamp;
 const red=0xe75137,gold=0xffb62f,ivory=0xfff1c9,ink=0x2b4652,teal=0x109888,blue=0x3575cc;
 const colors=[red,teal,gold,blue];

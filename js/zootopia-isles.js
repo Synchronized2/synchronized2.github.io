@@ -1,6 +1,6 @@
 import {east,linkZ,mainland,forestRoad} from "./zootopia-roads.js?v=2";
 // The road normal orients every trailhead and both bridge guardrails.
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 const T=window.THREE;
 export const tau=Math.PI*2;
 export const stops={garage:0,camp:.84,dino:2.82,cove:3.82,future:2.09,range:5.72,frost:5.14};

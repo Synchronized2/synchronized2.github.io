@@ -1,6 +1,6 @@
 // Trailheads live on the drivable loop. Build each ride only on first use.
 import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau, row, support, clearSteps, shade, wheel } from "./zootopia-isles.js?v=6";
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 const T = window.THREE;
 const { sin, cos, PI, abs, hypot } = Math,
     { clamp, damp } = T.MathUtils;

@@ -4,7 +4,7 @@ import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?
 import {carHull,atPerson} from "./zootopia-traffic.js?v=2";
 import {east,aisle,home,towerBay,linkZ,crossing,highway,forestRoad,coast,townClear,treeClear,navigate} from "./zootopia-roads.js?v=2";
 import {createFormation} from "./zootopia-party.js?v=5";
-import {instanceParts} from "./zootopia-art.js?v=3";
+import {instanceParts} from "./zootopia-art.js?v=5";
 import {group,box,ball,drum,buildIsles,road,picnicSeats,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
 import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=6";

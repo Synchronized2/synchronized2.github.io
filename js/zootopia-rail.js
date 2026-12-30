@@ -1,4 +1,4 @@
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 
 const T = window.THREE;
 const rust = 0xb24f31, gold = 0xffb538, mint = 0x26827a, navy = 0x214455, cream = 0xffe6a2;

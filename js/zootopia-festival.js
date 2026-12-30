@@ -1,7 +1,7 @@
 import {atFloat,atPerson,crossing} from "./zootopia-traffic.js?v=2";
 import { linkZ, townClear } from "./zootopia-roads.js?v=2";
 import { shade, group, box, ball, cone, drum, rod, sit, seat, tau, row, support, clearSteps } from "./zootopia-isles.js?v=6";
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 const T = window.THREE;
 const { sin, cos, PI } = Math;
 const paint = [0xff5777, 0x49e5ff, 0xffcd58, 0xbe8bff, 0x7bf4af];

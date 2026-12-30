@@ -1,5 +1,5 @@
 import { createDailyLife, createHousehold } from "./zootopia-household.js?v=5";
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 
 const T = window.THREE;
 const oak = 0xc18a60, walnut = 0x694737, brass = 0xd8a25a, cream = 0xfff0d6;

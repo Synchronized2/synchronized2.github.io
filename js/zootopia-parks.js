@@ -1,5 +1,5 @@
 import {sizeCabin} from "./zootopia-seats.js?v=1";
-import { instanceParts } from "./zootopia-art.js?v=3";
+import { instanceParts } from "./zootopia-art.js?v=5";
 import { buildRailway } from "./zootopia-rail.js?v=5";
 
 const T = window.THREE;

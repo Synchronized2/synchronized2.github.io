@@ -58,7 +58,7 @@ export function createSeasons(scene) {
     }
     const breeze={value:0},leaves=new Map();
     function batch(mesh, shape, transforms) {
-        if(["crown","pine","tuft","leaf","shrub"].includes(shape)){
+        if(["crown","pine","tuft","leaf","shrub","grass"].includes(shape)){
             const src=mesh.material;
             if(!leaves.has(src)){
                 const m=src.clone();
@@ -77,7 +77,7 @@ export function createSeasons(scene) {
             mesh.material=leaves.get(src);
         }
         const kind = {
-            crown: "tree", shrub: "tree", tuft: "tree", leaf: "tree", pine: "pine",
+            crown: "tree", shrub: "tree", grass: "tree", tuft: "tree", leaf: "tree", pine: "pine",
             cobble: "stone", cobbleWide: "stone", shingle: "roof", roofBoard: "roof"
         }[shape];
         if (!kind) return;
