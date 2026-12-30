@@ -87,7 +87,23 @@ async function begin() {
         music.unlock();
         updateMusicButton();
     });
-    const renderer = new T.WebGLRenderer({ canvas, antialias: !mobileDevice, powerPreference: "high-performance" });
+    let renderer;
+    let rendererMode = "high-performance";
+    try {
+        renderer = new T.WebGLRenderer({ canvas, antialias: !mobileDevice, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false });
+    } catch (firstError) {
+        console.warn("高性能 WebGL 初始化失败，切换低功耗模式", firstError);
+        rendererMode = "low-power";
+        try {
+            renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: false });
+        } catch (secondError) {
+            console.warn("低功耗 WebGL 初始化失败，尝试手动创建 WebGL1 上下文", secondError);
+            const context = canvas.getContext("webgl", { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: false });
+            if (!context) throw secondError;
+            rendererMode = "webgl1-fallback";
+            renderer = new T.WebGLRenderer({ canvas, context, antialias: false, failIfMajorPerformanceCaveat: false });
+        }
+    }
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = .86;
@@ -3308,7 +3324,10 @@ async function begin() {
 }
 
 begin().catch(error => {
-    startButton.textContent = "无法打开 3D 场景";
-    get("hint").textContent = "请使用支持 WebGL 的浏览器打开。";
-    console.error("动物乌托邦", error);
+    const detail = String(error?.message || error || "未知初始化错误").replace(/\s+/g, " ").slice(0, 120);
+    startButton.textContent = "场景加载失败，点击重试";
+    startButton.disabled = false;
+    get("hint").textContent = `初始化失败：${detail}`;
+    startButton.onclick = () => location.reload();
+    console.error("动物乌托邦初始化失败", { error, detail });
 });
