@@ -254,6 +254,30 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(!clear(x,z,r))return false;
         return sites.every(q=>hypot(q.x-x,q.z-z)>14.65+r);
     }
+    function automaticFallback(start,end) {
+        const delta=Math.asin(32/83);
+        const entry=road(-delta);
+        const west={x:89,z:linkZ};
+        const north={x:89,z:32};
+        const angleOf=p=>Math.atan2(-p.z/83,(east-p.x)/122);
+        const arc=(from,to)=>{
+            const span=angle(to-from),count=Math.max(1,Math.ceil(abs(span)/.073));
+            return Array.from({length:count},(_,i)=>road(from+span*(i+1)/count));
+        };
+        const join=(...legs)=>legs.flat().filter((q,i,a)=>i===0||gap(a[i-1],q)>.02);
+        if(start.x<213&&end.x>=213){
+            const first=navigate(start,west,routeClear);
+            const second=navigate(west,north,routeClear)||[north];
+            const third=navigate(north,entry,routeClear)||[entry];
+            return first&&join(first,second,third,arc(angleOf(entry),angleOf(end)));
+        }
+        if(start.x>=213&&end.x<213){
+            const first=arc(angleOf(start),angleOf(entry));
+            const last=navigate(entry,end,routeClear);
+            return last&&join(first,last);
+        }
+        return navigate(start,end,routeClear);
+    }
     function danger(x,z,yaw,dir=0,pad=.12,isRV=rv){
         if(x>105&&!streets)return "";
         carHull(probe,x,z,yaw,isRV);
@@ -565,10 +589,14 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 // keep the destination active while the planner recovers.
                 if(t>=autoPlanAt){
                     autoPlanAt=t+.45;
-                    const fresh=navigate(p,bays[target],routeClear);
-                    if(fresh?.length){ route=fresh;speed=0;traffic="正在重新规划";trafficUntil=t+.8;return; }
+                    const fresh=automaticFallback(p,bays[target]);
+                    if(fresh?.length){ route=fresh;speed=0;traffic="";trafficUntil=0;return; }
                 }
-                speed=0;traffic="路线调整中";trafficUntil=t+.8;car.brakes.visible=true;return;
+                // Never leave the destination active while no route exists.
+                // The old loop kept retrying forever and froze the SUV at
+                // Cancel the failed leg cleanly instead of keeping a dead
+                // destination active forever.
+                speed=0;target=null;route=[];traffic="";trafficUntil=0;car.brakes.visible=true;hud();return;
             }
             speed=0;car.brakes.visible=true;return;
         }
@@ -793,9 +821,9 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             else legs.push(townLeg(first,last));
             if(end.x>=213)legs.push(arc(junction,at(end)));
         }
-        route=legs.every(Boolean)?legs.flat():navigate(start,end,routeClear);
+        route=legs.every(Boolean)?legs.flat():automaticFallback(start,end);
         target=route?id:null;
-        if(!route)notice("正在重新规划前往"+(names[id]||"目的地")+"的路线。",2.2);
+        if(!route)target=null;
         hud();
     }
     function changeVehicle(){
