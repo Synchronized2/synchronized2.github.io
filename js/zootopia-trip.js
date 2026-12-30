@@ -245,6 +245,15 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(!clear(x,z,r))return false;
         return sites.every(q=>hypot(q.x-x,q.z-z)>14.65+r);
     }
+    // Route planning must use the static road envelope. Temporary residents
+    // and pedestrians are handled by `danger()` while the car is moving. If
+    // they are included in A*, a person standing on one sample can make the
+    // entire automatic destination look unreachable.
+    function routeClear(x,z,r=rv?3.04:2.74) {
+        if(x<152)return townClear(x,z,r);
+        if(!clear(x,z,r))return false;
+        return sites.every(q=>hypot(q.x-x,q.z-z)>14.65+r);
+    }
     function danger(x,z,yaw,dir=0,pad=.12,isRV=rv){
         if(x>105&&!streets)return "";
         carHull(probe,x,z,yaw,isRV);
@@ -314,6 +323,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         // Family driving is destination-based. Keep manual vehicle controls
         // out of the UI so the automatic route is the only driving flow.
         get("wheelhouse").hidden=true;
+        get("go").hidden=false;
+        get("look").hidden=true;
         get("cycle").hidden=!drive||!!target||abs(speed)>.45;
         write(get("cycle"),bike?"换汽车":"脚踏车");
         get("lamps").hidden=bike;
@@ -362,6 +373,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             place=(bike?"家庭脚踏车":rv?"家庭房车":"家庭越野车")+" · "+Math.round(abs(speed)*3.6)+" km/h";
             place+=" · "+(traffic||names[locate(car.root.position)]||"环岛公路");
             keys="点击目的地自动行驶　·　到达后全家下车";
+            get("go").hidden=true;
+            get("look").hidden=true;
         }else if(phase==="picnic") {
             place="房车野餐 · "+people.length+" 人";label="收棚上车";keys="拖动看家人　·　E 收棚上车";
         }else if(rafting) {
@@ -552,7 +565,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 // keep the destination active while the planner recovers.
                 if(t>=autoPlanAt){
                     autoPlanAt=t+.45;
-                    const fresh=navigate(p,bays[target],drivable);
+                    const fresh=navigate(p,bays[target],routeClear);
                     if(fresh?.length){ route=fresh;speed=0;traffic="正在重新规划";trafficUntil=t+.8;return; }
                 }
                 speed=0;traffic="路线调整中";trafficUntil=t+.8;car.brakes.visible=true;return;
@@ -725,7 +738,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 }
             }
             if(!parade || !(from.x<30&&to.x>35||to.x<30&&from.x>35||to.x< -25&&from.x> -24&&abs(from.z-linkZ)<9.9))
-                return navigate(from,to,drivable);
+                return navigate(from,to,routeClear);
             const lane=linkZ+dir*1.76;
             const west={x:-26.4,z:lane}, eastGate={x:32,z:lane};
             const nearAvenue=abs(from.z-linkZ)<9.9&&from.x>-26.4&&from.x<32;
@@ -744,8 +757,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             for(const q of [...path,to]){
                 if(gap(prev,q)<.015)continue;
                 const straight=abs(prev.z-q.z)<.05&&abs(abs(q.z-linkZ)-1.76)<.01;
-                const segment=straight?[q]:streets&&prev.x>=30&&q.x>=35?townLeg(prev,q):navigate(prev,q,drivable);
-                if(!segment)return navigate(from,to,drivable);
+                const segment=straight?[q]:streets&&prev.x>=30&&q.x>=35?townLeg(prev,q):navigate(prev,q,routeClear);
+                if(!segment)return navigate(from,to,routeClear);
                 result.push(...segment);prev=q;
             }
             return result;
@@ -770,7 +783,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         const legs=[];
         if(start.x>=213){
             const a=at(start),on=road(a);
-            legs.push(navigate(start,on,drivable),arc(a,end.x>=213?at(end):junction));
+            legs.push(navigate(start,on,routeClear),arc(a,end.x>=213?at(end):junction));
         }
         if(start.x<213||end.x<213){
             const first=start.x>=213?road(junction):start,last=end.x>=213?road(junction):end;
@@ -780,9 +793,9 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             else legs.push(townLeg(first,last));
             if(end.x>=213)legs.push(arc(junction,at(end)));
         }
-        route=legs.every(Boolean)?legs.flat():navigate(start,end,drivable);
+        route=legs.every(Boolean)?legs.flat():navigate(start,end,routeClear);
         target=route?id:null;
-        if(!route)notice("这里没有通往目的地的宽路，先手动开到空地吧。");
+        if(!route)notice("正在重新规划前往"+(names[id]||"目的地")+"的路线。",2.2);
         hud();
     }
     function changeVehicle(){
