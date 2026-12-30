@@ -365,12 +365,81 @@ function balloons(root,kit,glow) {
         box(0x548135,x,y/2,z,.049,y,.046);
         orb([gold,coral,cream,violet][i%4],x,y,z,.205,.243,.219);
     }
-    return {seat:seats[0],seats,seconds:25,balloon:true,
+    const flight = {
+        phase: "parked",
+        x: 0, z: 0, y: 0, yaw: 0,
+        elapsed: 0, returnStart: null, returnTime: 0,
+        launchDuration: 2.8, returnDuration: 4.8,
+        begin() {
+            this.phase = "launch";
+            this.elapsed = 0;
+            this.x = this.z = this.y = 0;
+            this.yaw = 0;
+            this.returnStart = null;
+            basket.position.set(0, 0, 0);
+            basket.rotation.set(0, 0, 0);
+        },
+        returnHome() {
+            if (this.phase !== "cruise") return false;
+            this.phase = "return";
+            this.returnTime = 0;
+            this.returnStart = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
+            return true;
+        },
+        control(dt, horizontal, forward) {
+            if (this.phase === "launch") {
+                this.elapsed += dt;
+                const t = T.MathUtils.clamp(this.elapsed / this.launchDuration, 0, 1);
+                const lift = T.MathUtils.smoothstep(t, 0, 1);
+                this.y = 13.72 * lift;
+                if (t >= 1) {
+                    this.phase = "cruise";
+                    this.elapsed = 0;
+                }
+            } else if (this.phase === "cruise") {
+                this.yaw += horizontal * dt * .88;
+                const speed = forward * 5.6;
+                this.x += Math.sin(this.yaw) * speed * dt;
+                this.z += Math.cos(this.yaw) * speed * dt;
+                const radius = Math.hypot(this.x, this.z);
+                if (radius > 28) {
+                    const scale = 28 / radius;
+                    this.x *= scale;
+                    this.z *= scale;
+                }
+            } else if (this.phase === "return") {
+                this.returnTime += dt;
+                const t = T.MathUtils.clamp(this.returnTime / this.returnDuration, 0, 1);
+                const e = T.MathUtils.smoothstep(t, 0, 1);
+                const start = this.returnStart || { x: 0, y: 13.72, z: 0, yaw: 0 };
+                this.x = T.MathUtils.lerp(start.x, 0, e);
+                this.z = T.MathUtils.lerp(start.z, 0, e);
+                this.y = T.MathUtils.lerp(start.y, 0, e);
+                this.yaw = T.MathUtils.lerp(start.yaw, 0, e);
+                if (t >= 1) {
+                    this.phase = "landed";
+                    this.x = this.y = this.z = 0;
+                    this.yaw = 0;
+                }
+            }
+            basket.position.set(this.x, this.y, this.z);
+            basket.rotation.y = this.yaw;
+            return this.phase === "landed";
+        },
+        reset() {
+            this.phase = "parked";
+            this.x = this.y = this.z = this.yaw = 0;
+            this.returnStart = null;
+            basket.position.set(0, 0, 0);
+            basket.rotation.set(0, 0, 0);
+        }
+    };
+    return {seat:seats[0],seats,seconds:Infinity,balloon:true,
+        begin:flight.begin.bind(flight), control:flight.control.bind(flight), returnHome:flight.returnHome.bind(flight),
+        reset:flight.reset.bind(flight), get phase(){return flight.phase;}, flight,
         idle(time){vanes.forEach((v,i)=>v.rotation.z=(.36+i*.09)*time);},
         sample(t){
-            const lift=Math.sin(t*Math.PI)**2;
-            basket.position.set(Math.sin(t*tau)*lift*3,13.72*lift,-2.6*lift);
-            basket.rotation.y=t*tau;
+            if (!t) flight.reset();
         }};
 }
 
@@ -452,7 +521,8 @@ export function buildParks(outside,kit,glow) {
         signboard(root,kit,p.name,front*(ride.rail?7.3:3.88),2.48,p.entry+front*(ride.rail?1.34:-.637),front>0?-.34:Math.PI-.34);
         instanceParts(root);
         ride.sample(0);
-        rides[id]={...ride,root,id,seats:ride.seats || [ride.seat]};
+        rides[id]={...ride,root,id,seats:ride.seats || [ride.seat],
+            get phase(){return ride.phase;}};
     }
     let active=null, elapsed=0;
     return {
@@ -468,16 +538,19 @@ export function buildParks(outside,kit,glow) {
             active=rides[id];
             elapsed=0;
             active.sample(0);
+            active.begin?.();
             return active.seat;
         },
         leave(){
             active.showSupports?.(null);
             active.sample(0);
+            active.reset?.();
             active=null;
         },
-        update(dt,time){
+        update(dt,time,horizontal=0,forward=0){
             rides.balloon.idle(time);
             if (!active) return false;
+            if (active.id === "balloon") return active.control(dt,horizontal,forward);
             elapsed+=dt;
             let t=Math.min(1,elapsed/active.seconds);
             if (!active.rail) t=t*t*(3-2*t);

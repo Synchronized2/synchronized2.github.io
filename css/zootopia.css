@@ -147,7 +147,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 }
 .zoo-panel h2 { margin: 0 38px 12px 0; font-size: 24px; }
 .zoo .zoo-dismiss { position: absolute; top: 12px; right: 12px; font-size: 18px; padding: 5px 9px; }
-#zoo-map-art { display: block; width: 100%; height: auto; border-radius: 7px; background: #deddb4; }
+#zoo-map-art { display: block; width: 100%; height: auto; min-height: 218px; border-radius: 12px; background: #dcefc7; box-shadow: inset 0 0 0 1px #c7d9b6, 0 5px 16px #36574822; touch-action: none; cursor: grab; }
+#zoo-map-art.is-dragging { cursor: grabbing; }
+.zoo-map-tools { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.zoo-map-tools button { min-width: 34px; min-height: 32px; padding: 4px 9px; border-radius: 10px; font-weight: 700; }
+.zoo-map-tools button:first-child, .zoo-map-tools button:nth-child(3) { font-size: 20px; line-height: 1; padding-inline: 8px; }
+.zoo-map-tools button:nth-child(4) { margin-left: auto; }
+.zoo-map-tools button[aria-pressed="false"] { opacity: .56; }
+#zoo-map-scale { min-width: 42px; text-align: center; color: #527464; font-size: 12px; font-variant-numeric: tabular-nums; }
+.zoo-map-help { margin: 0 0 8px; color: #6a8572; font-size: 11px; }
 .zoo-route-note { margin: 9px 2px 0; color: #567064; font-size: 12px; line-height: 1.45; }
 .zoo-places { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .zoo-places button { font-size: 12px; padding: 7px 9px; }

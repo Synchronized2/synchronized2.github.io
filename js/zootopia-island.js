@@ -1,6 +1,6 @@
 import {onAvenue,buildAvenue} from "./zootopia-avenue.js?v=2";
 import {highway,linkZ,trunk,mainland,coast} from "./zootopia-roads.js?v=2";
-import { parks, trails } from "./zootopia-parks.js?v=9";
+import { parks, trails } from "./zootopia-parks.js?v=10";
 
 const T = window.THREE;
 const tau = Math.PI*2;

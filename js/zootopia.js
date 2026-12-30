@@ -15,7 +15,7 @@ import { loadBoy, loadCharacter } from "./zootopia-boy.js?v=15";
 import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=6";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
-    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=47";
+    byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=48";
 import { airfield, createFlight } from "./zootopia-flight.js?v=8";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=5";
@@ -1296,6 +1296,7 @@ async function begin() {
         player.scale.setScalar(player.userData.baseScale ?? 1);
         mode = "walk";
         setAmbientMode("walk");
+        setFlightControls(false);
         clearInput();
         orientCamera(id);
         walkYaw = Math.PI + cameraYaw;
@@ -1304,10 +1305,12 @@ async function begin() {
         updateFieldOfView();
         updateCamera(1, true);
     }
-    function setFlightControls(active) {
-        get("keys").textContent = active ? "W / ↑ 爬升　S / ↓ 下降　A D / ← → 转向" : walkKeys;
+    function setFlightControls(active, type = "flight") {
+        const balloon = active && type === "balloon";
+        get("keys").textContent = active ? balloon ? "W / ↑ 前进　S / ↓ 后退　A D / ← → 转向" : "W / ↑ 爬升　S / ↓ 下降　A D / ← → 转向" : walkKeys;
         const controls = {
-            up: ["升", "↑", "爬升", "前进"], down: ["降", "↓", "下降", "后退"],
+            up: [balloon ? "前" : "升", "↑", balloon ? "向前飞" : "爬升", "前进"],
+            down: [balloon ? "后" : "降", "↓", balloon ? "向后飞" : "下降", "后退"],
             left: ["←", "←", "左转", "向左"], right: ["→", "→", "右转", "向右"]
         };
         for (const button of get("pad").children) {
@@ -1580,6 +1583,15 @@ async function begin() {
             world.carousel.stopAtEntrance();
             notice("木马正返回登乘口。", 3);
         } else if (mode === "park") {
+            if (activeParkId === "balloon") {
+                const balloon = world.park.current;
+                if (balloon?.phase === "cruise" && balloon.returnHome?.()) {
+                    clearInput();
+                    notice("热气球正在自动返回花田，准备平稳降落。", 4);
+                }
+                updateInterface();
+                return;
+            }
             const parkPlace = places[activeParkId];
             disembarkAllAttachedFollowers("游乐项目结束", parkPlace || player.position);
             world.park.leave();
@@ -1687,8 +1699,9 @@ async function begin() {
             mountPassenger(player, parkSeats[0], "boy");
             boardFollowersToRide({ rideId: hint, rideName: places[hint].name }, parkSeats.slice(1));
             clearInput();
+            if (hint === "balloon") setFlightControls(true, "balloon");
             updateCamera(1, true);
-            notice("出发啦，沿途看看风景。");
+            notice(hint === "balloon" ? "热气球正在升空，前后移动、左右转向。" : "出发啦，沿途看看风景。");
         }
         updateInterface();
     }
@@ -1814,7 +1827,8 @@ async function begin() {
             mode === "glide" ? "★ 星环 "+glide.score+" / "+glide.total : mode === "tower" ? (towerProgress < 1 ?
             "电梯上行 · 第 " + Math.min(98, Math.max(1, Math.ceil(towerProgress * 98))) + " 层" : "离开 98 层观景台") :
             mode === "towerDeck" ? (outing.guests.length ? "一起滑翔" : "展开滑翔翼") : mode === "flight" ? flightActions[flight.phase] :
-            mode === "park" ? "返回入口" : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
+            mode === "park" ? (activeParkId === "balloon" ?
+                (world.park.current?.phase === "return" ? "正在自动返航" : "自动返回花田") : "返回入口") : mode === "fishing" ? fishing.button : mode === "dive" ? "回到岸边" :
             mode === "carousel" ? (world.carousel.returning ? "正在停靠" : "下木马") :
             mode === "wheel" ? (wheelReturn ? "正在返回站台" : "返回站台") : mode === "boat" ? (returningToDock ? "取消返航" : moored ? "系缆上岸" : "返回码头") :
             hint === "exit" ? "回到小镇" : hint === "hearth" ? "看看壁炉" : hint === "tv" ?
@@ -1826,7 +1840,7 @@ async function begin() {
             actionButton.textContent = action;
             actionButton.hidden = !door&&!byStop&&!guiding&&(!action || hint === "fishing" || hint === "dive" || hint === "resident");
             actionButton.disabled = mode==="parade"&&parade.leaving || mode === "glide" || (mode === "tower" && towerProgress < 1) || (mode === "fishing" && !fishing.ready) || (mode === "wheel" && !!wheelReturn) || (mode === "flight" && flight.phase !== "cruise") ||
-                (mode === "carousel" && world.carousel.returning);
+                (mode === "carousel" && world.carousel.returning) || (mode === "park" && activeParkId === "balloon" && world.park.current?.phase !== "cruise");
             lastAction = action;
         }
         get("burst").hidden=mode!=="walk"||!!room||weatherIndex!==2||hint!=="castle"||sky.night<.65;
@@ -1844,7 +1858,8 @@ async function begin() {
         const freeText = household.active ? "叫回家人" : "家人自由活动";
         if (get("free").textContent!==freeText) get("free").textContent=freeText;
         plan.hidden = panelOpen || !overview;
-        joystick.hidden = panelOpen || overview || !["walk", "boat", "flight", "dive", "towerDeck", "glide"].includes(mode);
+        joystick.hidden = panelOpen || overview || !( ["walk", "boat", "flight", "dive", "towerDeck", "glide"].includes(mode) ||
+            mode === "park" && activeParkId === "balloon" );
         depthButtons.hidden = pearl.hidden = panelOpen || mode !== "dive";
         if (!pearl.hidden) {
             const clue = dive.clue(cameraYaw);
@@ -2555,72 +2570,104 @@ async function begin() {
         }
     }
 
+    const mapState = { scale: 1, panX: 0, panY: 0, pointers: new Map(), moved: false, lastX: 0, lastY: 0, pinch: null, facilities: true };
+    const mapBase = (x, z) => [420 + x * 4.1, 300 + z * 3.44];
+    function mapPoint(x, z) {
+        const [u, v] = mapBase(x, z);
+        return [420 + (u - 420) * mapState.scale + mapState.panX, 300 + (v - 300) * mapState.scale + mapState.panY];
+    }
     function drawMap() {
         const map = get("map-art");
         const context = map.getContext("2d");
-        const project = (x, z) => [210 + x * 2.05, 150 + z * 1.72];
-        context.fillStyle = "#d9ddad";
-        context.fillRect(0, 0, map.width, map.height);
-        context.fillStyle = "#81b6aa";
+        const project = mapBase;
+        const scale = mapState.scale;
+        context.clearRect(0, 0, map.width, map.height);
+        context.save();
+        context.translate(420 + mapState.panX, 300 + mapState.panY);
+        context.scale(scale, scale);
+        const backdrop = context.createLinearGradient(-420, -300, 420, 300);
+        backdrop.addColorStop(0, "#dff2cf");
+        backdrop.addColorStop(.52, "#bfe3b0");
+        backdrop.addColorStop(1, "#9ecb9f");
+        context.fillStyle = backdrop;
+        context.fillRect(-420, -300, 840, 600);
+        // Water and river, with a soft shore rim for a storybook/isometric feel.
+        context.fillStyle = "#72b9bd";
         context.beginPath();
-        context.ellipse(...project(lake.x, lake.z), lake.rx * 2.05, lake.rz * 1.72, 0, 0, Math.PI * 2);
+        context.ellipse(...project(lake.x, lake.z), lake.rx * 4.1, lake.rz * 3.44, 0, 0, Math.PI * 2);
         context.fill();
-        context.fillRect(0, project(0, 8)[1] - 8.7, project(10, 0)[0], 17.4);
-        context.strokeStyle = "#f7e7c3";
-        context.lineWidth = 12;
-        context.lineCap = "round";
-        context.lineJoin = "round";
+        context.strokeStyle = "#c7ead2";
+        context.lineWidth = 3;
+        context.stroke();
+        context.fillStyle = "#72b9bd";
+        context.fillRect(-420, project(0, 8)[1] - 17.4, project(10, 0)[0] + 420, 34.8);
+        // Small tree crowns are deliberately deterministic and instanced in the
+        // 3D scene. The map uses circles only as a light visual overview.
+        const treeGroups = [[-19,-12,11],[-14,-14,9],[18,-8,10],[-19,11,12],[-10,11,9],[28,29,12],[14,27,9],[36,11,8],[17,28,10]];
+        context.globalAlpha = .56;
+        for (const [gx, gz, count] of treeGroups) for (let i = 0; i < count; i++) {
+            const a = i * 2.399 + gx * .1, r = 1.1 + (i % 4) * .55;
+            const [x, y] = project(gx + Math.cos(a) * r, gz + Math.sin(a) * r);
+            context.fillStyle = i % 3 ? "#4f9560" : "#6dae63";
+            context.beginPath(); context.arc(x, y, 7 + (i % 3) * 2, 0, Math.PI * 2); context.fill();
+            if (i % 5 === 0) { context.fillStyle = "#f2a9a7"; context.beginPath(); context.arc(x + 5, y - 4, 2.4, 0, Math.PI * 2); context.fill(); }
+        }
+        context.globalAlpha = 1;
+        // Roads get a dark under-stroke and a warm walking surface.
+        context.lineCap = "round"; context.lineJoin = "round";
         for (const path of world.paths) {
             context.beginPath();
-            for (const [i, [x, z]] of path.entries()) {
-                if (i === 0) context.moveTo(...project(x, z));
-                else context.lineTo(...project(x, z));
+            for (const [i, [x, z]] of path.entries()) i ? context.lineTo(...project(x, z)) : context.moveTo(...project(x, z));
+            context.strokeStyle = "#7b7861"; context.lineWidth = 15; context.stroke();
+            context.strokeStyle = "#f7e7c3"; context.lineWidth = 10; context.stroke();
+        }
+        if (mapState.facilities) {
+            const icons = { castle:"城", treehouse:"树", wheel:"轮", carousel:"马", dock:"船", airfield:"飞", coaster:"轨", cups:"杯", rocket:"星", pirate:"盗", balloon:"花", jungle:"车", tower:"塔", fishing:"鱼", dive:"潜" };
+            const tones = { castle:"#d85d75", treehouse:"#6a9b54", wheel:"#d8874f", carousel:"#d9a03c", dock:"#368ea4", airfield:"#6274b7", coaster:"#cf654d", cups:"#df7fa1", rocket:"#6677b7", pirate:"#5b708d", balloon:"#c77a3f", jungle:"#4d9b72", tower:"#7c68a8", fishing:"#378a9b", dive:"#277f8c" };
+            context.textAlign = "center"; context.textBaseline = "middle";
+            for (const [id, place] of Object.entries(places)) {
+                const [x, y] = project(place.x, place.z);
+                context.fillStyle = "#24463833"; context.beginPath(); context.arc(x + 2, y + 4, 12, 0, Math.PI * 2); context.fill();
+                context.fillStyle = tones[id] || "#4b7c68"; context.beginPath(); context.arc(x, y, 12, 0, Math.PI * 2); context.fill();
+                context.fillStyle = "#fff8df"; context.font = "bold 12px sans-serif"; context.fillText(icons[id] || "•", x, y + .5);
+                if (scale > 1.28) {
+                    const name = id === "tower" ? "天际塔" : place.name.replace("星愿", "").replace("风铃", "");
+                    const width = Math.max(34, context.measureText(name).width + 12);
+                    context.fillStyle = "#fff8e9e8"; context.fillRect(x - width / 2, y - 30, width, 18);
+                    context.fillStyle = "#244638"; context.font = "bold 11px sans-serif"; context.fillText(name, x, y - 21);
+                }
             }
-            context.stroke();
-        }
-        // Label the dense centre with callouts. True marker positions and the
-        // map buttons still use the same destination coordinates.
-        const labels = {
-            coaster:[76,85], cups:[210,47], rocket:[327,62], pirate:[362,222],
-            balloon:[62,249], jungle:[204,279], castle:[136,112], treehouse:[79,143],
-            carousel:[106,189], wheel:[274,107], dock:[321,159], airfield:[123,223],
-            fishing:[323,132], dive:[309,191], tower:[219,235]
-        };
-        context.strokeStyle="#63856b";
-        context.lineWidth=1.25;
-        for (const [id,place] of Object.entries(places)) {
-            const [x,y]=project(place.x,place.z);
-            const [tx,ty]=labels[id] || [x,y-18];
-            context.beginPath();
-            context.moveTo(x,y);
-            context.lineTo(tx,ty);
-            context.stroke();
-            context.fillStyle="#326253";
-            context.beginPath();
-            context.arc(x,y,3,0,Math.PI*2);
-            context.fill();
-        }
-        context.font = 'bold 13px "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif';
-        context.textAlign="center";
-        for (const [id,place] of Object.entries(places)) {
-            const [tx,ty]=labels[id] || project(place.x,place.z);
-            const name = id==="tower" ? "天际塔" : place.name;
-            const width = context.measureText(name).width+10;
-            context.fillStyle = "#fff7df";
-            context.fillRect(tx-width/2,ty-10,width,20);
-            context.fillStyle = "#244638";
-            context.fillText(name,tx,ty+4);
         }
         const actor = shoreReturn?.position ?? (room ? places[room] : player.getWorldPosition(anchor));
         const [x, y] = project(actor.x, actor.z);
-        context.fillStyle = "#af5948";
-        context.strokeStyle = "#fff7df";
-        context.lineWidth = 2.4;
-        context.beginPath();
-        context.arc(x, y, 6.8, 0, Math.PI * 2);
-        context.fill();
-        context.stroke();
+        // Four small dots make the family visible even when they are not in a ride.
+        const family = [{x:-6,y:-4,c:"#e0a45a"},{x:6,y:-4,c:"#dd7e91"},{x:-5,y:6,c:"#5d85c2"},{x:5,y:6,c:"#75a85f"}];
+        family.forEach(member => { context.fillStyle = member.c; context.beginPath(); context.arc(x + member.x, y + member.y, 4.8, 0, Math.PI * 2); context.fill(); });
+        context.fillStyle = "#fff7df"; context.strokeStyle = "#244638"; context.lineWidth = 2.5;
+        context.beginPath(); context.moveTo(x, y - 18); context.lineTo(x + 9, y + 7); context.lineTo(x, y + 3); context.lineTo(x - 9, y + 7); context.closePath(); context.fill(); context.stroke();
+        context.restore();
+        const scaleLabel = get("map-scale");
+        if (scaleLabel) scaleLabel.textContent = Math.round(scale * 100) + "%";
     }
+    function setMapScale(next, anchorX = 420, anchorY = 300) {
+        const beforeX = (anchorX - 420 - mapState.panX) / mapState.scale;
+        const beforeY = (anchorY - 300 - mapState.panY) / mapState.scale;
+        mapState.scale = T.MathUtils.clamp(next, .82, 3.2);
+        mapState.panX = anchorX - 420 - beforeX * mapState.scale;
+        mapState.panY = anchorY - 300 - beforeY * mapState.scale;
+        drawMap();
+    }
+    function resetMapView() { mapState.scale = 1; mapState.panX = mapState.panY = 0; drawMap(); }
+    const mapCanvas = get("map-art");
+    mapCanvas.addEventListener("wheel", event => { event.preventDefault(); const r = mapCanvas.getBoundingClientRect(); setMapScale(mapState.scale * (event.deltaY < 0 ? 1.14 : .88), (event.clientX - r.left) * mapCanvas.width / r.width, (event.clientY - r.top) * mapCanvas.height / r.height); }, { passive: false });
+    mapCanvas.addEventListener("pointerdown", event => { mapCanvas.setPointerCapture(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); mapState.moved = false; mapState.lastX = event.clientX; mapState.lastY = event.clientY; mapCanvas.classList.add("is-dragging"); });
+    mapCanvas.addEventListener("pointermove", event => { if (!mapState.pointers.has(event.pointerId)) return; const previous = mapState.pointers.get(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); const dx = event.clientX - previous[0], dy = event.clientY - previous[1]; if (Math.abs(dx) + Math.abs(dy) > 1) mapState.moved = true; if (mapState.pointers.size === 1) { mapState.panX += dx * mapCanvas.width / mapCanvas.clientWidth; mapState.panY += dy * mapCanvas.height / mapCanvas.clientHeight; drawMap(); } else if (mapState.pointers.size === 2) { const points = [...mapState.pointers.values()]; const distance = Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]); if (!mapState.pinch) mapState.pinch = { distance, scale: mapState.scale }; else setMapScale(mapState.pinch.scale * distance / mapState.pinch.distance); } });
+    function finishMapPointer(event) { const wasMoved = mapState.moved; mapState.pointers.delete(event.pointerId); if (!mapState.pointers.size) { mapState.pinch = null; mapCanvas.classList.remove("is-dragging"); } if (wasMoved) return; const r = mapCanvas.getBoundingClientRect(); const px = (event.clientX - r.left) * mapCanvas.width / r.width, py = (event.clientY - r.top) * mapCanvas.height / r.height; const worldX = ((px - 420 - mapState.panX) / mapState.scale) / 4.1, worldZ = ((py - 300 - mapState.panY) / mapState.scale) / 3.44; let nearest = null, distance = 4.8; for (const [id, place] of Object.entries(places)) { const d = Math.hypot(worldX - place.x, worldZ - place.z); if (d < distance) { nearest = id; distance = d; } } if (nearest) mapPanel.querySelector(`[data-destination="${nearest}"]`)?.click(); }
+    mapCanvas.addEventListener("pointerup", finishMapPointer); mapCanvas.addEventListener("pointercancel", finishMapPointer);
+    get("map-plus").onclick = () => setMapScale(mapState.scale * 1.25);
+    get("map-minus").onclick = () => setMapScale(mapState.scale * .8);
+    get("map-home").onclick = resetMapView;
+    get("map-layer").onclick = event => { mapState.facilities = !mapState.facilities; event.currentTarget.setAttribute("aria-pressed", String(mapState.facilities)); event.currentTarget.textContent = mapState.facilities ? "设施" : "自然"; drawMap(); };
 
     function updateFieldOfView() {
         const portrait = camera.aspect < .85;
@@ -2967,7 +3014,7 @@ async function begin() {
             }
         }
         if (mode === "park") {
-            if (world.park.update(rideDt, elapsed)) {
+            if (world.park.update(rideDt, elapsed, horizontal, forward)) {
                 const parkPlace = places[activeParkId];
                 disembarkAllAttachedFollowers("游乐项目结束", parkPlace || player.position);
                 world.park.leave();

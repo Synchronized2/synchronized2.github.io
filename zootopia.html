@@ -7,18 +7,18 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=18">
+    <link rel="stylesheet" href="css/zootopia.css?v=19">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-sister.glb?v=3" crossorigin fetchpriority="low">
-    <link rel="modulepreload" href="js/zootopia-world.js?v=47">
+    <link rel="modulepreload" href="js/zootopia-world.js?v=48">
     <link rel="modulepreload" href="js/zootopia-boy.js?v=15">
     <link rel="modulepreload" href="js/zootopia-art.js?v=5">
     <link rel="modulepreload" href="js/zootopia-home.js?v=10">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=75"></script>
+    <script type="module" src="js/zootopia.js?v=76"></script>
 </head>
 <body>
     <main class="zoo">
@@ -119,6 +119,15 @@
         <section id="zoo-map-panel" class="zoo-panel" aria-labelledby="zoo-map-title" hidden>
             <button type="button" class="zoo-dismiss" aria-label="关闭地图">×</button>
             <h2 id="zoo-map-title">小镇地图</h2>
+            <div class="zoo-map-tools" role="toolbar" aria-label="地图控制">
+                <button type="button" id="zoo-map-minus" aria-label="缩小地图">−</button>
+                <span id="zoo-map-scale" aria-live="polite">100%</span>
+                <button type="button" id="zoo-map-plus" aria-label="放大地图">＋</button>
+                <button type="button" id="zoo-map-home" aria-label="定位六一">⌖ 定位</button>
+                <button type="button" id="zoo-map-layer" aria-pressed="true">设施</button>
+            </div>
+            <p class="zoo-map-help">拖动地图移动，滚轮或双指缩放，点击设施图标可前往</p>
+            <canvas id="zoo-map-art" width="840" height="600" aria-label="可缩放的立体小镇地图"></canvas>
             <details id="zoo-district" open><summary>风铃商街 · 职业体验</summary>
                 <nav class="trip-links" id="zoo-shops"></nav>
                 <nav class="trip-links" id="zoo-fields"></nav>
@@ -134,7 +143,6 @@
                 <button data-trip="safari">野生动物园</button><button data-trip="ice">冰雪滑道</button><button data-trip="kart">卡丁车</button><button data-trip="bump">碰碰车</button>
                 <button data-trip="city">未来城飞船</button><button data-trip="moon">月球探索</button>
             </nav>
-            <canvas id="zoo-map-art" width="420" height="300" aria-label="标有设施和当前位置的小镇地图"></canvas>
             <p class="zoo-route-note">六个园区沿彩色步道可步行到达。沿湖岸都能钓鱼、潜水。开船请去云湾码头。</p>
             <div class="zoo-places" aria-label="目的地">
                 <button type="button" data-destination="castle">六一城堡</button>
