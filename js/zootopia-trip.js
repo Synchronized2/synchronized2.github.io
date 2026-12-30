@@ -216,7 +216,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("pins").append(label);pins.push({p,label});
     }
     let rv=false,car=cars[0],people=[],friends=[],phase="foot",job=null,zone="garage";
-    let t=0,route=[],parked=false,speed=0,target=null,view=0,focus=null,river,score=0,age=0;
+    let t=0,route=[],parked=false,speed=0,target=null,view=0,focus=null,river,score=0,age=0,autoPlanAt=-Infinity;
     let camp,dino,active=false,rvPicnic=false;
     const rides=new Map(),built=new Set(["garage","camp","dino"]);
     let ride,done=false,rideTime=0;
@@ -311,7 +311,9 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     function hud() {
         if(!active)return;
         const foot=phase==="foot",drive=phase==="drive",rafting=phase==="river";
-        get("wheelhouse").hidden=!drive;
+        // Family driving is destination-based. Keep manual vehicle controls
+        // out of the UI so the automatic route is the only driving flow.
+        get("wheelhouse").hidden=true;
         get("cycle").hidden=!drive||!!target||abs(speed)>.45;
         write(get("cycle"),bike?"换汽车":"脚踏车");
         get("lamps").hidden=bike;
@@ -359,7 +361,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             label="停车下车";
             place=(bike?"家庭脚踏车":rv?"家庭房车":"家庭越野车")+" · "+Math.round(abs(speed)*3.6)+" km/h";
             place+=" · "+(traffic||names[locate(car.root.position)]||"环岛公路");
-            keys="↑↓ 前进倒车　·　←→ 自由转向　·　方向键接管导航";
+            keys="点击目的地自动行驶　·　到达后全家下车";
         }else if(phase==="picnic") {
             place="房车野餐 · "+people.length+" 人";label="收棚上车";keys="拖动看家人　·　E 收棚上车";
         }else if(rafting) {
@@ -544,8 +546,18 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             dz=25.5-p.z;
         }
         if(!drivable(p.x+dx,p.z+dz)){
-            if(target||abs(speed)>1.4)notice("前方有障碍，倒车或原地转向吧。",1.7);
-            speed=0;target=null;car.brakes.visible=true;return;
+            if(target){
+                // A destination route must never fall back to manual-driving
+                // advice. Rebuild the route from the actual car position and
+                // keep the destination active while the planner recovers.
+                if(t>=autoPlanAt){
+                    autoPlanAt=t+.45;
+                    const fresh=navigate(p,bays[target],drivable);
+                    if(fresh?.length){ route=fresh;speed=0;traffic="正在重新规划";trafficUntil=t+.8;return; }
+                }
+                speed=0;traffic="路线调整中";trafficUntil=t+.8;car.brakes.visible=true;return;
+            }
+            speed=0;car.brakes.visible=true;return;
         }
         steer=T.MathUtils.damp(steer,clamp(angle(car.root.rotation.y-a)/Math.max(.001,dt),-1,1),9,dt);
         car.steering.rotation.z=steer*.42;
@@ -661,7 +673,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     }
     function routeTo(id) {
         if(stop){exit?.();return;}
-        halt=false;
+        halt=false;autoPlanAt=-Infinity;
         if(ride||phase==="river"||job)back();
         land.visible=true;
         if(phase!=="drive"&&!board())return;
