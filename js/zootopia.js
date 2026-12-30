@@ -2579,7 +2579,10 @@ async function begin() {
     function drawMap() {
         const map = get("map-art");
         const context = map.getContext("2d");
-        const project = mapBase;
+        // Drawing happens inside a centered transform, so keep scene points
+        // relative to the map origin. mapBase remains the inverse-transform
+        // reference used for pointer hit testing.
+        const project = (x, z) => [x * 4.1, z * 3.44];
         const scale = mapState.scale;
         context.clearRect(0, 0, map.width, map.height);
         context.save();
