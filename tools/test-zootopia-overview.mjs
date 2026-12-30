@@ -11,7 +11,8 @@ assert.match(app, /dino:\s*\{ name: "远古恐龙岛"[\s\S]*?x:\s*465\.75[\s\S]*
 assert.match(app, /const overviewX = 218, overviewZ = 0/);
 assert.match(app, /mode==="intro"&&wideOverview[\s\S]*?enterTrip\(nearest\)/);
 assert.match(app, /const introOverview = mode === "intro" && wideOverview/);
-assert.match(app, /overview && !introOverview/);
+assert.match(app, /const planOverview = mode === "towerDeck" && overview/);
+assert.doesNotMatch(app, /overview && !introOverview/);
 assert.match(app, /canvas\.addEventListener\("pointermove"[\s\S]*?event\.preventDefault\(\)/);
 assert.match(css, /\.zoo-intro \{[^}]*pointer-events: none/);
 assert.match(css, /\.zoo-intro button \{ pointer-events: auto; \}/);
