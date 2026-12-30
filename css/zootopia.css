@@ -490,7 +490,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 #zoo-visit #zoo-visit-exit{background:#84482a}
 #zoo-visit-tip{margin:3px 0;padding:6px 13px;border-radius:18px;background:#1a433ade;font-size:13px;text-align:center;max-width:95vw}
 #zoo-visit-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:auto}
-#trip-wheelhouse[hidden],#zoo-visit[hidden]{display:none!important}
+#trip-wheelhouse,#trip-wheelhouse[hidden],#trip-swap,#trip-awning,#trip-horn,#trip-lamps,#trip-stop,#trip-cycle,#zoo-visit[hidden]{display:none!important}
 #trip-wheelhouse button{background:#fcf1ce;color:#214a41}
 #trip-wheelhouse #trip-stop{background:#a43e26;color:white}
 @media(pointer:coarse),(max-width:600px){
