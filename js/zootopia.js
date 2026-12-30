@@ -2053,12 +2053,20 @@ async function begin() {
         });
     }
     canvas.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || drag || overview) return;
+        // The full-island intro uses the same orbit camera as the playable
+        // scene.  `overview` belongs to the 98-floor interior plan and can be
+        // left set while returning to the intro, so it must never lock this
+        // camera.  Keep the mobile pointer path explicit as well, otherwise
+        // a touch that starts over the intro copy never reaches the canvas.
+        const introOverview = mode === "intro" && wideOverview;
+        if (event.button !== 0 || drag || (overview && !introOverview)) return;
+        event.preventDefault();
         canvas.setPointerCapture(event.pointerId);
         drag = { id:event.pointerId,x:event.clientX,y:event.clientY,sx:event.clientX,sy:event.clientY,time:performance.now(),moved:false };
     });
     canvas.addEventListener("pointermove", event => {
         if (drag?.id !== event.pointerId) return;
+        event.preventDefault();
         if(!drag.moved&&Math.hypot(drag.sx-event.clientX,drag.sy-event.clientY)<7)return;
         drag.moved=true;
         cameraYaw -= (event.clientX - drag.x) * .006;
