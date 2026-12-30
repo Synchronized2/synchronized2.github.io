@@ -800,7 +800,10 @@ function buildLandscape(outside, kit, glowing) {
                 x / 6, (z + 1) / 6, (x + 1) / 6, (z + 1) / 6, (x + 1) / 6, z / 6);
             const verge = .90 + Math.sin(x * .29 + z * .36) * .12 + Math.cos(z * .49 - x * .46) * .10;
             tint.setScalar(.63 + verge*.39 + random() * .017);
-            for (let i = 0; i < 6; i++) shade.push(tint.r, tint.g, tint.b);
+            // A restrained warm/cool variation breaks the large meadow into
+            // natural patches without adding another texture or draw call.
+            const green = .97 + .025 * Math.sin(x * .73 + z * .41);
+            for (let i = 0; i < 6; i++) shade.push(tint.r * 1.015, tint.g * green, tint.b * .91);
         }
     }
     ground.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
@@ -987,6 +990,22 @@ function buildLandscape(outside, kit, glowing) {
     }
 
     orchard(outside,kit,glowing,paths,walkHeight,inLake);
+    // Low meadow tufts fill the transition between paths and tree groups. The
+    // coordinates are deterministic, so reloads keep the same composition.
+    for (const [x, z, spread] of [[-4.8, 13.8, 1.35], [2.9, 11.8, 1.18], [7.2, 8.2, 1.32],
+        [-12.2, 9.4, 1.22], [-18.5, 8.3, 1.42], [14.8, 5.3, 1.34], [18.9, 23.8, 1.55],
+        [28.1, 13.6, 1.48], [33.6, 4.2, 1.26], [-8.2, -1.8, 1.12]]) {
+        for (let i = 0; i < 9; i++) {
+            const a = i * 2.399 + x * .07, r = spread * (.33 + (i % 4) * .16);
+            const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+            if (!canWalk(px, pz) || inLake(px, pz)) continue;
+            const h = .22 + (i % 3) * .055;
+            batch(outside, "grass", [0x4d8b4b, 0x659f4f, 0x82b85a][i % 3], px, -.018, pz,
+                .14 + h * .24, h, .14 + h * .24, a);
+            if (i === 2 || i === 6) batch(outside, "bud", i % 2 ? 0xf284a0 : 0xffc34f,
+                px, h * .76, pz, .045, .062, .045, a);
+        }
+    }
     for (const [x, z] of [[-18,14],[-10,12.6],[-10,11],[-14,-2],[-1,-5],[4,-8],[19,4],[22,2],[25,1],[29,3],[34,8],[37,14],[17,28],[24,30],[31,27]]) {
         for (let i = 0; i < 7; i++) {
             const angle = i * 2.4;
