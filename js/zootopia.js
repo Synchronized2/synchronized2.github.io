@@ -360,7 +360,6 @@ async function begin() {
         if(resident.id==="father")return nearby(places.fishing)?places.fishing:null;
         if(resident.id==="mother")return atDoor(player.position);
         if(!wildlife?.friends)return null;
-        for(const animal of wildlife.friends.pets)if(nearby(animal.pos))return animal.pos;
         return null;
     }
     function updateMoments(){

@@ -116,8 +116,7 @@ export function createWildlife(scene,walkable,height,api) {
         friends.advance(dt);
         const env=api?.environment();
         for(const f of friends.pets){
-            if(f.hearts===3&&env?.allowed)friends.follow(f,env,dt);
-            else f.pos=null;
+            f.pos=null;
         }
         const safe=(x,z,r)=>x<152?townClear(x,z,r)&&walkable(x,z)&&!highway(x,z)&&!trip?.aroundCar(x,z):
             trip?.pass(x,z)&&trip.drivable(x,z,r)&&Math.abs(hypot((x-east)/122,z/83)-1)>.077;

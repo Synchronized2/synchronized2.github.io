@@ -26,33 +26,11 @@ for(const pet of friends.pets){
 }
 friends=createFriends(canWalk,walkHeight);
 assert.ok(friends.pets.every(f=>!("stay" in f)&&f.meals===4));
-const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
-let count=0;
-for(const [x,z] of [[0,16.7],[-16,5.2],[-30,3],[0,8],[95,-19.5]]){
-    ctx.p.set(x,0,z);
-    for(let i=0;i<50;i++){
-        ctx.yaw+=.14;
-        team.arrange(group,ctx.p,ctx.yaw,true);
-        const taken=[];
-        for(const f of friends.pets){
-            friends.follow(f,ctx,.065);
-            const q=f.pos;
-            if(!q)continue;
-            count++;
-            assert.ok(canWalk(q.x,q.z)&&gap(q,ctx.p)>=f.reach+.38);
-            assert.ok(ctx.others.every(o=>gap(o,q)>=f.reach+.42));
-            assert.ok(taken.every(o=>gap(o.pos,q)>=f.reach+o.reach+.1));
-            taken.push(f);
-        }
-    }
-}
-assert.ok(count>640);
-const vehicle={x:124,z:-19.5};
-ctx={p:{x:124,z:-17.15},yaw:1.2,away:true,others:[],
-    trip:{pass(x,z){return Math.abs(z+19.5)<4.02&&gap({x,z},vehicle)>2.15;}}};
-for(const f of friends.pets){
-    friends.follow(f,ctx,.12);
-    assert.ok(f.pos&&ctx.trip.pass(f.pos.x,f.pos.z));
+assert.equal(typeof friends.follow,"undefined");
+for(const pet of friends.pets){
+    pet.pos=null;
+    friends.advance(.5);
+    assert.equal(pet.pos,null,pet.kind+" must remain in its own outdoor area");
 }
 const key=[...store.keys()][0];
 store.set(key,'{"兔子":{"hearts":10,"stay":true},"麻雀":{"hearts":1,"stay":true}}');
@@ -62,4 +40,4 @@ assert.ok(createFriends(canWalk,walkHeight).pets.every(f=>!f.hearts));
 globalThis.localStorage.setItem=()=>{throw Error("quota");};
 assert.ok(friends.feed(friends.pets[0]));
 assert.equal(friends.writable,false);
-console.log("Food, trust, cooldown, outdoor-only companions, reload, bridge parking and "+count+" safe companion positions passed.");
+console.log("Food, trust, cooldown, outdoor-only companions and reload passed.");

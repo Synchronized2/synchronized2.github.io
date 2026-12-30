@@ -9,7 +9,6 @@ const kinds=[
     {kind:"小鹿",name:"点点",food:"喂青草",reach:.67,height:1.12,x:1.04,z:12.57,y:.064},
     {kind:"麻雀",name:"啾啾",food:"撒谷子",reach:.20,height:.14,x:1.79,z:12.77,y:.905}
 ];
-const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function createFriends(walk,height){
     let save={},writable=true;
     try{save=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
@@ -74,34 +73,8 @@ export function createFriends(walk,height){
         }
         return null;
     }
-    function follow(pet,env,dt){
-        const to=spot(pet,env);
-        if(!to){pet.pos=null;return;}
-        let q=pet.pos;
-        if(!q||distance(q,env.p)>6.2||pet.blocked>.8||!clear(pet,q.x,q.z,env)){
-            pet.pos=to;pet.blocked=0;return;
-        }
-        const gap=distance(q,to);
-        q.moving=false;
-        if(gap<.18){
-            pet.blocked=0;q.dir=Math.atan2(env.p.x-q.x,env.p.z-q.z);return;
-        }
-        const angle=Math.atan2(to.x-q.x,to.z-q.z);
-        const step=Math.min(gap,dt*Math.min(8,1.3+gap*3));
-        for(const turn of [0,.6,-.6,1.13,-1.13]){
-            const dx=step*sin(angle+turn),dz=step*cos(angle+turn);
-            const count=Math.max(1,Math.ceil(step/.15));
-            let valid=true;
-            for(let j=1;j<=count;j++)if(!clear(pet,q.x+dx*j/count,q.z+dz*j/count,env)){valid=false;break;}
-            if(valid){
-                q.x+=dx;q.z+=dz;q.dir=angle+turn;q.moving=true;
-                pet.blocked=turn?pet.blocked+dt*.5:0;return;
-            }
-        }
-        pet.blocked+=dt;
-    }
     function ground(x,z){return x<152?height(x,z):.043;}
-    return {pets,feed,spot,advance,follow,ground,get writable(){return writable;}};
+    return {pets,feed,spot,advance,ground,get writable(){return writable;}};
 }
 
 // Shared controls for the outdoor encounter and the balcony camera.
@@ -123,9 +96,9 @@ export function companionPanel(friends,api){
         get("feed").textContent=f.food;
         get("feed").disabled=f.eat>0;
         get("pat").hidden=!full;
-        get("place").textContent=full?"跟随六一":"林间相遇";
-        tip(!full?"再喂 "+(3-f.hearts)+" 次，"+f.name+"就会跟着六一走啦":
-            "已经是好朋友啦 · 已喂 "+f.meals+" 次，正在小镇里陪着六一");
+        get("place").textContent=full?"林间伙伴":"林间相遇";
+        tip(!full?"再喂 "+(3-f.hearts)+" 次，"+f.name+"就会和你熟悉起来":
+            "已经是好朋友啦 · 已喂 "+f.meals+" 次，留在林间活动");
         if(!friends.writable)tip("浏览器无法保存，本次游玩仍可继续。");
     }
     function choose(f){
@@ -160,7 +133,7 @@ export function companionPanel(friends,api){
         const f=chosen;
         if(!f||!friends.feed(f,inside))return;
         paint();
-        if(friends.writable)tip(f.hearts===3&&f.meals===3?"三颗心！"+f.name+"要跟着六一走啦！":
+        if(friends.writable)tip(f.hearts===3&&f.meals===3?"三颗心！"+f.name+"愿意和你做朋友啦！":
             [f.name+"咔嚓咔嚓吃起了胡萝卜",f.name+"低头嚼着嫩草",f.name+"啄起了金黄的谷子"][f.i]);
     };
     get("pat").onclick=()=>{
