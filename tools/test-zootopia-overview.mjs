@@ -4,11 +4,17 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../js/zootopia.js", import.meta.url), "utf8");
 const trip = readFileSync(new URL("../js/zootopia-trip.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../zootopia.html", import.meta.url), "utf8");
+const css = readFileSync(new URL("../css/zootopia.css", import.meta.url), "utf8");
 
 assert.match(app, /camp:\s*\{ name: "森林露营谷"[\s\S]*?x:\s*268\.57[\s\S]*?z:\s*-61\.81/);
 assert.match(app, /dino:\s*\{ name: "远古恐龙岛"[\s\S]*?x:\s*465\.75[\s\S]*?z:\s*-26\.23/);
 assert.match(app, /const overviewX = 218, overviewZ = 0/);
 assert.match(app, /mode==="intro"&&wideOverview[\s\S]*?enterTrip\(nearest\)/);
+assert.match(app, /const introOverview = mode === "intro" && wideOverview/);
+assert.match(app, /overview && !introOverview/);
+assert.match(app, /canvas\.addEventListener\("pointermove"[\s\S]*?event\.preventDefault\(\)/);
+assert.match(css, /\.zoo-intro \{[^}]*pointer-events: none/);
+assert.match(css, /\.zoo-intro button \{ pointer-events: auto; \}/);
 assert.match(app, /outside\([^)]*mode==="intro"&&wideOverview/);
 assert.match(trip, /function outside\(visible,p,night=false,overview=false\)/);
 assert.match(trip, /land\.visible=visible&&\(overview\|\|p\.x>34\)/);
