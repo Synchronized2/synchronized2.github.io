@@ -7,7 +7,7 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=20">
+    <link rel="stylesheet" href="css/zootopia.css?v=21">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
@@ -18,7 +18,7 @@
     <link rel="modulepreload" href="js/zootopia-home.js?v=11">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=87"></script>
+    <script type="module" src="js/zootopia.js?v=88"></script>
 </head>
 <body>
     <main class="zoo">
@@ -162,7 +162,7 @@
             <div id="trip-pins"></div>
             <div id="trip-controls">
                 <div id="trip-wheelhouse" hidden><button id="trip-horn">鸣笛</button><button id="trip-lamps">自动灯</button><button id="trip-stop">刹车</button><button id="trip-cycle">脚踏车</button></div>
-                <div id="trip-dest"><button data-to="garage">车站</button><button data-to="camp">开去露营</button><button data-to="dino">开去恐龙岛</button></div>
+                <div id="trip-dest"><button data-to="camp">开去露营</button><button data-to="dino">开去恐龙岛</button></div>
                 <div><button hidden id="trip-again">再来一次</button><a hidden id="trip-solar" href="solar.html?focus=moon" target="_blank" rel="noopener">太阳系看月球 ↗</a><button id="trip-look">看家人</button><button id="trip-swap">换房车</button><button id="trip-awning">展开遮阳棚</button><button id="trip-cancel">离开</button><button id="trip-board" hidden>上车</button><button id="trip-next" hidden aria-label="切换附近的项目">换一个</button><button id="trip-go"></button></div>
             </div>
             <section id="trip-panel" hidden class="zoo-panel">
@@ -185,7 +185,7 @@
                     <circle id="trip-marker" r="4.7" fill="#09385e" stroke="white" stroke-width="2"/>
                 </svg>
                 <strong>开车前往</strong>
-                <div class="trip-links"><button data-to="home">树屋</button><button data-to="tower">天际塔</button><button data-to="garage">车站</button><button data-to="camp">露营谷</button><button data-to="dino">恐龙岛</button><button data-to="cove">海盗岛</button><button data-to="range">动物园</button><button data-to="frost">冰雪山谷</button><button data-to="future">未来城</button></div>
+                <div class="trip-links"><button data-to="home">树屋</button><button data-to="tower">天际塔</button><button data-to="camp">露营谷</button><button data-to="dino">恐龙岛</button><button data-to="cove">海盗岛</button><button data-to="range">动物园</button><button data-to="frost">冰雪山谷</button><button data-to="future">未来城</button></div>
                 <strong>森林露营 · 点选直达</strong><div class="trip-links" id="trip-camp"></div>
                 <strong>恐龙岛 · 点选直达</strong><div class="trip-links" id="trip-dino"></div>
                 <strong>海盗岛 · 点选直达</strong><div class="trip-links" id="trip-cove"></div>
