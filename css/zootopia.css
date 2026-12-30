@@ -501,3 +501,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
  #trip-wheelhouse button,#trip-dest button{padding:6px 9px;font-size:12px;min-height:35px}
 }
 @media(max-height:440px){#zoo-visit-tip{position:absolute;top:13px;max-width:48vw;font-size:12px}}
+
+/* 游园手册从界面移除，保留内部印章状态以兼容旧存档。 */
+#zoo-book,#zoo-guide{display:none!important}

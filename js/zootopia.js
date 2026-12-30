@@ -1,4 +1,4 @@
-import {rainwear} from "./zootopia-rainwear.js?v=1";
+import {rainwear} from "./zootopia-rainwear.js?v=2";
 import {company} from "./zootopia-company.js?v=2";
 import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
@@ -2821,7 +2821,7 @@ async function begin() {
             frameRequested = requestAnimationFrame(frame);
             return;
         }
-        dress(mode==="walk"&&!room&&!visit&&seasonEffects.index===1,player,world.residents);
+        dress(mode==="walk"&&!room&&!visit&&seasonEffects.index===1,player,world.residents,seasonEffects.index===3);
         activeTime += frameTime;
         elapsed += dt;
         // Timed rides and returns are not walk physics. Catch up after a

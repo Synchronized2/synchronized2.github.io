@@ -92,18 +92,43 @@ function make(root,girl){
         for(const {geometry,color,rain} of sleeves)geometry.setAttribute("color",on?rain:color);
     }}];
 }
+function winterMake(root,girl){
+    const head=root.getObjectByName("Head");
+    const left=root.getObjectByName("Hand.L"),right=root.getObjectByName("Hand.R");
+    if(!head||!left||!right)return [];
+    const color=girl?0xff76a9:0x4e8ed1,trim=girl?0xffe8f4:0xffd8a8;
+    const earmuff=piece(head,(add,ball)=>{
+        add(new T.TorusGeometry(.56,.052,8,28),color,.01,.02,-.01,.96,1,.92);
+        for(const side of [-1,1]){
+            ball(color,side*.205,.02,.02,.12,.12,.08);
+            ball(trim,side*.205,.02,.092,.078,.055,.035);
+        }
+    });
+    earmuff.name=girl?"粉色暖耳套":"蓝色暖耳套";
+    const gloves=[];
+    for(const [hand,side] of [[left,-1],[right,1]]){
+        const glove=piece(hand,(add,ball)=>{
+            ball(color,0,.02,.06,.095,.115,.085);
+            ball(trim,side*.07,.01,.045,.038,.045,.032);
+        });
+        glove.name=girl?"粉色暖手套":"蓝色暖手套";
+        gloves.push(glove);
+    }
+    return [earmuff,...gloves];
+}
 export function rainwear(){
     const suits=new Map();
-    return (wet,boy,residents)=>{
-        if(wet){
-            if(!suits.has(boy))suits.set(boy,make(boy,false));
-            for(const r of residents)if(r.id==="sister"&&!suits.has(r.actor.root))
-                suits.set(r.actor.root,make(r.actor.root,true));
-        }
-        for(const suit of suits.values()){
-            if(suit.wet===wet)continue;
-            for(const part of suit)part.visible=wet;
-            suit.wet=wet;
+    return (wet,boy,residents,winter=false)=>{
+        const children=[{root:boy,girl:false},{root:residents.find(r=>r.id==="sister")?.actor.root,girl:true}];
+        for(const child of children){
+            if(!child.root)continue;
+            let entry=suits.get(child.root);
+            if(!entry){
+                entry={rain:make(child.root,child.girl),winter:winterMake(child.root,child.girl),wet:null,cold:null};
+                suits.set(child.root,entry);
+            }
+            if(entry.wet!==wet){for(const part of entry.rain)part.visible=wet;entry.wet=wet;}
+            if(entry.cold!==winter){for(const part of entry.winter)part.visible=winter;entry.cold=winter;}
         }
     };
 }
