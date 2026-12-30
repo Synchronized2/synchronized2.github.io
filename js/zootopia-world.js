@@ -325,6 +325,7 @@ function modeling(seasons) {
     geometries.roofBoard = geometries.box;
     seasons.canopy(geometries.crown);
     seasons.canopy(geometries.pine);
+    seasons.canopy(geometries.shrub);
     const materials = new Map();
     const up = new T.Vector3(0, 1, 0);
     const vector = new T.Vector3();
