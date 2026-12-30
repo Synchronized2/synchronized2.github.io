@@ -6,6 +6,7 @@ const html = readFileSync(new URL("../zootopia.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("../css/zootopia.css", import.meta.url), "utf8");
 
 assert.match(html, /css\/zootopia\.css\?v=21/);
+assert.match(html, /js\/zootopia\.js\?v=89/);
 assert.doesNotMatch(html, /data-to="garage"/);
 assert.match(css, /#trip-wheelhouse[^}]*display:none!important/);
 assert.match(css, /#trip-swap[^}]*display:none!important/);
