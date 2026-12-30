@@ -1124,11 +1124,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     }
     cars.forEach(c=>c.root.visible=false);
     land.visible=false;
-    function outside(visible,p,night=false){
+    function outside(visible,p,night=false,overview=false){
         car.signal?.(!bike&&(lampMode===1||!lampMode&&night),0,t,0);
         if(link)link.visible=visible;
         if(continent)continent.visible=visible;
-        land.visible=visible&&p.x>34;
+        land.visible=visible&&(overview||p.x>34);
         if(land.visible)near(p.x,p.z);
         car.root.visible=visible&&parked;
         for(const prop of gear)prop.g.visible=false;
