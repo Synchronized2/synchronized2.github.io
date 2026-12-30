@@ -758,7 +758,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=18");
+    const warmTravel=()=>import("./zootopia-trip.js?v=19");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
