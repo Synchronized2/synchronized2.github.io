@@ -97,19 +97,21 @@ function winterMake(root,girl){
     const left=root.getObjectByName("Hand.L"),right=root.getObjectByName("Hand.R");
     if(!head||!left||!right)return [];
     const color=girl?0xff76a9:0x4e8ed1,trim=girl?0xffe8f4:0xffd8a8;
+    // Use compact ear pads instead of a torus. The CharacterKit head bone is
+    // already rotated into face space, so a large ring would surround the body.
     const earmuff=piece(head,(add,ball)=>{
-        add(new T.TorusGeometry(.56,.052,8,28),color,.01,.02,-.01,.96,1,.92);
-        for(const side of [-1,1]){
-            ball(color,side*.205,.02,.02,.12,.12,.08);
-            ball(trim,side*.205,.02,.092,.078,.055,.035);
-        }
+        ball(color,-.14,.015,.11,.062,.082,.045);
+        ball(color,.14,.015,.11,.062,.082,.045);
+        add(new T.CylinderGeometry(.018,.018,.25,8),color,0,.055,.05,1,1,1,.0);
+        ball(trim,-.14,.015,.112,.026,.032,.018);
+        ball(trim,.14,.015,.112,.026,.032,.018);
     });
     earmuff.name=girl?"粉色暖耳套":"蓝色暖耳套";
     const gloves=[];
     for(const [hand,side] of [[left,-1],[right,1]]){
         const glove=piece(hand,(add,ball)=>{
-            ball(color,0,.02,.06,.095,.115,.085);
-            ball(trim,side*.07,.01,.045,.038,.045,.032);
+            ball(color,0,0,.015,.062,.071,.052);
+            ball(trim,side*.032,.004,.042,.026,.018,.02);
         });
         glove.name=girl?"粉色暖手套":"蓝色暖手套";
         gloves.push(glove);

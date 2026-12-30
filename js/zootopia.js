@@ -1,4 +1,4 @@
-import {rainwear} from "./zootopia-rainwear.js?v=2";
+import {rainwear} from "./zootopia-rainwear.js?v=3";
 import {company} from "./zootopia-company.js?v=2";
 import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
@@ -1015,7 +1015,7 @@ async function begin() {
             surfaceEffects(elapsed,seasonEffects.index,p,null,trip.phase==="drive"?trip.car:null);
         }else{
             const walking=mode==="walk"&&!room&&jump.progress===1&&!bond.current?.benchCenter;
-            const team=walking&&seasonEffects.index===3?[player,...followedResidents().filter(r=>r.actor.root.parent===player.parent).map(r=>r.actor.root)]:null;
+            const team=walking&&seasonEffects.index===3?[player,...followedResidents().map(r=>r.actor.root)]:null;
             surfaceEffects(elapsed,seasonEffects.index,walking?player.position:null,team,null);
         }
     }

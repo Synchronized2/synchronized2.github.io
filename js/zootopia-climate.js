@@ -3,14 +3,14 @@ const T=window.THREE,{sin,cos,hypot}=Math;
 export function groundEffects(scene,canWalk,ground){
     const marker=new T.Object3D();
     function batch(geo,color,n,opacity){
-        const mat=new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false});
+        const mat=new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
         const mesh=new T.InstancedMesh(geo,mat,n);
         mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);return mesh;
     }
     const disc=new T.CircleGeometry(1,16),prints=batch(disc,0x7799ac,112,.52);
     const pools=batch(disc,0x83bad5,75,.61),rings=batch(new T.RingGeometry(.93,1,22),0xffffff,50,.75);
     const dust=batch(new T.IcosahedronGeometry(1,0),0xebc690,14,.28);
-    const tracks=[],plumes=[];
+    const tracks=new Array(224),plumes=[];
     let last=new WeakMap();
     let mark=0,spray=0,old=-1;
     function stamp(set,x,y,z,w,d,angle=0,h=.001){
