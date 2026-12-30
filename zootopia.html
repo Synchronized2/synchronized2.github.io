@@ -7,7 +7,7 @@
     <meta name="description" content="从石桥走进六一游乐园，骑木马、坐摩天轮、开船和驾驶双翼飞机。">
     <title>六一游乐园</title>
     <link rel="icon" href="images/zootopia-icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="css/zootopia.css?v=19">
+    <link rel="stylesheet" href="css/zootopia.css?v=20">
     <link rel="preload" as="fetch" href="models/characterkit-boy.glb?v=4" crossorigin fetchpriority="high">
     <link rel="preload" as="fetch" href="models/characterkit-father.glb?v=3" crossorigin fetchpriority="low">
     <link rel="preload" as="fetch" href="models/characterkit-mother.glb?v=3" crossorigin fetchpriority="low">
@@ -18,7 +18,7 @@
     <link rel="modulepreload" href="js/zootopia-home.js?v=11">
     <script defer src="js/site.js?v=1"></script>
     <script defer src="js/vendor/three-r149.min.js"></script>
-    <script type="module" src="js/zootopia.js?v=78"></script>
+    <script type="module" src="js/zootopia.js?v=79"></script>
 </head>
 <body>
     <main class="zoo">
@@ -126,41 +126,7 @@
                 <button type="button" id="zoo-map-home" aria-label="定位六一">⌖ 定位</button>
                 <button type="button" id="zoo-map-layer" aria-pressed="true">设施</button>
             </div>
-            <p class="zoo-map-help">拖动地图移动，滚轮或双指缩放，点击设施图标可前往</p>
             <canvas id="zoo-map-art" width="840" height="600" aria-label="可缩放的立体小镇地图"></canvas>
-            <details id="zoo-district" open><summary>风铃商街 · 职业体验</summary>
-                <nav class="trip-links" id="zoo-shops"></nav>
-                <nav class="trip-links" id="zoo-fields"></nav>
-            </details>
-            <nav class="trip-links" id="local-routes"><button data-trip="bus">风铃公交</button><button data-trip="bike">家庭脚踏车</button><button id="zoo-cycle">自动昼夜和天气 · 关</button></nav>
-            <nav class="trip-links" id="shows"><button id="zoo-night-castle">切到星夜看烟花</button><button id="zoo-parade">路边看花车</button></nav>
-            <nav class="trip-links" id="trip-routes" aria-label="全家自驾">
-                <button data-trip="garage">家庭汽车</button><button data-trip="camp">森林露营</button><button data-trip="dino">恐龙岛</button>
-                <button data-trip="cove">开去海盗岛</button><button data-trip="range">开去动物园</button><button data-trip="frost">开去冰雪山谷</button><button data-trip="future">开去未来城</button>
-            </nav>
-            <nav class="trip-links" id="quick-trails" aria-label="直接游玩">
-                <button data-trip="raft">激流勇进</button><button data-trip="sub">海底潜水艇</button><button data-trip="splash">水上乐园</button><button data-trip="hunt">海盗寻宝</button>
-                <button data-trip="safari">野生动物园</button><button data-trip="ice">冰雪滑道</button><button data-trip="kart">卡丁车</button><button data-trip="bump">碰碰车</button>
-                <button data-trip="city">未来城飞船</button><button data-trip="moon">月球探索</button>
-            </nav>
-            <p class="zoo-route-note">六个园区沿彩色步道可步行到达。沿湖岸都能钓鱼、潜水。开船请去云湾码头。</p>
-            <div class="zoo-places" aria-label="目的地">
-                <button type="button" data-destination="castle">六一城堡</button>
-                <button type="button" data-destination="treehouse">风铃树屋</button>
-                <button type="button" data-destination="wheel">星愿摩天轮</button>
-                <button type="button" data-destination="carousel">云朵木马</button>
-                <button type="button" data-destination="dock">云湾码头</button>
-                <button type="button" data-destination="airfield">风铃飞行站</button>
-                <button type="button" data-destination="coaster">赤岩过山车</button>
-                <button type="button" data-destination="cups">糖果茶杯</button>
-                <button type="button" data-destination="rocket">星环飞船</button>
-                <button type="button" data-destination="pirate">灯塔海盗船</button>
-                <button type="button" data-destination="balloon">风车花田</button>
-                <button type="button" data-destination="jungle">雨林小火车</button>
-                <button type="button" data-destination="tower">中央天际塔 · 98 层云端大平层</button>
-                <button type="button" data-destination="fishing">湖边钓鱼</button>
-                <button type="button" data-destination="dive">水下探索</button>
-            </div>
         </section>
         <button id="zoo-pets" hidden aria-controls="pet-panel">小动物</button>
         <section id="pet-panel" hidden aria-modal="true" role="dialog" aria-label="六一的动物伙伴">

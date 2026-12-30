@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v124-remove-pet-adoption";
+const CACHE_NAME = "solar-system-v126-map-diorama";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -24,9 +24,9 @@ const APP_SHELL = [
     "./js/beijing-studios.js",
     "./js/beijing-experiences.js",
     "./zootopia.html",
-    "./css/zootopia.css?v=19",
+    "./css/zootopia.css?v=20",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=78",
+    "./js/zootopia.js?v=79",
     "./js/zootopia-company.js?v=2",
     "./js/zootopia-rainwear.js?v=4",
     "./js/zootopia-guests.js?v=3",

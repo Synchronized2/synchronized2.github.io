@@ -1021,7 +1021,7 @@ async function begin() {
     get("night-castle").onclick=()=>{
         if(mode!=="walk"&&mode!=="intro"){notice("先结束乘坐再去看烟花吧。");return;}
         if(startButton.disabled)return;
-        mapPanel.querySelector('[data-destination="castle"]').click();
+        navigateToPlace("castle");
         setWeather(2);
         castlePortrait=true;cameraYaw=0;tilt=.26;zoom=1;
         updateCamera(1,true);updateInterface();
@@ -1730,30 +1730,29 @@ async function begin() {
         updateInterface();
     });
 
-    for (const button of mapPanel.querySelectorAll("[data-destination]")) {
-        button.addEventListener("click", () => {
-            const place = places[button.dataset.destination];
-            if (mode !== "walk" && mode !== "intro") {
-                openPanel(null);
-                notice("结束当前乘坐，再前往其他地点。");
-                return;
-            }
-            if (mode === "intro") start();
-            if (room) leaveRoom();
-            jump.progress = 1;
-            jump.height = jump.landing = perch = 0;
-            treeJump = null;
-            choices.reset();
-            player.position.set(place.x, walkHeight(place.x, place.z), place.z);
-            orientCamera(button.dataset.destination);
-            walkYaw = Math.PI + cameraYaw;
-            player.rotation.y = walkYaw;
-            regroup();
-            updateCamera(1, true);
-            updateInterface();
+    function navigateToPlace(id) {
+        const place = places[id];
+        if (!place) return;
+        if (mode !== "walk" && mode !== "intro") {
             openPanel(null);
-            canvas.focus({ preventScroll: true });
-        });
+            notice("结束当前乘坐，再前往其他地点。");
+            return;
+        }
+        if (mode === "intro") start();
+        if (room) leaveRoom();
+        jump.progress = 1;
+        jump.height = jump.landing = perch = 0;
+        treeJump = null;
+        choices.reset();
+        player.position.set(place.x, walkHeight(place.x, place.z), place.z);
+        orientCamera(id);
+        walkYaw = Math.PI + cameraYaw;
+        player.rotation.y = walkYaw;
+        regroup();
+        updateCamera(1, true);
+        updateInterface();
+        openPanel(null);
+        canvas.focus({preventScroll:true});
     }
 
     function nearestPlace() {
@@ -2570,78 +2569,79 @@ async function begin() {
     function drawMap() {
         const map = get("map-art");
         const context = map.getContext("2d");
-        // Drawing happens inside a centered transform, so keep scene points
-        // relative to the map origin. mapBase remains the inverse-transform
-        // reference used for pointer hit testing.
         const project = (x, z) => [x * 4.1, z * 3.44];
         const scale = mapState.scale;
-        context.clearRect(0, 0, map.width, map.height);
+        const names = {castle:"城堡",treehouse:"树屋",wheel:"摩天轮",carousel:"木马",dock:"码头",airfield:"飞行站",coaster:"过山车",cups:"茶杯",rocket:"飞船",pirate:"海盗船",balloon:"风车花田",jungle:"小火车",tower:"天际塔",fishing:"钓鱼",dive:"潜水"};
+        const tones = {castle:"#d85d75",treehouse:"#6a9b54",wheel:"#d8874f",carousel:"#d9a03c",dock:"#368ea4",airfield:"#6274b7",coaster:"#cf654d",cups:"#df7fa1",rocket:"#6677b7",pirate:"#5b708d",balloon:"#c77a3f",jungle:"#4d9b72",tower:"#7c68a8",fishing:"#378a9b",dive:"#277f8c"};
+        const drawShadow = (x,y,w,h=7,alpha="#21433842") => { context.fillStyle=alpha; context.beginPath(); context.ellipse(x+4,y+6,w,h,0,0,Math.PI*2); context.fill(); };
+        const prism = (x,y,w,h,color,roof=0) => {
+            drawShadow(x,y,w*.7,5);
+            context.fillStyle=color;
+            context.beginPath(); context.moveTo(x-w/2,y); context.lineTo(x+w/2,y); context.lineTo(x+w/2-5,y-h); context.lineTo(x-w/2-5,y-h); context.closePath(); context.fill();
+            context.fillStyle="#ffffff55";
+            context.beginPath(); context.moveTo(x-w/2-5,y-h); context.lineTo(x+w/2-5,y-h); context.lineTo(x+w/2+4,y-h-6); context.lineTo(x-w/2+4,y-h-6); context.closePath(); context.fill();
+            if(roof){ context.fillStyle=roof; context.beginPath(); context.moveTo(x-w*.62,y-h-6); context.lineTo(x,y-h-16); context.lineTo(x+w*.62,y-h-6); context.closePath(); context.fill(); }
+        };
+        const tree = (x,y,s=1) => {
+            drawShadow(x,y,8*s,3*s,"#21433835");
+            context.fillStyle="#8a5d3d"; context.fillRect(x-2*s,y-17*s,4*s,17*s);
+            context.fillStyle="#4f9560";
+            context.beginPath(); context.moveTo(x,y-52*s); context.lineTo(x-19*s,y-20*s); context.lineTo(x+19*s,y-20*s); context.closePath(); context.fill();
+            context.fillStyle="#6dae63";
+            context.beginPath(); context.moveTo(x,y-42*s); context.lineTo(x-15*s,y-13*s); context.lineTo(x+15*s,y-13*s); context.closePath(); context.fill();
+        };
+        const facility = (id,x,y) => {
+            const tone=tones[id]||"#4b7c68";
+            drawShadow(x,y,13,5);
+            if(id==="castle"){
+                prism(x,y,34,27,"#f3c58e","#d85d75");
+                for(const dx of [-12,12]){ context.fillStyle="#efb276"; context.fillRect(x+dx-5,y-43,10,43); context.fillStyle="#d85d75"; context.beginPath(); context.moveTo(x+dx-8,y-43);context.lineTo(x+dx,y-55);context.lineTo(x+dx+8,y-43);context.closePath();context.fill(); }
+            }else if(id==="treehouse"){
+                context.fillStyle="#8a5d3d";context.fillRect(x-3,y-36,6,36);context.fillStyle="#9d7048";context.fillRect(x-18,y-40,36,9);context.fillStyle="#6a9b54";context.beginPath();context.arc(x,y-50,19,0,Math.PI*2);context.fill();context.fillStyle="#9fd17d";context.beginPath();context.arc(x-8,y-57,8,0,Math.PI*2);context.fill();
+            }else if(id==="wheel"){
+                context.strokeStyle="#d8874f";context.lineWidth=5;context.beginPath();context.arc(x,y-29,24,0,Math.PI*2);context.stroke();context.strokeStyle="#efbb77";context.lineWidth=2;for(let i=0;i<8;i++){const a=i*Math.PI/4;context.beginPath();context.moveTo(x,y-29);context.lineTo(x+24*Math.cos(a),y-29+24*Math.sin(a));context.stroke();}context.fillStyle="#a56b4e";context.fillRect(x-4,y-7,8,7);
+            }else if(id==="airfield"){
+                context.fillStyle="#c9d5dc";context.fillRect(x-29,y-6,58,8);context.fillStyle="#6274b7";context.fillRect(x-8,y-38,16,32);context.fillStyle="#8ba2ca";context.beginPath();context.moveTo(x-8,y-26);context.lineTo(x-30,y-18);context.lineTo(x-30,y-13);context.lineTo(x-8,y-17);context.moveTo(x+8,y-26);context.lineTo(x+30,y-18);context.lineTo(x+30,y-13);context.lineTo(x+8,y-17);context.fill();
+            }else if(id==="dock"||id==="fishing"||id==="dive"){
+                context.fillStyle="#73c1c5";context.beginPath();context.ellipse(x,y-4,24,12,0,0,Math.PI*2);context.fill();context.strokeStyle="#d6f1d2";context.lineWidth=2;context.stroke();context.fillStyle=tone;context.fillRect(x-16,y-14,32,5);
+            }else if(id==="tower"){
+                prism(x,y,23,58,tone,"#d9b1e4");context.fillStyle="#dcecff99";for(let i=0;i<4;i++)context.fillRect(x-7,y-14-i*11,14,4);context.fillStyle="#e4b9f0";context.beginPath();context.moveTo(x,y-75);context.lineTo(x-8,y-58);context.lineTo(x+8,y-58);context.closePath();context.fill();
+            }else if(id==="balloon"){
+                context.fillStyle="#f4b177";context.beginPath();context.ellipse(x,y-36,13,18,0,0,Math.PI*2);context.fill();context.strokeStyle="#c77a3f";context.lineWidth=2;context.stroke();context.fillStyle="#8a5d3d";context.fillRect(x-7,y-15,14,8);context.strokeStyle="#8a5d3d";context.beginPath();context.moveTo(x-7,y-15);context.lineTo(x-10,y-28);context.moveTo(x+7,y-15);context.lineTo(x+10,y-28);context.stroke();
+            }else if(id==="carousel"){
+                context.fillStyle="#d9a03c";context.fillRect(x-3,y-37,6,37);context.fillStyle="#f5c86b";context.beginPath();context.moveTo(x-23,y-35);context.quadraticCurveTo(x,y-51,x+23,y-35);context.lineTo(x+17,y-30);context.quadraticCurveTo(x,y-42,x-17,y-30);context.closePath();context.fill();
+            }else if(id==="coaster"){
+                context.strokeStyle="#cf654d";context.lineWidth=4;context.beginPath();context.moveTo(x-28,y-4);context.quadraticCurveTo(x-13,y-45,x,y-12);context.quadraticCurveTo(x+13,y+13,x+29,y-34);context.stroke();context.strokeStyle="#f4d19a";context.lineWidth=2;context.stroke();
+            }else if(id==="pirate"){
+                prism(x,y,29,18,tone,"#7e4d55");context.fillStyle="#e9c07d";context.fillRect(x-2,y-40,4,22);context.fillStyle="#f3d49a";context.beginPath();context.moveTo(x+2,y-39);context.lineTo(x+18,y-31);context.lineTo(x+2,y-23);context.closePath();context.fill();
+            }else if(id==="jungle"){
+                context.strokeStyle="#4d9b72";context.lineWidth=5;context.beginPath();context.moveTo(x-28,y-5);context.lineTo(x-10,y-29);context.lineTo(x+9,y-10);context.lineTo(x+28,y-39);context.stroke();context.fillStyle="#e7b768";context.beginPath();context.arc(x+4,y-14,7,0,Math.PI*2);context.fill();
+            }else if(id==="rocket"){
+                context.fillStyle="#6677b7";context.beginPath();context.moveTo(x,y-54);context.quadraticCurveTo(x+14,y-38,x+10,y-12);context.lineTo(x-10,y-12);context.quadraticCurveTo(x-14,y-38,x,y-54);context.closePath();context.fill();context.fillStyle="#f5c86b";context.beginPath();context.moveTo(x-7,y-10);context.lineTo(x,y+7);context.lineTo(x+7,y-10);context.closePath();context.fill();
+            }else if(id==="cups"){
+                prism(x,y,28,16,"#df7fa1","#f6c0ce");for(const dx of [-9,0,9]){context.fillStyle="#fff0d8";context.beginPath();context.arc(x+dx,y-20,5,0,Math.PI*2);context.fill();}
+            }else prism(x,y,25,19,tone,"#f4d19a");
+            context.fillStyle="#fff8e9e8";context.font=`bold ${scale>1.5?12:10}px sans-serif`;context.textAlign="center";context.textBaseline="middle";
+            const label=names[id]||id,width=Math.max(38,context.measureText(label).width+14);context.fillRect(x-width/2,y-71,width,18);context.fillStyle="#244638";context.fillText(label,x,y-62);
+        };
+        context.clearRect(0,0,map.width,map.height);
         context.save();
-        context.translate(420 + mapState.panX, 300 + mapState.panY);
-        context.scale(scale, scale);
-        const backdrop = context.createLinearGradient(-420, -300, 420, 300);
-        backdrop.addColorStop(0, "#dff2cf");
-        backdrop.addColorStop(.52, "#bfe3b0");
-        backdrop.addColorStop(1, "#9ecb9f");
-        context.fillStyle = backdrop;
-        context.fillRect(-420, -300, 840, 600);
-        // Water and river, with a soft shore rim for a storybook/isometric feel.
-        context.fillStyle = "#72b9bd";
-        context.beginPath();
-        context.ellipse(...project(lake.x, lake.z), lake.rx * 4.1, lake.rz * 3.44, 0, 0, Math.PI * 2);
-        context.fill();
-        context.strokeStyle = "#c7ead2";
-        context.lineWidth = 3;
-        context.stroke();
-        context.fillStyle = "#72b9bd";
-        context.fillRect(-420, project(0, 8)[1] - 17.4, project(10, 0)[0] + 420, 34.8);
-        // Small tree crowns are deliberately deterministic and instanced in the
-        // 3D scene. The map uses circles only as a light visual overview.
-        const treeGroups = [[-19,-12,11],[-14,-14,9],[18,-8,10],[-19,11,12],[-10,11,9],[28,29,12],[14,27,9],[36,11,8],[17,28,10]];
-        context.globalAlpha = .56;
-        for (const [gx, gz, count] of treeGroups) for (let i = 0; i < count; i++) {
-            const a = i * 2.399 + gx * .1, r = 1.1 + (i % 4) * .55;
-            const [x, y] = project(gx + Math.cos(a) * r, gz + Math.sin(a) * r);
-            context.fillStyle = i % 3 ? "#4f9560" : "#6dae63";
-            context.beginPath(); context.arc(x, y, 7 + (i % 3) * 2, 0, Math.PI * 2); context.fill();
-            if (i % 5 === 0) { context.fillStyle = "#f2a9a7"; context.beginPath(); context.arc(x + 5, y - 4, 2.4, 0, Math.PI * 2); context.fill(); }
-        }
-        context.globalAlpha = 1;
-        // Roads get a dark under-stroke and a warm walking surface.
-        context.lineCap = "round"; context.lineJoin = "round";
-        for (const path of world.paths) {
-            context.beginPath();
-            for (const [i, [x, z]] of path.entries()) i ? context.lineTo(...project(x, z)) : context.moveTo(...project(x, z));
-            context.strokeStyle = "#7b7861"; context.lineWidth = 15; context.stroke();
-            context.strokeStyle = "#f7e7c3"; context.lineWidth = 10; context.stroke();
-        }
-        if (mapState.facilities) {
-            const icons = { castle:"城", treehouse:"树", wheel:"轮", carousel:"马", dock:"船", airfield:"飞", coaster:"轨", cups:"杯", rocket:"星", pirate:"盗", balloon:"花", jungle:"车", tower:"塔", fishing:"鱼", dive:"潜" };
-            const tones = { castle:"#d85d75", treehouse:"#6a9b54", wheel:"#d8874f", carousel:"#d9a03c", dock:"#368ea4", airfield:"#6274b7", coaster:"#cf654d", cups:"#df7fa1", rocket:"#6677b7", pirate:"#5b708d", balloon:"#c77a3f", jungle:"#4d9b72", tower:"#7c68a8", fishing:"#378a9b", dive:"#277f8c" };
-            context.textAlign = "center"; context.textBaseline = "middle";
-            for (const [id, place] of Object.entries(places)) {
-                const [x, y] = project(place.x, place.z);
-                context.fillStyle = "#24463833"; context.beginPath(); context.arc(x + 2, y + 4, 12, 0, Math.PI * 2); context.fill();
-                context.fillStyle = tones[id] || "#4b7c68"; context.beginPath(); context.arc(x, y, 12, 0, Math.PI * 2); context.fill();
-                context.fillStyle = "#fff8df"; context.font = "bold 12px sans-serif"; context.fillText(icons[id] || "•", x, y + .5);
-                if (scale > 1.28) {
-                    const name = id === "tower" ? "天际塔" : place.name.replace("星愿", "").replace("风铃", "");
-                    const width = Math.max(34, context.measureText(name).width + 12);
-                    context.fillStyle = "#fff8e9e8"; context.fillRect(x - width / 2, y - 30, width, 18);
-                    context.fillStyle = "#244638"; context.font = "bold 11px sans-serif"; context.fillText(name, x, y - 21);
-                }
-            }
-        }
-        const actor = shoreReturn?.position ?? (room ? places[room] : player.getWorldPosition(anchor));
-        const [x, y] = project(actor.x, actor.z);
-        // Four small dots make the family visible even when they are not in a ride.
-        const family = [{x:-6,y:-4,c:"#e0a45a"},{x:6,y:-4,c:"#dd7e91"},{x:-5,y:6,c:"#5d85c2"},{x:5,y:6,c:"#75a85f"}];
-        family.forEach(member => { context.fillStyle = member.c; context.beginPath(); context.arc(x + member.x, y + member.y, 4.8, 0, Math.PI * 2); context.fill(); });
-        context.fillStyle = "#fff7df"; context.strokeStyle = "#244638"; context.lineWidth = 2.5;
-        context.beginPath(); context.moveTo(x, y - 18); context.lineTo(x + 9, y + 7); context.lineTo(x, y + 3); context.lineTo(x - 9, y + 7); context.closePath(); context.fill(); context.stroke();
+        context.translate(420+mapState.panX,300+mapState.panY); context.scale(scale,scale);
+        const backdrop=context.createLinearGradient(-420,-300,420,300);backdrop.addColorStop(0,"#dff2cf");backdrop.addColorStop(.52,"#bfe3b0");backdrop.addColorStop(1,"#9ecb9f");context.fillStyle=backdrop;context.fillRect(-420,-300,840,600);
+        // A warm miniature-island base gives the map a diorama feel.
+        context.fillStyle="#a8d391";context.strokeStyle="#f2dfb3";context.lineWidth=8;context.beginPath();context.moveTo(-392,-244);context.quadraticCurveTo(-220,-288,20,-254);context.quadraticCurveTo(270,-287,390,-194);context.quadraticCurveTo(422,-42,374,166);context.quadraticCurveTo(250,270,20,246);context.quadraticCurveTo(-238,278,-395,164);context.quadraticCurveTo(-430,-30,-392,-244);context.closePath();context.fill();context.stroke();
+        const [lx,ly]=project(lake.x,lake.z);context.fillStyle="#6fbcc2";context.beginPath();context.ellipse(lx,ly,lake.rx*4.1,lake.rz*3.44,0,0,Math.PI*2);context.fill();context.strokeStyle="#c7ead2";context.lineWidth=4;context.stroke();
+        context.fillStyle="#68aeb8";context.beginPath();context.moveTo(-420,project(0,8)[1]-18);context.lineTo(project(10,0)[0]-420,project(0,8)[1]-18);context.lineTo(project(10,0)[0]-420,project(0,8)[1]+18);context.lineTo(-420,project(0,8)[1]+18);context.closePath();context.fill();
+        // Roads are raised ribbons with a dashed center, like a tiny park model.
+        context.lineCap="round";context.lineJoin="round";
+        for(const path of world.paths){context.beginPath();for(const [i,[x,z]] of path.entries())i?context.lineTo(...project(x,z)):context.moveTo(...project(x,z));context.strokeStyle="#6d6a57";context.lineWidth=17;context.stroke();context.strokeStyle="#f7e7c3";context.lineWidth=11;context.stroke();context.strokeStyle="#d1b783";context.lineWidth=1.5;context.setLineDash([7,8]);context.stroke();context.setLineDash([]);}
+        const treeGroups=[[-19,-12,11],[-14,-14,9],[18,-8,10],[-19,11,12],[-10,11,9],[28,29,12],[14,27,9],[36,11,8],[17,28,10]];
+        for(const [gx,gz,count] of treeGroups)for(let i=0;i<count;i++){const ang=i*2.399+gx*.1,r=1.1+(i%4)*.55,[x,y]=project(gx+Math.cos(ang)*r,gz+Math.sin(ang)*r);tree(x,y,.72+(i%3)*.12);}
+        if(mapState.facilities)for(const [id,place] of Object.entries(places)){const [x,y]=project(place.x,place.z);facility(id,x,y);}
+        const actor=shoreReturn?.position??(room?places[room]:player.getWorldPosition(anchor));const [px,py]=project(actor.x,actor.z);context.fillStyle="#fff7df";context.strokeStyle="#244638";context.lineWidth=2.5;context.beginPath();context.moveTo(px,py-23);context.lineTo(px+11,py+7);context.lineTo(px,py+2);context.lineTo(px-11,py+7);context.closePath();context.fill();context.stroke();context.fillStyle="#d85d75";context.beginPath();context.arc(px,py-3,4,0,Math.PI*2);context.fill();
+        context.fillStyle="#244638";context.font="bold 18px sans-serif";context.textAlign="left";context.textBaseline="top";context.fillText("风铃小镇",-386,-278);context.font="11px sans-serif";context.fillStyle="#527464";context.fillText("微缩景观地图 · 点击设施前往",-386,-256);
         context.restore();
-        const scaleLabel = get("map-scale");
-        if (scaleLabel) scaleLabel.textContent = Math.round(scale * 100) + "%";
+        const scaleLabel=get("map-scale");if(scaleLabel)scaleLabel.textContent=Math.round(scale*100)+"%";
     }
     function setMapScale(next, anchorX = 420, anchorY = 300) {
         const beforeX = (anchorX - 420 - mapState.panX) / mapState.scale;
@@ -2656,7 +2656,7 @@ async function begin() {
     mapCanvas.addEventListener("wheel", event => { event.preventDefault(); const r = mapCanvas.getBoundingClientRect(); setMapScale(mapState.scale * (event.deltaY < 0 ? 1.14 : .88), (event.clientX - r.left) * mapCanvas.width / r.width, (event.clientY - r.top) * mapCanvas.height / r.height); }, { passive: false });
     mapCanvas.addEventListener("pointerdown", event => { mapCanvas.setPointerCapture(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); mapState.moved = false; mapState.lastX = event.clientX; mapState.lastY = event.clientY; mapCanvas.classList.add("is-dragging"); });
     mapCanvas.addEventListener("pointermove", event => { if (!mapState.pointers.has(event.pointerId)) return; const previous = mapState.pointers.get(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); const dx = event.clientX - previous[0], dy = event.clientY - previous[1]; if (Math.abs(dx) + Math.abs(dy) > 1) mapState.moved = true; if (mapState.pointers.size === 1) { mapState.panX += dx * mapCanvas.width / mapCanvas.clientWidth; mapState.panY += dy * mapCanvas.height / mapCanvas.clientHeight; drawMap(); } else if (mapState.pointers.size === 2) { const points = [...mapState.pointers.values()]; const distance = Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]); if (!mapState.pinch) mapState.pinch = { distance, scale: mapState.scale }; else setMapScale(mapState.pinch.scale * distance / mapState.pinch.distance); } });
-    function finishMapPointer(event) { const wasMoved = mapState.moved; mapState.pointers.delete(event.pointerId); if (!mapState.pointers.size) { mapState.pinch = null; mapCanvas.classList.remove("is-dragging"); } if (wasMoved) return; const r = mapCanvas.getBoundingClientRect(); const px = (event.clientX - r.left) * mapCanvas.width / r.width, py = (event.clientY - r.top) * mapCanvas.height / r.height; const worldX = ((px - 420 - mapState.panX) / mapState.scale) / 4.1, worldZ = ((py - 300 - mapState.panY) / mapState.scale) / 3.44; let nearest = null, distance = 4.8; for (const [id, place] of Object.entries(places)) { const d = Math.hypot(worldX - place.x, worldZ - place.z); if (d < distance) { nearest = id; distance = d; } } if (nearest) mapPanel.querySelector(`[data-destination="${nearest}"]`)?.click(); }
+    function finishMapPointer(event) { const wasMoved = mapState.moved; mapState.pointers.delete(event.pointerId); if (!mapState.pointers.size) { mapState.pinch = null; mapCanvas.classList.remove("is-dragging"); } if (wasMoved) return; const r = mapCanvas.getBoundingClientRect(); const px = (event.clientX - r.left) * mapCanvas.width / r.width, py = (event.clientY - r.top) * mapCanvas.height / r.height; const worldX = ((px - 420 - mapState.panX) / mapState.scale) / 4.1, worldZ = ((py - 300 - mapState.panY) / mapState.scale) / 3.44; let nearest = null, distance = 4.8; for (const [id, place] of Object.entries(places)) { const d = Math.hypot(worldX - place.x, worldZ - place.z); if (d < distance) { nearest = id; distance = d; } } if (nearest) navigateToPlace(nearest); }
     mapCanvas.addEventListener("pointerup", finishMapPointer); mapCanvas.addEventListener("pointercancel", finishMapPointer);
     get("map-plus").onclick = () => setMapScale(mapState.scale * 1.25);
     get("map-minus").onclick = () => setMapScale(mapState.scale * .8);
