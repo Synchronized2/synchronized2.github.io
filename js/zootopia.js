@@ -70,6 +70,9 @@ const carouselMelody = [
 const daylight = seasons.map(({ sky, zenith, fill, sun }) => ({ ...weather[0], sky, zenith, fill, color: sun }));
 
 async function begin() {
+    const startupRequiredIds = ["stage","start","hint","map","book","map-panel","map-art","map-compat","shops","fields","cycle","night-castle","parade","visit-tools","plan"];
+    const missingStartupIds = startupRequiredIds.filter(id => !document.getElementById("zoo-" + id));
+    if (missingStartupIds.length) throw Error("启动元素缺失：" + missingStartupIds.join(", "));
     T.ColorManagement.legacyMode = false;
     const mobileDevice = matchMedia("(pointer: coarse)").matches || innerWidth < 720;
     const limitedDevice = mobileDevice &&
