@@ -800,7 +800,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=24");
+    const warmTravel=()=>import("./zootopia-trip.js?v=25");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -887,7 +887,7 @@ async function begin() {
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=8"),import("./zootopia-streets.js?v=7")]).then(([{festival},{streets}])=>{
+        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=8"),import("./zootopia-streets.js?v=8")]).then(([{festival},{streets}])=>{
             parade=festival(world.outside);
             parade.streets=streets(scene,parade);
             parade.route(trip?.parkedAt);

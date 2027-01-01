@@ -497,12 +497,20 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
 {
     const {streets,overlap}=await import("../js/zootopia-streets.js");
     const {atPerson}=await import("../js/zootopia-traffic.js");
-    let seed=61;
+    const seeded=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const street=festival(outside);
-    const city=street.streets=streets(town,street,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296));
+    // This seed used to drop an outer-loop vehicle at a busy crossing.
+    const alternate=streets(new THREE.Scene(),street,seeded(763736)).cars;
+    assert.equal(alternate.length,13);
+    for(let i=0;i<alternate.length;i++)
+        for(let j=0;j<i;j++)assert.ok(!overlap(alternate[i],alternate[j]),"spawn collision");
+    const city=street.streets=streets(town,street,seeded(61));
     const {cars,lights,walkers,posts}=city;
     const seen=new Set(),stops=new Set();
-    assert.ok(cars.length>=30&&walkers.length>=20);
+    assert.equal(cars.length,13,"ambient traffic should be one third of 39");
+    assert.deepEqual([0,1,2,3,4].map(i=>cars.filter(c=>c.i===i).length),[2,4,1,3,3]);
+    assert.deepEqual(cars.filter(c=>c.bus).map(c=>c.i),[0,1,3,4]);
+    assert.ok(walkers.length>=20,"traffic reduction must not remove walkers");
     const scout=walkers.at(-1);
     let crossed=false;
     for(let n=0;n<1800;n++){

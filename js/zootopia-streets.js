@@ -119,7 +119,10 @@ export function streets(scene,parade,rng=Math.random){
         posts.push({x,z,g:stopSign(root,x,z,sign>0?PI:0),r:.2});
         stopsAt.push({x,z,sign,name:["风铃商街","松林桥东","森林大道","星光东站"][stopsAt.length]});
     }
-    for(const [i,n] of [7,11,1,10,10].entries()){
+    // 13 ambient vehicles across the bridge, forest road, town shuttle
+    // and the two ring-road directions. Family cars and floats are separate.
+    const vehiclesPerLoop=[2,4,1,3,3];
+    for(const [i,n] of vehiclesPerLoop.entries()){
         const lane=loop(i),phase=rnd(.12,.85);
         for(let j=0;j<n;j++){
             const bus=i!==2&&j%4===0;
@@ -133,7 +136,9 @@ export function streets(scene,parade,rng=Math.random){
             // Do not seed crossing traffic inside a junction.
             if(i>=3&&lights.some(q=>near(car,q,15))){
                 const initial=car.d;
-                for(let k=1;k<=18;k++){
+                // A junction and a passing bus can fill the first 38 m.
+                // Search within this car's share of the loop before skipping it.
+                for(let k=1;2.1*k<lane.total/n;k++){
                     car.d=(initial+2.1*k)%lane.total;lane.sample(car,car.d);
                     if(!lights.some(q=>near(car,q,15))&&!cars.some(o=>near(o,car,8)))break;
                 }
