@@ -64,7 +64,7 @@ function float(parent, i) {
             box(f,c,x,back+.11,z-.317,.69,.61,.049);
         }
     }
-    // The four floats share a real tiered seating deck. The themed pieces
+    // The floats share a real tiered seating deck. The themed pieces
     // live outside the seats, so there is no prop swap when someone boards.
     if(i===0){
         for (const side of [-1, 1])
@@ -160,9 +160,10 @@ export function festival(outside){
     const root=group(outside);
     root.name="风铃公路 · 花车巡游";
     const zebra=crossing(root);
-    const floats=names.map((name,i)=>{
+    // Build just the balloon and rabbit floats, each with four family seats.
+    const floats=[0,3].map(i=>{
         const f=float(root,i);
-        f.name=name;
+        f.name=names[i];
         return f;
     });
     // Mark the north pavement without adding posts to the crossing.
@@ -182,7 +183,7 @@ export function festival(outside){
     let west=left,east=right,lap=0,phase=0,hold=0,riding=null,leaving=false;
     let team=[],stop=null,brake=0;
     function place(){
-        floats.forEach((f,i)=>onRoad(f,(phase+i*lap/4)%lap,west,east));
+        floats.forEach((f,i)=>onRoad(f,(phase+i*lap/floats.length)%lap,west,east));
     }
     // A car left in the avenue keeps its parking place. Turn back before it.
     function route(car){
@@ -211,12 +212,19 @@ export function festival(outside){
     }
     function watch(){
         // Meet a passing float on the pavement, never move the convoy.
-        const candidates=floats.filter(f=>f.position.z<linkZ&&Math.abs(sin(f.rotation.y))<.04);
-        const f=candidates.sort((a,b)=>Math.abs(a.position.x+5)-Math.abs(b.position.x+5))[0];
-        let x=clamp(f.position.x-1.45,Math.max(-20,west+1),Math.min(20,east-1));
-        if(Math.abs(x-zebra.x)<2.96)x=zebra.x+(x>zebra.x?3:-3);
-        hold=2.8;
-        return {x,z:linkZ-6.05};
+        // Half a lap apart, both floats can be turning at once. Wait just
+        // beyond the eastern bend in that case, letting the next one arrive.
+        const f=floats.find(f=>f.position.z<linkZ&&Math.abs(sin(f.rotation.y))<.04);
+        const low=Math.max(-20,west+1),high=Math.min(20,east-1);
+        const target=f?.position.x??east-2;
+        let x=clamp(f?target-1.45:target,low,high);
+        if(Math.abs(x-zebra.x)<2.96){
+            const before=zebra.x-3,after=zebra.x+3;
+            x=before<low||after<=high&&target>zebra.x?after:before;
+        }
+        const point={x,z:linkZ-6.05};
+        if(nearby(point))hold=2.8;
+        return point;
     }
     function board(f,people){
         if(riding||!floats.includes(f))return false;

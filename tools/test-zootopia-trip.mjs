@@ -348,10 +348,23 @@ const parade=festival(outside);
 const {highway,townClear,linkZ}=await import("../js/zootopia-roads.js");
 const clearExit=(x,z)=>canWalk(x,z)&&townClear(x,z,.38);
 const facing=new THREE.Vector3(),eye=new THREE.Vector3();
+assert.deepEqual(parade.floats.map(f=>f.name),["彩虹气球","棉花兔"]);
+const boardedFloats=new Set();
 for(const car of [null,{x:0,z:linkZ},{x:1,z:linkZ},{x:22,z:linkZ}]){
     parade.route(car);
+    let checkedBend=false;
     for(let n=0;n<900;n++){
         parade.tick(.05,[],clearExit);
+        const [a,b]=parade.floats;
+        assert.ok(Math.abs(a.position.z+b.position.z-2*linkZ)<1e-6,"floats must stay half a lap apart");
+        if(!checkedBend&&Math.abs(Math.sin(a.rotation.y))>.5){
+            const q=parade.watch();
+            assert.ok(parade.curb(q)&&clearExit(q.x,q.z)&&!parade.blocked(q.x,q.z));
+            assert.ok(!parade.nearby(q),"do not board on a bend");
+            for(let j=0;j<300&&!parade.nearby(q);j++)parade.tick(.05,[q],clearExit);
+            assert.ok(parade.nearby(q),"no float reached the waiting family");
+            checkedBend=true;
+        }
         for(const f of parade.floats){
             for(const x of [-2.51,2.51])for(const z of [-1.69,1.69]){
                 const v=pos.set(x,0,z).applyQuaternion(f.quaternion).add(f.position);
@@ -360,13 +373,16 @@ for(const car of [null,{x:0,z:linkZ},{x:1,z:linkZ},{x:22,z:linkZ}]){
             }
         }
     }
+    assert.ok(checkedBend);
     for(let mask=0;mask<8;mask++){
         const q=parade.watch();
+        for(let n=0;n<300&&!parade.nearby(q);n++)parade.tick(.05,[q],clearExit);
         const f=parade.nearby(q);
         assert.ok(f&&canWalk(q.x,q.z)&&!parade.blocked(q.x,q.z),"unsafe curb");
         const team=[boy,...family.filter((r,i)=>mask&(1<<i))];
         const parents=team.map(r=>r.actor.root.parent);
         assert.ok(parade.board(f,team));
+        boardedFloats.add(f);
         assert.ok(!parade.board(f,team));
         for(let n=0;n<110;n++){
             parade.tick(.3,[],clearExit);
@@ -384,6 +400,7 @@ for(const car of [null,{x:0,z:linkZ},{x:1,z:linkZ},{x:22,z:linkZ}]){
         team.forEach((r,i)=>assert.equal(r.actor.root.parent,parents[i]));
     }
 }
+assert.equal(boardedFloats.size,2);
 parade.route(null);
 for(let n=0;n<6;n++)parade.tick(.5,[],clearExit);
 const f=parade.floats.find(f=>Math.abs(f.position.x)<21);
@@ -394,7 +411,7 @@ assert.ok(f.position.distanceTo(walker)<3.6);
 const stopped=f.position.clone();
 parade.tick(.6,[],clearExit);
 assert.ok(f.position.distanceTo(stopped)>1,"convoy did not resume");
-console.log("Town parade: shared street, four floats, parked cars, pedestrian yield and 8 family combinations passed.");
+console.log("Town parade: two floats, waiting on bends, parked cars, pedestrian yield and 8 family combinations passed.");
 const {castleNight}=await import("../js/zootopia-sky.js");
 const display=castleNight(mock.castle);
 display.update(false,true,.2,true);
@@ -410,7 +427,7 @@ display.update(true,false,.2,false);assert.ok(!emitter.visible);
 display.update(false,true,.2,false);assert.ok(!emitter.visible);
 console.log("Castle fireworks: night only, manual launch, repeat, indoor and dawn passed.");
 
-// Share one real street between both vehicles and all four floats, including
+// Share one real street between both vehicles and both floats, including
 // slow frames, a turn from the opposite kerb and a return over the bridge.
 {
     const {carHull,atFloat,atPerson}=await import("../js/zootopia-traffic.js");
