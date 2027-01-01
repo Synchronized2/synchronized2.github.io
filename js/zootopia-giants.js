@@ -1,4 +1,4 @@
-// Three toys, modelled from the family's photo. The nose is at -Z.
+// Sea creatures, modelled from the family's photo. The nose is at -Z.
 // Batch connected surfaces by joint, so each fin or arm needs just one draw.
 const T = window.THREE;
 const { sin, cos, PI, pow, abs, max, min } = Math;
@@ -54,6 +54,10 @@ function surfaces(material) {
             g.morphAttributes.position=[0,PI/2].map(phase=>{
                 const shift=new Float32Array(vertices.length);
                 for(let i=0;i<vertices.length;i+=3){
+                    if(typeof tail==="function"){
+                        shift.set(tail(vertices[i],vertices[i+1],vertices[i+2],phase),i);
+                        continue;
+                    }
                     const z=vertices[i+2],w=smoothstep(z,-.8,9),a=phase-z*.46;
                     shift[i]=w*1.55*sin(a);
                     shift[i+1]=w*(cos(a)*.87+.19*vertices[i]);
@@ -225,12 +229,298 @@ function fin(parent,mat) {
     };
 }
 
-function creature(scene,name,i) {
+// Longitudinal sections run from the inner mouth over the lips to the tail.
+// Each profile row gives depth, half-width, half-height and height offset.
+function loft(s,rows,paint,detail=4,n=40) {
+    const curve=new T.CatmullRomCurve3(rows.map(([z,w,h])=>point(z,w,h)),false,"catmullrom",.45);
+    s.grid(n,(rows.length-1)*detail,true,(u,v)=>{
+        const t=v*(rows.length-1),i=min(rows.length-2,Math.floor(t)),p=curve.getPoint(v);
+        const a=tau*u,y=(rows[i][3]||0)*(1-t+i)+(rows[i+1][3]||0)*(t-i);
+        return paint(cos(a)*p.y,y+sin(a)*p.z,p.x,sin(a),t,a);
+    });
+}
+function eye(s,x,y,z,r,iris,sign=0){
+    const black=color(0x070b1d);
+    s.knob(x,y,z,r,r,.86*r,black,0,16);
+    s.knob(x+sign*.24*r,y,z-.42*r,r*.78,r*.78,.56*r,iris,0,14);
+    s.knob(x+sign*.34*r,y,z-.78*r,r*.48,r*.51,.31*r,black,0,14);
+    s.knob(x+(sign*.32-.14)*r,y+.29*r,z-1.04*r,.17*r,.17*r,.087*r,color(0xf6ffff));
+}
+function tooth(s,x,y,z,r,h){
+    s.tube([[x,y,z],[x,y+h*.38,z-.02],[x*.988,y+h*.85,z+.016],[x*.98,y+h,z+.038]],
+        [r,r*.88,r*.38,0],color(0xfff2d5),8);
+}
+function wiggle(mesh,phase){
+    mesh.morphTargetInfluences[0]=sin(phase);
+    mesh.morphTargetInfluences[1]=cos(phase);
+}
+
+// Bloop has a rolled, red inner lip, a ridged hide, flippers and flukes.
+function bloop(root,mat){
+    const s=surfaces(mat),back=color(0x686143),cream=color(0xe3d3a3),rose=color(0x99454b);
+    const dark=color(0x240f28),chin=color(0xe9cc93);
+    const contour=[
+        [-.88,0,0],[-1.21,.93,1],[-2.4,1.7,1.69],[-3.85,2.14,2.1],
+        [-4.42,2.28,2.22],[-4.6,2.44,2.37],[-4.52,2.61,2.56],[-4.15,2.81,2.79],
+        [-3.33,2.96,3.04],[-2,2.87,3.04],[-.4,2.51,2.66],[1.4,2.04,2.03],
+        [3.23,1.44,1.36,.06],[5.42,.76,.83,.24],[7.1,.43,.53,.32],[7.78,0,0,.32]
+    ];
+    loft(s,contour,(x,y,z,b,t,a)=>{
+        const w=smoothstep(t,6,8)*(1-smoothstep(t,11,14));
+        const r=.036*w*sin(7*z+1.21*cos(6*a)+.64*sin(12*a))+.015*w*cos(10*a+4*z);
+        const c=t<5?mix(dark,rose,smoothstep(t,2.2,4.7)):
+            mix(rose,mix(cream,back,.52+.52*b),smoothstep(t,5,6.54));
+        const lip=1-smoothstep(t,6,9);
+        return [x*(1+r-.058*b*lip),y*(1+r),z+.17*lip*b,c.multiplyScalar(1+3.3*r)];
+    },8,64);
+    s.grid(32,17,true,(u,v)=>{
+        const a=tau*u,w=sin(v*PI)**.57;
+        return [1.26*cos(a)*w,-1.47+.45*w*sin(a)-.19*cos(a*2)+.2*cos(v*PI),
+            -3.99+v*2.17,mix(rose,dark,.83*v)];
+    });
+    for(const sign of [-1,1]){
+        for(let i=-9;i<=9;i++){
+            const a=1.1*i/9;
+            tooth(s,(sign>0?2.14:2.31)*sin(a),sign*2.22*cos(a),-4.36+sign*.17*cos(a),
+                .132, -sign*(.324+.066*cos(i*PI)));
+        }
+        s.knob(sign*2.05,1.78,-3.43,.72,.75,.69,back,0,20);
+        s.knob(sign*2.09,1.81,-3.65,.555,.575,.51,chin,0,18);
+        eye(s,sign*2.14,1.84,-3.982,.399,color(0x443a2b),sign);
+        for(let j=0;j<6;j++){
+            const a=.17*j-.4;
+            s.knob(sign*2.83*cos(a),2.89*sin(a),-2.25+.43*sin(2*j),.152,.133,.24,
+                j%2?cream:back);
+        }
+        s.grid(22,16,true,(u,v)=>{
+            const a=tau*u;
+            return [sign*(.02+3.33*v),.24+.8*v*v+.38*(1-v)*sin(a),
+                7.5+1.45*v*v+1.08*cos(a)*(1-v*v),mix(back,cream,.42-.42*sin(a))];
+        });
+    }
+    const body=s.mesh(root,true);
+    const flippers=[-1,1].map(sign=>{
+        const fin=surfaces(mat);
+        fin.grid(20,19,true,(u,v)=>{
+            const a=tau*u,r=pow(1-v,.56)*(.73+.72*sin(PI*v));
+            return [sign*v*3.28,-1.23*sin(2.14*v)+.33*sin(a)*r,v*3.43+cos(a)*r,
+                mix(back,cream,.54-.39*sin(a))];
+        });
+        const m=fin.mesh(root);m.position.set(sign*1.86,-1.12,-1.64);return m;
+    });
+    return (t,g)=>{
+        wiggle(body,t*1.42);
+        flippers.forEach((m,i)=>m.rotation.z=(i?1:-1)*(.18*sin(t*1.84)+g*.53));
+        root.rotation.x=.072*sin(1.17*t)+.19*g;
+        root.rotation.z=.066*cos(t)+g*.17*sin(t*6);
+    };
+}
+
+// Both serpents have a continuous flexible core. Each scale overlaps the
+// next collar and uses the same phase, so gaps never open at a bend.
+function serpent(root,mat,hammer){
+    const s=surfaces(mat);
+    const shell=color(hammer?0x1a2939:0x536887),edge=color(hammer?0x4f7887:0xa6c3d4);
+    const seam=color(hammer?0x070e1e:0x1e2e47),pearl=color(0x9df7ff);
+    const path=z=>[1.57*sin(z*.72)*smoothstep(z,-.8,4),.44*sin(z*1.16),z];
+    const width=z=>1.22-.088*(z+1);
+    s.grid(22,58,true,(u,v)=>{
+        const z=-1.67+v*10.48,[x,y]=path(z),a=tau*u,r=.87*width(z);
+        return [x+r*cos(a),y+r*sin(a),z,seam];
+    });
+    for(let i=0;i<22;i++){
+        const base=-1.38+i*.462;
+        s.grid(24,7,true,(u,v)=>{
+            const a=tau*u,b=sin(a),z=base+.53*v+.064*cos(3*a),[x,y]=path(z);
+            const r=width(z)*(.88+.17*pow(sin(PI*v),.43)+.05*cos(4*a));
+            const ridge=hammer?.24*pow(max(0,b),10)*v:0;
+            return [x+r*cos(a),y+r*(b+ridge),z,mix(seam,mix(shell,edge,.19+.32*v+.16*b),min(1,5*sin(v*PI)))];
+        });
+    }
+    const end=path(8.49);
+    s.tube([end,path(9),path(9.53),path(10.03)],[.43,.35,.21,0],shell,14);
+    if(hammer){
+        // Long, squared lateral horns with an eye at each end.
+        loft(s,[[-5.43,0,0],[-5.07,1.11,.54],[-4.66,2.65,.83],[-4.12,4.02,1.02],
+            [-3.58,3.47,1.21],[-3,1.73,1.29],[-1.42,1.31,1.42],[-.71,.52,.69]],
+            (x,y,z,b,t)=>[x,y*(1-.47*smoothstep(abs(x),.5,4)),z,
+                mix(shell,edge,.24+.17*b+.18*cos(6*t))]);
+        for(const sign of [-1,1]){
+            s.tube([[1.26*sign,0,-4.28],[3.56*sign,.08,-4.2],[5.56*sign,.27,-4.4],
+                [6.27*sign,.4,-4.54]],[.79,.55,.31,.36],shell,14);
+            s.knob(6.33*sign,.4,-4.54,.38,.42,.42,edge);
+            eye(s,sign*6.34,.42,-4.74,.234,pearl,sign);
+            for(let j=0;j<2;j++){
+                const z=-1+j*1.54;
+                s.tube([[sign*.63,.34,z],[sign*1.28,.59,z+.2],[sign*2.76,1.76,z+1.56],
+                    [sign*3.08,2.06,z+2.37],[sign*3.06,2.15,z+2.64]],
+                    [.26,.25,.195,.13,0],[seam,shell,shell,edge,pearl],12);
+            }
+        }
+        for(let i=0;i<6;i++){
+            const z=-4.83+i*.6,h=.86+min(i*.21,.69);
+            s.tube([[0,h-.38,z],[0,h,z+.21],[0,h+.24,z+.76]],[.26,.21,0],edge);
+        }
+        s.tube([[0,-.26,-5.13],[0,-.7,-5.52],[0,-1.18,-5.64]],[.28,.16,0],shell);
+    }else{
+        // Maja's flared mantle, six luminous lenses and curved smile.
+        loft(s,[[-5.04,0,0],[-4.92,2.62,.75],[-4.39,4.01,1.17],[-3.73,4.67,1.32],
+            [-3.06,4.36,1.53],[-2.17,2.81,1.37],[-1.04,1.37,1.04],[-.51,.71,.73]],
+            (x,y,z,b,t)=>[x,y*(1-.74*pow(abs(x)/4.73,2))+.041*x*x,z+.026*x*x,
+                mix(shell,edge,.35+.25*sin(t*4)+.22*b)],7,54);
+        s.knob(0,-.55,-4.61,2.06,.96,.594,seam,0,32);
+        // The smile wraps around the muzzle with the teeth set into both lips.
+        for(const sign of [-1,1]){
+            const lip=[],radii=[];
+            for(let j=-16;j<=16;j++){
+                const x=j*.091;
+                lip.push([x,-.96+.41*x*x+sign*.215,-5.16+.1*x*x]);
+                radii.push(.105-.043*(j/16)**4);
+            }
+            s.tube(lip,radii,color(0x552737));
+        }
+        for(let i=-10;i<=10;i++){
+            const x=i*.135,curve=.41*x*x;
+            for(const sign of [-1,1]){
+                tooth(s,x,-.96+curve+sign*.176,-5.24+.1*x*x,.071,-sign*.167);
+            }
+        }
+        for(let i=0;i<6;i++){
+            const x=(i-2.5)*.551,y=.22+.173*x*x;
+            s.knob(x,y,-5.01,.299,.311,.335,seam,0,14);
+            s.knob(x,y,-5.16,.229,.23,.27,i%2?pearl:color(0x59cefa),0,14);
+            s.knob(x-.046,y+.058,-5.41,.084,.081,.05,color(0xffffff));
+        }
+        for(let j=0;j<3;j++){
+            const pts=[],radii=[];
+            for(let i=-12;i<=12;i++){
+                const x=i*(.27-.035*j),f=x*x;
+                pts.push([x,.79+.27*j+.025*f+.12*cos(3*x),-4.79+.38*j+.071*f]);
+                radii.push(.125*(1-pow(i/12,4)));
+            }
+            s.tube(pts,radii,edge);
+        }
+    }
+    const spine=s.mesh(root,true);
+    return (t,g)=>{
+        wiggle(spine,t*(hammer?1.42:1.81)+g*.95);
+        root.rotation.x=(hammer?-.115:.024)+.09*cos(t*1.36)+g*.13;
+        root.rotation.z=.097*sin(t*1.47)+g*.18*sin(t*5);
+    };
+}
+
+// Eight radially arranged, plated arms. The tips bend in travelling
+// waves, while the bases remain attached to the mantle.
+function kraken(root,mat){
+    const s=surfaces(mat),skin=color(0x202236),rib=color(0x645a78),shadow=color(0x0b0c21);
+    const silver=color(0x939db4);
+    const head=[[-1.85,0,0,-.57],[-1.44,.82,.71,-.56],[-.7,1.4,1.21,-.27],
+        [.25,1.62,1.53,.21],[1.26,1.21,1.77,.8],[2.43,.76,1.27,1.66],[3.84,0,0,3.48]];
+    loft(s,head,(x,y,z,b,t,a)=>{
+        const r=1+.12*cos(6*a);
+        return [x*r,y+.146*cos(6*a),z,mix(skin,silver,.085+.23*pow(abs(cos(3*a)),8))];
+    },9,48);
+    for(const sign of [-1,1]){
+        s.knob(sign*.85,.13,-1.24,.641,.66,.526,rib);
+        eye(s,sign*.87,.12,-1.52,.526,color(0x58b4c8),sign);
+        s.tube([[sign*.32,.48,-1.52],[sign*.72,.78,-1.26],[sign*1.28,1.18,-.71],
+            [sign*1.4,1.88,.53],[sign*.54,2.71,2.5],[0,3.49,3.84]],
+            [.041,.152,.29,.32,.21,0],[rib,skin,skin,rib,skin,silver],8);
+    }
+    s.mesh(root);
+    const arms=surfaces(mat);
+    for(let i=0;i<8;i++){
+        const a=tau*(i+.5)/8,sign=i%2?1:-1;
+        const center=v=>{
+            const theta=a+sign*.19*sin(v*4.04)+.14*v;
+            const r=.7+6.31*v;
+            return [r*sin(theta),-.71-.82*v+.54*sin(v*5.3+i),r*cos(theta)];
+        };
+        const radius=v=>.643-.44*v;
+        const axis=Array.from({length:27},(_,j)=>center(j/26));
+        arms.tube(axis,axis.map((_,j)=>radius(j/26)*.78),shadow);
+        for(let j=0;j<10;j++){
+            const v=j/10,w=radius(v);
+            const pts=[0,.14,.59,.78,1].map(d=>center(v+.1*d));
+            arms.tube(pts,[.87*w,1.15*w,w,1.17*w,.77*w],[skin,rib,skin,skin,shadow],8);
+            const [x,y,z]=pts[2];
+            arms.tube([[x,y+w*.72,z],[x,y+1.47*w,z+.11]],[w*.49,0],rib,6);
+            arms.knob(x,y-.89*w,z,w*.45,.115,w*.45,silver,0,6);
+        }
+        arms.tube([center(.96),center(1.02),center(1.13)],[.24,.297,0],[rib,skin,silver],8);
+    }
+    const limbs=arms.mesh(root,(x,y,z,a)=>{
+        const r=Math.hypot(x,z),v=smoothstep(r,1,7.8),k=a+r*1.02+Math.atan2(x,z)*3;
+        return [v*.38*cos(k),v*.98*sin(k),v*.42*cos(k)];
+    });
+    return (t,g)=>{
+        wiggle(limbs,1.93*t+g*sin(6*t));
+        root.rotation.x=-.078+.068*sin(t*1.4)+.16*g;
+        root.rotation.z=.065*cos(t*1.39)+g*.15*sin(t*4);
+    };
+}
+
+function cosmicRay(root,mat){
+    const s=surfaces(mat),coral=color(0xfc4848),red=color(0xc11c3b),glow=color(0xff996e);
+    loft(s,[[-4.78,0,0],[-4.49,.61,.87],[-3.76,.94,1.49],[-2.68,1,1.64],[-1.55,.84,1.28],
+        [-.18,.63,.92],[1.41,.39,.52],[4.92,.16,.23],[7.17,0,0]],
+        (x,y,z,b,t)=>[x,y,z,mix(mix(red,coral,.37+.51*b),glow,pow(.5+.5*cos(t*1.38),4)*.24)],6,36);
+    for(const sign of [-1,1]){
+        eye(s,sign*.737,.36,-4.1,.246,color(0xffbd4e),sign);
+        s.tube([[0,-.28,-4.84],[sign*.54,-.27,-4.59],[sign*.8,-.18,-4.28],[sign*.93,.02,-3.74]],
+            [.061,.073,.052,0],color(0x8d2039));
+        s.tube([[sign*.39,0,-3.97],[sign*.96,.02,-3.37],[sign*1.26,.036,-1.03],[sign*.92,.074,1.44]],
+            [.21,.23,.115,0],[glow,coral,red,red]);
+        // Swept vertical sails, broad at the root, drawn out to fine points.
+        s.grid(34,29,true,(u,v)=>{
+            const a=tau*u,w=1-v;
+            const start=-4.54+2.94*v+1.74*v*v;
+            const end=.14+2.77*pow(w,3.6);
+            const z=start+(end-start)*(.5+.5*cos(a));
+            const y=sign*(.43+4.26*v);
+            return [.84*sin(a)*pow(w,1.36),y,z,mix(mix(red,coral,.55+.44*v),glow,pow(.5-.5*cos(a),8))];
+        });
+    }
+    const ray=s.mesh(root,(x,y,z,a)=>{
+        const v=smoothstep(abs(y),.8,5);
+        return [v*1.23*sin(a+y*.36)+1.51*smoothstep(z,0,7)*cos(a-z*.62),-.31*v*cos(a),v*.34*cos(a)];
+    });
+    return (t,g)=>{
+        wiggle(ray,t*2.01+g*1.3);
+        root.rotation.x=.085*sin(t)+.18*g*sin(5*t);
+        root.rotation.z=.15*cos(t*1.18)+g*.32*sin(t*4);
+    };
+}
+
+
+export const bays=[
+    {name:"吞海者",accent:0x78ffff,yaw:.52,scale:1.17},
+    {name:"陆食者",accent:0xffb865,yaw:.52,scale:1.17},
+    {name:"食天者",accent:0xff8287,yaw:-.64,scale:.94},
+    {name:"布鲁普",accent:0xc7ed79,yaw:-.54,scale:1.04,dx:1,dz:-1,sculpt:bloop},
+    {name:"玛雅",accent:0x85cfff,yaw:.39,scale:1.01,sculpt:(r,m)=>serpent(r,m,false)},
+    {name:"利维坦",accent:0x69ebca,yaw:-.41,scale:.99,dz:-.31,sculpt:(r,m)=>serpent(r,m,true)},
+    {name:"克拉肯",accent:0xd8a1ff,yaw:.18,scale:1.02,fit:10.23,focusZ:0,focusY:9.51,sculpt:kraken},
+    {name:"宇宙红鱼",accent:0xff9679,yaw:1.08,scale:.84,sculpt:cosmicRay},
+];
+function creature(scene,{name,sculpt},i) {
     const root=new T.Group();
     root.name=name;
     scene.add(root);
-    const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
-        specular:i===1?0x100805:0x101721,shininess:i===1?11:25});
+    root.visible=false;
+    // Allocate geometry only on the first approach, and reuse it on return.
+    let animate;
+    function swim(t,g){
+        if(!animate){
+            const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,
+                specular:i===1?0x100805:0x101721,shininess:i===1?11:25});
+            animate=sculpt?sculpt(root,mat):eater(root,mat,i);
+        }
+        animate(t,g);
+    }
+    return {root,swim};
+}
+function eater(root,mat,i){
     const spine=body(root,mat,i===1,i===2);
     const limbs=[-1,1].map(sign=>{
         const side=new T.Group();
@@ -247,7 +537,7 @@ function creature(scene,name,i) {
         root.rotation.x=.05*cos(phase)+.065*greeting-(i===2?.115:0);
         root.rotation.z=.055*sin(phase)+greeting*.12*sin(phase*3);
     }
-    return {root,swim};
+    return swim;
 }
 
 // A deeper bowl beyond the course, with a dark seabed fading into the
@@ -356,8 +646,8 @@ function water(scene) {
 
 // One set of articulated models for both the train and the close-up view.
 // A manual selection always stays put until the visitor resumes the tour.
-export function buildGiants(scene,land) {
-    const animals=["食海者","岩甲巨兽","翼鳍巨兽"].map((name,i)=>creature(scene,name,i));
+export function buildGiants(scene,land,display) {
+    const animals=bays.map((spec,i)=>creature(scene,spec,i));
     const light=new T.DirectionalLight(0xc7eeff,.74);
     light.position.set(-5,7,-8);
     scene.add(light);
@@ -427,27 +717,31 @@ export function buildGiants(scene,land) {
         rig.position.set(x,.441,-2.7);
         const target=inside?focus:null;
         animals.forEach(({root,swim},i)=>{
-            root.visible=inside?root===focus:!o.view&&abs(x-i*26)<31;
+            const nearby=abs(x-i*26)<31;
+            display(i,nearby&&!inside);
+            root.visible=inside?root===focus:!o.view&&nearby;
             if(!root.visible)return;
             const phase=.59*t+i;
-            root.rotation.y=(i===2?-.64:.52)+(inside?.13:.44)*sin(phase);
+            root.rotation.y=bays[i].yaw+(inside?.13:i<4?.44:.25)*sin(phase);
             // A forked tail sweeps past the body on the left of bay III.
-            root.scale.setScalar(inside?1:(i===2?.94:1.17));
+            root.scale.setScalar(inside?1:bays[i].scale);
             if(inside){
                 root.position.set(0,10.26+.34*sin(t*1.04+i),40);
             }else{
                 const drift=i===2?.72+.51*sin(phase):1.08*sin(phase);
-                root.position.set(i*26+drift,7.63+.36*sin(t*.95+i),13.86+.34*cos(phase));
+                root.position.set(i*26+drift+(bays[i].dx??0),7.63+.36*sin(t*.95+i),
+                    13.86+.34*cos(phase)+(bays[i].dz??0));
             }
             swim(t,inside&&age<2?sin(PI*age/2):0);
         });
         spray(inside?0:x,inside?40:14,t,target,age);
         if(inside){
             const a=azimuth+o.yaw,h=clamp(o.pitch+.085,.05,1.1);
-            const fit=max(8.18,10.12/cam.aspect)/Math.tan(cam.fov*PI/360);
+            const bay=bays[selected];
+            const fit=max(bay.fit??8.18,10.12/cam.aspect)/Math.tan(cam.fov*PI/360);
             const d=max(11.4,fit*clamp(o.zoom*distance,.72,1.46));
-            const center=9.26;
-            const cx=1.01*sin(focus.rotation.y),cz=40+1.01*cos(focus.rotation.y);
+            const center=bay.focusY??(selected>=3?10.17:9.26),offset=bay.focusZ??1.01;
+            const cx=offset*sin(focus.rotation.y),cz=40+offset*cos(focus.rotation.y);
             fog.near=d-1.8;fog.far=d+26;
             cam.position.set(cx-d*sin(a)*cos(h),center+d*sin(h),cz-d*cos(a)*cos(h));
             cam.lookAt(cx,center,cz);
@@ -473,6 +767,6 @@ export function buildGiants(scene,land) {
     return {reset,inspect,frame,tap,
         get close(){return close;},get paused(){return paused;},
         pause(){paused=!paused;},
-        next(){select((selected+1)%animals.length,true);}
+        next(delta=1){select((selected+delta+animals.length)%animals.length,true);}
     };
 }

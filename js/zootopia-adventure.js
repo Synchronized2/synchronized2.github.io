@@ -1,7 +1,7 @@
 // Trailheads live on the drivable loop. Build each ride only on first use.
 import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau, row, support, clearSteps, shade, wheel } from "./zootopia-isles.js?v=6";
 import { instanceParts } from "./zootopia-art.js?v=5";
-import { buildGiants } from "./zootopia-giants.js?v=1";
+import { bays, buildGiants } from "./zootopia-giants.js?v=2";
 const T = window.THREE;
 const { sin, cos, PI, abs, hypot } = Math,
     { clamp, damp } = T.MathUtils;
@@ -559,8 +559,9 @@ function gallery(){
             part(rig,"gem",gold,i*.41,.51,b*1.98,.112,.156,.05);
     }
     contact(rig,-.325,4.3,5);
-    box(land,plinth,26,-.32,-15,170,.58,39);
-    for(let i=-21;i<=73;i++){
+    const length=26*(bays.length-1),mid=length/2;
+    box(land,plinth,mid,-.32,-15,length+118,.58,39);
+    for(let i=-21;i<=length+21;i++){
         box(land,i%2?0x467486:0x406b7d,i,0,-13,.984,.05,33);
         box(land,ink,i,.052,-2.7,.236,.068,3.35);
         if(i%3===0){
@@ -568,96 +569,109 @@ function gallery(){
             ball(land,cream,i,1.06,3.56,.106);
         }
     }
-    for(const b of [-1,1])box(land,bronze,26,.105,b*1.24-2.7,94,.105,.172);
-    box(land,bronze,26,.92,3.56,94,.073,.085);
-    for(let j=0;j<3;j++){
-        const x=j*26,accent=[0x78ffff,0xffb865,0xff8287][j];
-        box(land,plinth,x,.46,4.56,26,1.04,1.72);
-        box(land,teal,x,14.56,4.83,26,4.1,1.55);
+    for(const b of [-1,1])box(land,bronze,mid,.105,b*1.24-2.7,length+42,.105,.172);
+    box(land,bronze,mid,.92,3.56,length+42,.073,.085);
+    const windows=[];
+    function display(j,visible){
+        if(windows[j]){windows[j].visible=visible;return;}
+        if(!visible)return;
+        const tank=windows[j]=group(land),x=j*26,accent=bays[j].accent;
+        tank.name="展窗 · "+bays[j].name;
+        box(tank,plinth,x,.46,4.56,26,1.04,1.72);
+        box(tank,teal,x,14.56,4.83,26,4.1,1.55);
         for(const h of [1,12.71,13.8]){
-            box(land,bronze,x,h,4.19,26,.133,.63);
-            box(land,accent,x,h+.115,4.19,26,.087,.49);
+            box(tank,bronze,x,h,4.19,26,.133,.63);
+            box(tank,accent,x,h+.115,4.19,26,.087,.49);
         }
         for(const b of [-1,1]){
             const a=x+b*12.27;
-            box(land,0x115176,a,7,14.1,1.45,15,19.8);
-            drum(land,teal,a,6.75,4.32,.82,13.48);
-            for(const h of [1.25,2.24,9.99,11.7,12.36])drum(land,bronze,a,h,4.32,.91,.214);
+            box(tank,0x115176,a,7,14.1,1.45,15,19.8);
+            drum(tank,teal,a,6.75,4.32,.82,13.48);
+            for(const h of [1.25,2.24,9.99,11.7,12.36])drum(tank,bronze,a,h,4.32,.91,.214);
             for(let i=0;i<8;i++){
                 const arch=k=>[x+b*(7.65+3.79*cos(k*PI/16)),9.56+3.01*sin(k*PI/16),4.16];
-                rod(land,bronze,arch(i),arch(i+1),.142);
-                rod(land,teal,arch(i).map((v,k)=>k===1?v+.52:v),arch(i+1).map((v,k)=>k===1?v+.52:v),.47);
+                rod(tank,bronze,arch(i),arch(i+1),.142);
+                rod(tank,teal,arch(i).map((v,k)=>k===1?v+.52:v),arch(i+1).map((v,k)=>k===1?v+.52:v),.47);
             }
-            for(let i=0;i<6;i++)ball(land,accent,a,3.05+i*1.175,3.51,.095,.132,.09);
+            for(let i=0;i<6;i++)ball(tank,accent,a,3.05+i*1.175,3.51,.095,.132,.09);
         }
         for(const [r,c,z] of [[1.15,bronze,3.73],[.974,ink,3.64]])
-            drum(land,c,x,12.54,z,r,.14).rotation.x=PI/2;
-        for(let i=0;i<=j;i++)box(land,accent,x+(i-j*.5)*.38,12.54,3.51,.19,1.07,.09);
+            drum(tank,c,x,12.54,z,r,.14).rotation.x=PI/2;
+        const digits=["I","II","III","IV","V","VI","VII","VIII"][j];
+        let pen=x-[...digits].reduce((w,n)=>w+(n==="V"?.66:.31),0)/2;
+        // Viewers face +Z, so the leftmost glyph has the largest world X.
+        for(const n of [...digits].reverse()){
+            if(n==="I")box(tank,accent,pen+.155,12.54,3.51,.128,.91,.09);
+            else for(const side of [-1,1])
+                rod(tank,accent,[pen+.33,12.09,3.51],[pen+.33+side*.27,12.99,3.51],.077);
+            pen+=n==="V"?.66:.31;
+        }
         for(let i=0;i<23;i++){
             const a=x+10.9*sin(17.11*i),z=7.3+(i*5.99)%15;
             const h=.24+.68*abs(cos(i*3.76));
-            part(land,"gem",i%2?0x163c60:0x15657c,a,.63,z,2,h,1.68);
+            part(tank,"gem",i%2?0x163c60:0x15657c,a,.63,z,2,h,1.68);
             for(let k=-1;k<=1;k++){
                 const l=.69+.34*sin(i+k);
-                rod(land,i%3?accent:0x35cb9e,[a,h,z],[a+.34*k,h+l,z+.19*k],.078);
-                part(land,"gem",cream,a+.34*k,h+l,z+.19*k,.11,.124,.11);
+                rod(tank,i%3?accent:0x35cb9e,[a,h,z],[a+.34*k,h+l,z+.19*k],.078);
+                part(tank,"gem",cream,a+.34*k,h+l,z+.19*k,.11,.124,.11);
             }
         }
-        box(land,0x206481,x,.24,16,26,.38,23);
+        box(tank,0x206481,x,.24,16,26,.38,23);
         for(const b of [-1,1]){
             // Kelp forest, basalt stacks and glowing fan corals in separate bays.
             for(let i=0;i<13;i++){
                 const a=x+b*(9.44+1.52*cos(i*4)),z=6.43+i*1.41;
                 const h=1.73+1.28*sin(i*8+j)+.121*i;
-                part(land,"gem",i%2?0x18466d:0x1a6884,a,.1,z,1.66,h,1.62);
-                if(j===0)for(let k=-1;k<=1;k++){
+                part(tank,"gem",i%2?0x18466d:0x1a6884,a,.1,z,1.66,h,1.62);
+                if(j%3===0)for(let k=-1;k<=1;k++){
                     const u=h+.64+.96*cos(k*3+i);
-                    ball(land,k?0x269782:0x8cc573,a+.21*k,u,z,.223,1.63,.087).rotation.z=k*.42;
+                    ball(tank,k?0x269782:0x8cc573,a+.21*k,u,z,.223,1.63,.087).rotation.z=k*.42;
                 }
-                if(j===1){
-                    drum(land,0x36647e,a,h*.6,z,.93,h*1.12);
-                    drum(land,0x449293,a,h*1.16,z,.92,.13);
-                    part(land,"gem",accent,a,h*1.24,z,.26,.65,.24);
+                if(j%3===1){
+                    drum(tank,0x36647e,a,h*.6,z,.93,h*1.12);
+                    drum(tank,0x449293,a,h*1.16,z,.92,.13);
+                    part(tank,"gem",accent,a,h*1.24,z,.26,.65,.24);
                 }
-                if(j===2)for(let k=-2;k<=2;k++){
+                if(j%3===2)for(let k=-2;k<=2;k++){
                     const v=h+1.29+.33*cos(k);
-                    rod(land,0xef6783,[a,h-.36,z],[a+.38*k,v,z+.12*k],.117);
-                    part(land,"gem",0xffb761,a+.38*k,v,z+.12*k,.16,.22,.16);
+                    rod(tank,0xef6783,[a,h-.36,z],[a+.38*k,v,z+.12*k],.117);
+                    part(tank,"gem",0xffb761,a+.38*k,v,z+.12*k,.16,.22,.16);
                 }
             }
             for(let i=0;i<22;i++){
                 const a=x+b*(8.56+.51*cos(i*5.2)),h=2.9+.37*i,z=9.7+1.26*sin(i);
                 const r=.036+.081*abs(cos(i));
-                ball(land,0x91eff7,a,h,z,r);
+                ball(tank,0x91eff7,a,h,z,r);
             }
         }
         for(let i=0;i<17;i++){
             const h=2.52+1.82*sin(i*.8+j)+.65*cos(i*3);
-            part(land,"gem",i%2?0x22597c:0x105d77,x+(i-8)*1.48,.11,24,3,h,3.5);
+            part(tank,"gem",i%2?0x22597c:0x105d77,x+(i-8)*1.48,.11,24,3,h,3.5);
         }
+        instanceParts(tank);
     }
     // Close the gallery at both ends and behind the family. Continue
     // the trim through the pillars, including on ultra-wide displays.
-    box(land,plinth,26,26,5,176,19.1,1.5);
+    box(land,plinth,mid,26,5,length+124,19.1,1.5);
     for(const b of [-1,1]){
-        box(land,teal,26+b*50,8.25,5,22,16.5,1.42);
-        for(const h of [.94,1.18,12.72,13.74])box(land,bronze,26+b*50,h,4.17,22,.119,.31);
+        box(land,teal,mid+b*(mid+24),8.25,5,22,16.5,1.42);
+        for(const h of [.94,1.18,12.72,13.74])box(land,bronze,mid+b*(mid+24),h,4.17,22,.119,.31);
         for(let j=0;j<4;j++){
-            const a=26+b*(41.65+5*j);
+            const a=mid+b*(mid+15.65+5*j);
             for(const [r,c,z] of [[1.73,bronze,4.11],[1.58,plinth,3.94],[1.4,0x28769a,3.82]])
                 drum(land,c,a,6.46,z,r,.19).rotation.x=PI/2;
             for(let i=0;i<=6;i++)
                 ball(land,cream,a+.35*cos(i*1.76),5.63+.26*i,3.69,.09+.055*cos(i*3),.105,.036);
         }
     }
-    box(land,plinth,26,9,-25,148,21,1);
-    for(let j=-5;j<=13;j++){
+    box(land,plinth,mid,9,-25,length+96,21,1);
+    for(let j=-5;j<=Math.ceil(length/6)+5;j++){
         const a=6*j;
         box(land,teal,a,6,-24,5.84,12,.54);
         box(land,bronze,a,3.96,-23.69,5.83,.168,.19);
         part(land,"gem",cream,a,4,-23.56,.45,.64,.125);
     }
-    const exhibits=buildGiants(scene,land);
+    const exhibits=buildGiants(scene,land,display);
     return {...s,exhibits,
         start(team){board(rig,team);exhibits.reset();},
         frame(o){return exhibits.frame(o,rig);}

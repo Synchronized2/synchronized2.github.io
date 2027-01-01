@@ -140,14 +140,19 @@ for(let mask=0;mask<8;mask++){
             assert.equal(element("trip-pause").textContent,"自动巡游");
             click("giants");tick();
             assert.equal(element("trip-giants").textContent,"回到展车");
+            assert.ok(!element("trip-previous").hidden);
+            const stop=element("zoo-place").textContent;
             click("species");tick();
+            assert.notEqual(element("zoo-place").textContent,stop);
+            click("previous");tick();
+            assert.equal(element("zoo-place").textContent,stop);
             assert.ok(element("zoo-place").textContent.includes("打招呼"));
             click("look");tick();
             assert.ok(element("trip-giants").hidden);
             click("look");click("giants");tick();
         }
         click("look");tick();go();tick();
-        assert.ok(element("trip-pause").hidden&&element("trip-giants").hidden&&element("trip-species").hidden);
+        assert.ok(element("trip-pause").hidden&&element("trip-giants").hidden&&element("trip-species").hidden&&element("trip-previous").hidden);
         assert.equal(trip.phase,"foot");
         assert.ok(!trip.rideScene);
         if(mask===7) console.log("4 travelers:",id,"OK");

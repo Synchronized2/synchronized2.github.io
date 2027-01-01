@@ -33,5 +33,5 @@ for (const [file,table] of [["trails","activities"],["adventure","gates"]]) {
 assert.equal(paths.length,20);
 assert.ok(directory.split('id="zoo-valley"')[1].split("</section>")[0].includes('data-trip="giants"'));
 assert.deepEqual(data("trip"),paths.sort(),"All trips and the observation shortcut must appear exactly once");
-for(const key of ["giants","species","pause"])assert.ok(ids.has("trip-"+key));
+for(const key of ["giants","previous","species","pause"])assert.ok(ids.has("trip-"+key));
 console.log("Town startup, regions, 15 landmarks, 20 activities and 8 driving destinations passed.");

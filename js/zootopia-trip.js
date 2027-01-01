@@ -9,7 +9,7 @@ import {createFormation} from "./zootopia-party.js?v=5";
 import {instanceParts} from "./zootopia-art.js?v=5";
 import {group,box,ball,drum,buildIsles,ground,road,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=7";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=8";
 import {surrey,signals,sightseeing,honk} from "./zootopia-transit.js?v=2";
 const trails={...activities,...gates};
 const T=window.THREE;
@@ -390,7 +390,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("again").hidden=!ride||!done;
         const gallery=ride?.exhibits;
         get("giants").hidden=!gallery||!!view;
-        get("species").hidden=!gallery;
+        get("previous").hidden=get("species").hidden=!gallery;
         get("pause").hidden=!gallery||gallery.close||!!view;
         if(gallery){
             write(get("giants"),gallery.close?"回到展车":"近看");
@@ -1018,8 +1018,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         else if(cmd==="stop"){halt=!halt;target=null;speed=0;route=[];reset();}
         else if(cmd==="again"&&ride)startRide(focus);
         else if(ride?.exhibits&&cmd==="pause")ride.exhibits.pause();
-        else if(ride?.exhibits&&(cmd==="giants"||cmd==="species")){
-            if(cmd==="species")ride.exhibits.next();
+        else if(ride?.exhibits&&(cmd==="giants"||cmd==="species"||cmd==="previous")){
+            if(cmd!=="giants")ride.exhibits.next(cmd==="previous"?-1:1);
             else ride.exhibits.inspect();
             poseReset();
         }

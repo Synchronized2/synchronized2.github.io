@@ -5,7 +5,7 @@ const T=createRequire(import.meta.url)("../js/vendor/three-r149.min.js");
 globalThis.window={THREE:T};
 const {buildAdventure,stepAdventure}=await import("../js/zootopia-adventure.js");
 const hall=buildAdventure("giants"),{scene,rig,exhibits}=hall;
-const names=["食海者","岩甲巨兽","翼鳍巨兽"];
+const names=["吞海者","陆食者","食天者","布鲁普","玛雅","利维坦","克拉肯","宇宙红鱼"];
 const creatures=names.map(name=>scene.getObjectByName(name));
 const cam=new T.PerspectiveCamera(55,1.85,.05,900);
 const step=(time,dt=.04,view=0,yaw=0,tilt=.33,x=0,y=0)=>{
@@ -15,24 +15,30 @@ const step=(time,dt=.04,view=0,yaw=0,tilt=.33,x=0,y=0)=>{
     return status[1];
 };
 hall.start([]);
+assert.equal(step(0,0),names[0]+" 1/8");
+assert.ok(creatures.slice(2).every(g=>!g.children.length),"distant animals were built on entry");
+assert.ok(!scene.getObjectByName("展窗 · "+names.at(-1)));
+const original=creatures[0].children[0];
 const stops=[];
 let prev=0;
-for(let i=0;i<1750;i++){
+for(let i=0;i<5630;i++){
     const label=step(.04*i);
+    assert.ok(creatures.filter(g=>g.visible).length<=3);
     const x=rig.position.x;
     assert.ok(Math.abs(x-prev)<.43,"tram jumped");
     prev=x;
     if(!label.startsWith("前往")&&label!==stops.at(-1))stops.push(label);
 }
-assert.deepEqual(stops.slice(0,5),["食海者 1/3","岩甲巨兽 2/3","翼鳍巨兽 3/3","岩甲巨兽 2/3","食海者 1/3"]);
+const labels=names.map((n,i)=>n+" "+(i+1)+"/"+names.length);
+assert.deepEqual(stops,[...labels,...labels.slice(0,-1).reverse()]);
 hall.start([]);
 exhibits.pause();
 const point=new T.Vector3(),offset=new T.Vector3();
-for(let k=0;k<3;k++){
+for(let k=0;k<names.length;k++){
     const animal=creatures[k];
     const bounds=new T.Box3();
     for(let i=0;i<320;i++){
-        assert.equal(step(.31*i),names[k]+" "+(k+1)+"/3");
+        assert.equal(step(.31*i),labels[k]);
         assert.equal(rig.position.x,k*26);
         animal.traverse(mesh=>{
             if(!mesh.isMesh)return;
@@ -73,11 +79,17 @@ for(let k=0;k<3;k++){
 }
 hall.start([]);
 assert.ok(!exhibits.paused&&!exhibits.close);
-assert.equal(step(0),"食海者 1/3");
+assert.equal(step(0),labels[0]);
+assert.equal(creatures[0].children[0],original);
+exhibits.next(-1);
+assert.equal(step(1),labels.at(-1));
+assert.ok(exhibits.paused);
+exhibits.next();
+assert.equal(step(2),labels[0]);
 const worker=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 for(const [file,dependency] of [["zootopia","trip"],["zootopia-trip","adventure"],["zootopia-adventure","giants"]]){
     const src=readFileSync(new URL("../js/"+file+".js",import.meta.url),"utf8");
     const ref=src.match(new RegExp("zootopia-"+dependency+"\\.js\\?v=\\d+"))?.[0];
     assert.ok(ref&&worker.includes(ref),"missing cached "+dependency);
 }
-console.log("Three exhibits, tram reversal, pausing, gestures, five aspect ratios and re-entry passed.");
+console.log("Eight exhibits, tram reversal, pausing, gestures, five aspect ratios and re-entry passed.");
