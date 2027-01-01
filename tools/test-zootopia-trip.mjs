@@ -135,7 +135,19 @@ for(let mask=0;mask<8;mask++){
             assert.ok(pos.every(p=>Number.isFinite(p.length())));
             assert.ok(team.every(r=>ride.getObjectById(r.actor.root.id)));
         }
+        if(id==="giants"){
+            click("pause");tick();
+            assert.equal(element("trip-pause").textContent,"自动巡游");
+            click("giants");tick();
+            assert.equal(element("trip-giants").textContent,"回到展车");
+            click("species");tick();
+            assert.ok(element("zoo-place").textContent.includes("打招呼"));
+            click("look");tick();
+            assert.ok(element("trip-giants").hidden);
+            click("look");click("giants");tick();
+        }
         click("look");tick();go();tick();
+        assert.ok(element("trip-pause").hidden&&element("trip-giants").hidden&&element("trip-species").hidden);
         assert.equal(trip.phase,"foot");
         assert.ok(!trip.rideScene);
         if(mask===7) console.log("4 travelers:",id,"OK");
@@ -164,7 +176,7 @@ for(let mask=0;mask<8;mask++){
         trip.leave();
         for(const r of team)assert.equal(r.actor.root.parent,outside,id);
     }
-    console.log("19 region shortcuts with four travelers passed.");
+    console.log("20 region shortcuts with four travelers passed.");
 }
 // Start off the paved lanes and from a walled pocket, not just from a
 // preselected garage. Never accept cancelling a route as an arrival.
@@ -289,7 +301,7 @@ const actors=models.map((id,i)=>{
     return {id,actor:{root,animate(t,dt,pace,seated,turn,jump,wave,mode){pose(t,dt,pace,seated,turn,jump,mode);}}};
 });
 const mock={castle:new THREE.Group()};
-for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,ice:.295,kart:.636,bump:.645,moon:.295,city:.295,parade:.89})){
+for(const [id,floor] of Object.entries({sub:.295,splash:.295,safari:.295,giants:.295,ice:.295,kart:.636,bump:.645,moon:.295,city:.295,parade:.89})){
     if(id==="parade"){
         const street=new THREE.Group();
         const parade=festival(street);

@@ -1,6 +1,7 @@
 // Trailheads live on the drivable loop. Build each ride only on first use.
 import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau, row, support, clearSteps, shade, wheel } from "./zootopia-isles.js?v=6";
 import { instanceParts } from "./zootopia-art.js?v=5";
+import { buildGiants } from "./zootopia-giants.js?v=1";
 const T = window.THREE;
 const { sin, cos, PI, abs, hypot } = Math,
     { clamp, damp } = T.MathUtils;
@@ -16,6 +17,7 @@ export const gates = {
     city: ["future", "未来城飞船", -5, 1],
     moon: ["future", "月球探索", 5, 1],
     safari: ["range", "野生动物园", 0, 0],
+    giants: ["range", "史前巨兽馆", -6, 4.34],
     ice: ["frost", "冰雪山谷", 0, -5],
     kart: ["frost", "卡丁车", -7, 1],
     bump: ["frost", "碰碰车", 7, 1],
@@ -362,6 +364,7 @@ export function decorate(id, p) {
         for (const x of [-7.64, -2.36, 2.36, 7.64]) p.block(x, 1, 0.46);
     }
     if (id === "range") {
+        museumGate(g,p);
         for (const b of [-1, 1]) {
             const x = b * 9.71;
             drum(g, wood, x, 1.52, 1, 0.192, 3.02);
@@ -454,7 +457,7 @@ function atmosphere(scene,horizon,top) {
 function stage(bg, density) {
     const scene = new T.Scene();
     const zenith=({[0xffdfae]:0x469cbb,[0x88d9f0]:0x3086d5,[0x97e0ef]:0x208ac4,
-        [0xc3def7]:0x5361b7,[0x117f9c]:0x67ffed,[0x242054]:0x080924,[0xa0d7ef]:0x526bcd})[bg];
+        [0xc3def7]:0x5361b7,[0x117f9c]:0x67ffed,[0x065375]:0x47e2dc,[0x242054]:0x080924,[0xa0d7ef]:0x526bcd})[bg];
     if(zenith)atmosphere(scene,bg,zenith);
     scene.background = new T.Color(bg);
     scene.fog = new T.FogExp2(bg, density);
@@ -503,6 +506,164 @@ function orbit(cam, at, az, tilt, d) {
     cam.lookAt(at);
     cam.updateMatrixWorld();
 }
+// A small twin-turret aquarium on the animal park plaza. The three
+// portholes and brass nautilus above the door match the exhibits inside.
+function museumGate(g,p){
+    const teal=0x106076,bronze=0xe5a756;
+    const x=-6,z=3.83;
+    box(g,teal,x,1.75,z,5.58,3.5,3.22);
+    box(g,cream,x,.35,z,5.72,.67,3.35);
+    box(g,bronze,x,3.43,z,5.88,.24,3.54);
+    ball(g,0x3aabc0,x,3.45,z,2.72,1.54,1.67);
+    for(let i=-2;i<=2;i++){
+        const h=1.59*Math.sqrt(1-(i*.346)**2);
+        for(let j=0;j<7;j++){
+            const arc=k=>[x+i*.94,3.49+h*sin(k*PI/7),z+h*1.064*cos(k*PI/7)];
+            rod(g,bronze,arc(j),arc(j+1),.048);
+        }
+    }
+    for(const b of [-1,1]){
+        const a=x+b*2.48;
+        drum(g,0x1b465d,a,1.76,z+1.38,.61,3.5);
+        for(const h of [.32,2.8,3.36])drum(g,bronze,a,h,z+1.38,.69,.18);
+        ball(g,teal,a,3.53,z+1.38,.69,.91,.69);
+        part(g,"gem",cream,a,4.56,z+1.38,.19,.33,.19);
+        for(const h of [1.25,2.13])marker(g,a,h,z+1.98,.24,0x83f9fd);
+        panel(g,0x103346,x+b*.49,1.17,z+1.64,.96,2.31,.11);
+        box(g,0x53cddd,x+b*.49,1.48,z+1.72,.76,1.25,.05);
+        box(g,bronze,x+b*.13,1.12,z+1.8,.06,.58,.07);
+        for(let i=0;i<3;i++)marker(g,x+b*1.53,.97+i*.82,z+1.63,.258,0x64e2f0);
+    }
+    box(g,bronze,x,2.54,z+1.83,2.64,.18,.79);
+    marker(g,x,3.39,z+1.79,.885,teal);
+    const curl=a=>[x+(.05+.054*a)*cos(a),3.4+(.05+.054*a)*sin(a),z+1.91];
+    for(let i=0;i<33;i++)rod(g,cream,curl(i*.344),curl((i+1)*.344),.069);
+    for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)p.block(x+1.1*i,z+1.07*j,.82);
+}
+
+// The car faces the glass. Its wheel bogies roll sideways along the rail.
+function gallery(){
+    const s=stage(0x065375,.02),{scene,land,rig}=s;
+    const teal=0x11586a,bronze=0xd99b50,plinth=0x162d43;
+    cabin(rig,0xcc5834);
+    for(const b of [-1,1]){
+        panel(rig,teal,0,.47,1.86*b,2.95,.64,.23);
+        panel(rig,bronze,0,.78,1.86*b,2.98,.088,.24);
+        panel(rig,teal,b*1.44,.37,0,.19,.46,3.82);
+        for(const k of [-1,1]){
+            drum(rig,ink,1.19*b,.033,1.24*k,.28,.22).rotation.x=PI/2;
+            drum(rig,bronze,1.19*b,.033,1.39*k,.147,.094).rotation.x=PI/2;
+            ball(rig,cream,b*1.12,.54,k*1.98,.111,.119,.055);
+        }
+        for(let i=-1;i<=1;i++)
+            part(rig,"gem",gold,i*.41,.51,b*1.98,.112,.156,.05);
+    }
+    contact(rig,-.325,4.3,5);
+    box(land,plinth,26,-.32,-15,170,.58,39);
+    for(let i=-21;i<=73;i++){
+        box(land,i%2?0x467486:0x406b7d,i,0,-13,.984,.05,33);
+        box(land,ink,i,.052,-2.7,.236,.068,3.35);
+        if(i%3===0){
+            drum(land,bronze,i,.52,3.56,.069,1.04);
+            ball(land,cream,i,1.06,3.56,.106);
+        }
+    }
+    for(const b of [-1,1])box(land,bronze,26,.105,b*1.24-2.7,94,.105,.172);
+    box(land,bronze,26,.92,3.56,94,.073,.085);
+    for(let j=0;j<3;j++){
+        const x=j*26,accent=[0x78ffff,0xffb865,0xff8287][j];
+        box(land,plinth,x,.46,4.56,26,1.04,1.72);
+        box(land,teal,x,14.56,4.83,26,4.1,1.55);
+        for(const h of [1,12.71,13.8]){
+            box(land,bronze,x,h,4.19,26,.133,.63);
+            box(land,accent,x,h+.115,4.19,26,.087,.49);
+        }
+        for(const b of [-1,1]){
+            const a=x+b*12.27;
+            box(land,0x115176,a,7,14.1,1.45,15,19.8);
+            drum(land,teal,a,6.75,4.32,.82,13.48);
+            for(const h of [1.25,2.24,9.99,11.7,12.36])drum(land,bronze,a,h,4.32,.91,.214);
+            for(let i=0;i<8;i++){
+                const arch=k=>[x+b*(7.65+3.79*cos(k*PI/16)),9.56+3.01*sin(k*PI/16),4.16];
+                rod(land,bronze,arch(i),arch(i+1),.142);
+                rod(land,teal,arch(i).map((v,k)=>k===1?v+.52:v),arch(i+1).map((v,k)=>k===1?v+.52:v),.47);
+            }
+            for(let i=0;i<6;i++)ball(land,accent,a,3.05+i*1.175,3.51,.095,.132,.09);
+        }
+        for(const [r,c,z] of [[1.15,bronze,3.73],[.974,ink,3.64]])
+            drum(land,c,x,12.54,z,r,.14).rotation.x=PI/2;
+        for(let i=0;i<=j;i++)box(land,accent,x+(i-j*.5)*.38,12.54,3.51,.19,1.07,.09);
+        for(let i=0;i<23;i++){
+            const a=x+10.9*sin(17.11*i),z=7.3+(i*5.99)%15;
+            const h=.24+.68*abs(cos(i*3.76));
+            part(land,"gem",i%2?0x163c60:0x15657c,a,.63,z,2,h,1.68);
+            for(let k=-1;k<=1;k++){
+                const l=.69+.34*sin(i+k);
+                rod(land,i%3?accent:0x35cb9e,[a,h,z],[a+.34*k,h+l,z+.19*k],.078);
+                part(land,"gem",cream,a+.34*k,h+l,z+.19*k,.11,.124,.11);
+            }
+        }
+        box(land,0x206481,x,.24,16,26,.38,23);
+        for(const b of [-1,1]){
+            // Kelp forest, basalt stacks and glowing fan corals in separate bays.
+            for(let i=0;i<13;i++){
+                const a=x+b*(9.44+1.52*cos(i*4)),z=6.43+i*1.41;
+                const h=1.73+1.28*sin(i*8+j)+.121*i;
+                part(land,"gem",i%2?0x18466d:0x1a6884,a,.1,z,1.66,h,1.62);
+                if(j===0)for(let k=-1;k<=1;k++){
+                    const u=h+.64+.96*cos(k*3+i);
+                    ball(land,k?0x269782:0x8cc573,a+.21*k,u,z,.223,1.63,.087).rotation.z=k*.42;
+                }
+                if(j===1){
+                    drum(land,0x36647e,a,h*.6,z,.93,h*1.12);
+                    drum(land,0x449293,a,h*1.16,z,.92,.13);
+                    part(land,"gem",accent,a,h*1.24,z,.26,.65,.24);
+                }
+                if(j===2)for(let k=-2;k<=2;k++){
+                    const v=h+1.29+.33*cos(k);
+                    rod(land,0xef6783,[a,h-.36,z],[a+.38*k,v,z+.12*k],.117);
+                    part(land,"gem",0xffb761,a+.38*k,v,z+.12*k,.16,.22,.16);
+                }
+            }
+            for(let i=0;i<22;i++){
+                const a=x+b*(8.56+.51*cos(i*5.2)),h=2.9+.37*i,z=9.7+1.26*sin(i);
+                const r=.036+.081*abs(cos(i));
+                ball(land,0x91eff7,a,h,z,r);
+            }
+        }
+        for(let i=0;i<17;i++){
+            const h=2.52+1.82*sin(i*.8+j)+.65*cos(i*3);
+            part(land,"gem",i%2?0x22597c:0x105d77,x+(i-8)*1.48,.11,24,3,h,3.5);
+        }
+    }
+    // Close the gallery at both ends and behind the family. Continue
+    // the trim through the pillars, including on ultra-wide displays.
+    box(land,plinth,26,26,5,176,19.1,1.5);
+    for(const b of [-1,1]){
+        box(land,teal,26+b*50,8.25,5,22,16.5,1.42);
+        for(const h of [.94,1.18,12.72,13.74])box(land,bronze,26+b*50,h,4.17,22,.119,.31);
+        for(let j=0;j<4;j++){
+            const a=26+b*(41.65+5*j);
+            for(const [r,c,z] of [[1.73,bronze,4.11],[1.58,plinth,3.94],[1.4,0x28769a,3.82]])
+                drum(land,c,a,6.46,z,r,.19).rotation.x=PI/2;
+            for(let i=0;i<=6;i++)
+                ball(land,cream,a+.35*cos(i*1.76),5.63+.26*i,3.69,.09+.055*cos(i*3),.105,.036);
+        }
+    }
+    box(land,plinth,26,9,-25,148,21,1);
+    for(let j=-5;j<=13;j++){
+        const a=6*j;
+        box(land,teal,a,6,-24,5.84,12,.54);
+        box(land,bronze,a,3.96,-23.69,5.83,.168,.19);
+        part(land,"gem",cream,a,4,-23.56,.45,.64,.125);
+    }
+    const exhibits=buildGiants(scene,land);
+    return {...s,exhibits,
+        start(team){board(rig,team);exhibits.reset();},
+        frame(o){return exhibits.frame(o,rig);}
+    };
+}
+
 function ocean() {
     const s = stage(0x117f9c, 0.044),
         { land, rig, scene } = s;
@@ -1474,6 +1635,7 @@ const builders = {
     kart: () => motors(false),
     bump: () => motors(true),
     sub: ocean,
+    giants: gallery,
     splash: () => slide(false),
     hunt: treasure,
 };
@@ -1493,7 +1655,7 @@ export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t,
             view ? clamp(.37+pitch-.33,.235,.92) : Math.max(h + pitch - 0.33, .21),
             (view ? (ride.kind==="city"?7.35:ride.kind==="kart"?4.4:5.89) : d) * clamp(zoom, 0.86, 1.4),
         );
-    const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, look });
+    const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, look, skipPose:ride.skipPose });
     if(!ride.skipPose)team.forEach(({ actor }, i) =>
         actor.animate(
             t + i * 0.13,

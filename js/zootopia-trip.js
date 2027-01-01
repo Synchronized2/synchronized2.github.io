@@ -9,7 +9,7 @@ import {createFormation} from "./zootopia-party.js?v=5";
 import {instanceParts} from "./zootopia-art.js?v=5";
 import {group,box,ball,drum,buildIsles,ground,road,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=6";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=7";
 import {surrey,signals,sightseeing,honk} from "./zootopia-transit.js?v=2";
 const trails={...activities,...gates};
 const T=window.THREE;
@@ -388,6 +388,14 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("board").hidden=true;
         targetRing(null);
         get("again").hidden=!ride||!done;
+        const gallery=ride?.exhibits;
+        get("giants").hidden=!gallery||!!view;
+        get("species").hidden=!gallery;
+        get("pause").hidden=!gallery||gallery.close||!!view;
+        if(gallery){
+            write(get("giants"),gallery.close?"回到展车":"近看");
+            write(get("pause"),gallery.paused?"自动巡游":"暂停巡游");
+        }
         get("pack").hidden=!!ride||rafting;
         get("solar").hidden=!ride||!["moon","city"].includes(focus);
         if(stop){
@@ -400,11 +408,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             return;
         }
         if(ride){
-            write(get("go"),done?"回到步道":"结束游玩");
+            write(get("go"),gallery?"离馆":done?"回到步道":"结束游玩");
             get("go").disabled=false;
             for(const key of ["swap","awning","dest","cancel","pins"])get(key).hidden=true;
             get("look").hidden=!!ride.walk;
-            write(get("look"),view?"看前方":"看家人");
+            write(get("look"),view?(gallery?"看巨兽":"看前方"):"看家人");
             return;
         }
         let label,keys,place=names[zone]||"风铃大陆";
@@ -787,6 +795,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         }else footpath.start(root.position,q,id);
     }
     function tap(ndc){
+        if(ride?.exhibits&&!view){
+            const overview=!ride.exhibits.close;
+            if(ride.exhibits.tap(ndc,camera)&&overview){poseReset();hud();}
+            return;
+        }
         if(phase!=="foot")return;
         const hit=pickSurface(scene,camera,ndc,footprints);
         if(hit?.id)approach(hit.id);
@@ -1004,6 +1017,12 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         else if(cmd==="lamps")lampMode=(lampMode+1)%3;
         else if(cmd==="stop"){halt=!halt;target=null;speed=0;route=[];reset();}
         else if(cmd==="again"&&ride)startRide(focus);
+        else if(ride?.exhibits&&cmd==="pause")ride.exhibits.pause();
+        else if(ride?.exhibits&&(cmd==="giants"||cmd==="species")){
+            if(cmd==="species")ride.exhibits.next();
+            else ride.exhibits.inspect();
+            poseReset();
+        }
         else if(cmd==="next")choices.cycle();
         else if(cmd==="board"&&phase==="foot")board();
         else if(b.dataset.trail){
@@ -1190,7 +1209,9 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 state=stepAdventure(ride,people,camera,done?0:dt/steps,x,y,yaw,pitch,zoom,rideTime,view);
                 done=done||state[2];
             }
-            write(document.getElementById("zoo-place"),trails[focus][1]+" · "+(done?"结束啦":state[1]));
+            const place=ride.exhibits?.close&&!view?state[1]+" · 点它打招呼":
+                trails[focus][1]+" · "+(done?"结束啦":state[1]);
+            write(document.getElementById("zoo-place"),place);
             write(document.getElementById("zoo-keys"),done?"全家游玩完成！":state[0]);
             hud();return;
         }
