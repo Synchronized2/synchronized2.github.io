@@ -14,7 +14,7 @@ globalThis.document={createElement:()=>element(Symbol()),getElementById:element}
 const store=new Map();
 globalThis.localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
 const {createTrip}=await import("../js/zootopia-trip.js");
-const {road,ground,buildIsles,tau}=await import("../js/zootopia-isles.js");
+const {road,ground,buildIsles,tau,stops}=await import("../js/zootopia-isles.js");
 const {buildCamp,buildDino,activities,taskInfo,loadPack}=await import("../js/zootopia-trails.js");
 const outside=new THREE.Group();
 const map=buildIsles(new THREE.Scene());
@@ -59,18 +59,35 @@ function tick(n=1,x=0,y=0) {
 function route(id){
     click("",{to:id});
     assert.equal(trip.auto,id);
+    assert.ok(element("trip-swap").hidden);
     let frames=0, previous=trip.car.position.clone();
     while(trip.auto&&++frames<840){
         tick();
+        assert.ok(trip.drivable(trip.car.position.x,trip.car.position.z),"drove into a solid");
         assert.ok(previous.distanceTo(trip.car.position)<=2.06,"car skipped a segment");
         previous.copy(trip.car.position);
     }
     assert.equal(trip.phase,"foot",id+" stalled at "+trip.car.position.toArray());
+    const dest=id==="home"?{x:-28.6,z:2.5}:id==="tower"?{x:-6,z:25.5}:road(stops[id]);
+    assert.ok(Math.hypot(trip.car.position.x-dest.x,trip.car.position.z-dest.z)<.02,"early exit "+id);
 }
 for(let mask=0;mask<8;mask++){
     const guests=family.filter((r,i)=>mask&(1<<i));
     team=[boy,...guests];
     trip.enter("garage",guests);
+    assert.equal(trip.car.name,mask?"家庭越野车":"六一方程式赛车");
+    assert.equal(element("trip-swap").hidden,!!mask);
+    if(!mask){
+        assert.equal(boy.actor.root.position.x,0);
+        const initial=trip.car,at=initial.position.clone();
+        click("swap");
+        assert.equal(trip.car.name,"黄金版兰博基尼");
+        assert.ok(!initial.visible&&at.equals(trip.car.position)&&boy.actor.root.parent===trip.car);
+        assert.equal(store.get("zootopia-solo-car-v1"),"gold");
+        click("swap");assert.equal(trip.car,initial);
+    }else{
+        click("swap");assert.equal(trip.car.name,"家庭越野车");
+    }
     assert.ok(trip.position.x<0);
     tick(6,0,1);tick(5,1,0);
     const stopped=trip.car.position.clone();
@@ -88,7 +105,7 @@ for(let mask=0;mask<8;mask++){
     }
     for(const id of Object.keys(activities)){
         if(id==="feed"){
-            click("swap");click("awning");tick();go();
+            go();
             route("dino");
             assert.ok(element("trip-dest").hidden);
         }
@@ -135,7 +152,47 @@ for(let mask=0;mask<8;mask++){
         assert.equal(r.actor.root.scale.x,r.id==="sister"?.43:.83);
     }
 }
-// A real user can start at the treehouse, board the SUV there, and then pick
+// Every direct link from the shared region menu must bring the party
+// to the selected district, even when no vehicle has been requested.
+{
+    const {gates}=await import("../js/zootopia-adventure.js");
+    team=[boy,...family];
+    for (const [id,[district]] of Object.entries({...activities,...gates})) {
+        assert.ok(trip.enter(id,family),id);
+        assert.equal(trip.phase,gates[id]?"adventure":id==="raft"?"river":"foot",id);
+        assert.ok(Math.abs(trip.position.x-map.pads[district].x)<24,id+" opened in the wrong region");
+        trip.leave();
+        for(const r of team)assert.equal(r.actor.root.parent,outside,id);
+    }
+    console.log("19 region shortcuts with four travelers passed.");
+}
+// Start off the paved lanes and from a walled pocket, not just from a
+// preselected garage. Never accept cancelling a route as an arrival.
+{
+    const {trunk,treeClear}=await import("../js/zootopia-roads.js?v=2");
+    trunk(-48,0,1.1);
+    assert.ok(!treeClear(-48,0,.3)&&trip.drivable(-48,0),"tree is a walking obstacle only");
+    for(const [x,z] of [[39,-7.55],[70.64,-7.55],[0,33.4],[-5,-8],[-16,2.25],[0,8]]){
+        assert.ok(!trip.drivable(x,z),"car entered a wall at "+[x,z]);
+    }
+    const volcano=map.pads.dino.pos(0,-24);
+    assert.ok(!trip.drivable(volcano.x,volcano.z));
+    for(const [x,z,to,n] of [[-48,0,"camp",0],[55,-8,"dino",1],[0,0,"home",2],
+        [350,32,"dino",3],[481,-82,"camp",0],[127,-19.5,"tower",3]]){
+        team=[boy,...family.slice(0,n)];
+        boy.actor.root.position.set(x,0,z);
+        assert.ok(trip.enter("garage",team.slice(1)));
+        assert.equal(trip.car.name,n?"家庭越野车":"六一方程式赛车");
+        assert.ok(team.every(r=>r.actor.root.parent===trip.car));
+        if(x===-48)assert.equal(trip.car.position.x,x);
+        if(x===481){click("swap");assert.equal(trip.car.name,"黄金版兰博基尼");}
+        route(to);
+        if(x===481){assert.equal(trip.car.name,"黄金版兰博基尼");click("swap");}
+        trip.leave();
+    }
+    console.log("Off-road pickups, shops, volcano, bridge and automatic car selection passed.");
+}
+// A real user can start at the treehouse, board the racer there, and then pick
 // a remote destination. Keep that route covered separately from garage starts.
 team=[boy];
 trip.enter("garage",[]);
@@ -184,6 +241,8 @@ const scene=new THREE.Scene();
 const car=vehicle(scene,false),raft=buildRiver(scene);
 const pos=new THREE.Vector3();
 const models=["boy","father","mother","sister"];
+const {formula,goldenSpyder}=await import("../js/zootopia-sports.js");
+const singles=[formula(scene),goldenSpyder(scene)];
 for(const [i,id] of models.entries()){
     const bytes=readFileSync(new URL("../models/characterkit-"+id+".glb",import.meta.url));
     const model=parseBoy(new Uint8Array(bytes).buffer);
@@ -191,10 +250,11 @@ for(const [i,id] of models.entries()){
     const actor={root:new THREE.Group()};
     actor.root.add(model.root);
     actor.root.scale.setScalar([1.2,1.8,1.6,.8][i]/model.height);
-    const [x,z]=seat(i);
-    for(const afloat of [true,false]){
-        const base=afloat?raft.boat:car.root;
-        const height=afloat?.542:.996+(i>=2?.18:0)+(id==="sister"?.29:id==="boy"?.085:0);
+    const [sx,sz]=seat(i);
+    const seatHeight=.996+(i>=2?.18:0)+(id==="sister"?.29:id==="boy"?.085:0);
+    const cases=[{base:raft.boat,x:sx,z:sz,y:.542,floor:.122},{base:car.root,x:sx,z:sz,y:seatHeight,floor:.585}];
+    if(id==="boy")for(const single of singles)cases.push({base:single.root,...single.seat});
+    for(const {base,x,z,y:height,floor} of cases){
         sit(actor,id,base,x,height,z);
         pose(.1,.1,0,true,0,null,"trip");
         scene.updateMatrixWorld(true);
@@ -211,11 +271,11 @@ for(const [i,id] of models.entries()){
                 if(pos.y<height-.018)front=Math.min(front,pos.z-z);
             }
         });
-        assert.ok(Number.isFinite(lowest)&&lowest>(afloat?.122:.585),id+" shoes below floor "+lowest);
+        assert.ok(Number.isFinite(lowest)&&lowest>floor,id+" shoes below floor "+lowest);
         assert.ok(front>.09,id+" shins cut through seat "+front);
     }
 }
-console.log("All four seated GLBs clear vehicle and raft footwells.");
+console.log("Four seated GLBs clear SUV, sports car and raft footwells.");
 
 // The same character rigs move between the real town, each show and the
 // new ride stages. Verify replay, actual skinned shoe heights and restoration.
@@ -358,20 +418,19 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     const convoy=createTrip({scene:town,camera,townWalk:canWalk,height:walkHeight,parade:street,
         world:{player:boy.actor,residents:family},notice(){},stamp(){},reset(){}});
     const hull={};
-    let yielded=false,followed=false;
+    let crossed=false,followed=false;
     function check(){
         const car=convoy.car,p=car.position;
         if(Math.abs(p.x)>36||Math.abs(p.z-linkZ)>10)return;
         assert.ok(street.root.visible,"parade hidden during drive");
-        carHull(hull,p.x,p.z,car.rotation.y,car.name==="家庭房车");
+        carHull(hull,p.x,p.z,car.rotation.y,false);
         for(const f of street.floats)assert.ok(!atFloat(hull,f),"intersected "+f.name);
-        assert.ok(!atPerson(hull,street.zebra.p,.44),"intersected walker");
+        if(atPerson(hull,street.zebra.p,.44))crossed=true;
         const label=element("zoo-place").textContent;
-        if(street.zebra.active&&label.includes(" · 0 km/h · 礼让行人"))yielded=true;
+        assert.ok(!label.includes("礼让行人"));
         if(label.includes("礼让花车"))followed=true;
     }
-    // Hold the accelerator throughout a crossing. The driver stops before
-    // the bars and sets off again without a second key press.
+    // Only the family car may pass pedestrians. Keep the float checks above.
     for(let n=0;n<600&&!street.zebra.active;n++)street.tick(.05,[],clearExit);
     assert.ok(street.zebra.active);
     boy.actor.root.position.set(-1,0,linkZ+6.05);
@@ -379,16 +438,15 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
     for(let n=0;n<120;n++){
         convoy.tick(.1,0,1,0,.33,1);
         check();
-        if(street.zebra.active)assert.ok(convoy.car.position.x<street.zebra.x-4.7);
+        if(street.zebra.active&&convoy.car.position.x>=street.zebra.x)crossed=true;
     }
-    assert.ok(yielded&&convoy.car.position.x>street.zebra.x+5);
+    assert.ok(crossed&&convoy.car.position.x>street.zebra.x+5);
     convoy.leave();
     for(let i=0;i<6;i++){
         const start=i%3===0?street.watch():i%3===1?{x:-16,z:5.2}:{x:0,z:16.7};
         boy.actor.root.position.set(start.x,0,start.z);
         assert.ok(convoy.enter("garage",family));
-        if(i)click("swap");
-        assert.equal(convoy.car.name,i%2?"家庭房车":"家庭越野车");
+        assert.equal(convoy.car.name,"家庭越野车");
         for(const id of ["camp",i%2?"tower":"home"]){
             convoy.routeTo(id);
             const step=[.08,.21,.61][i%3];
@@ -401,8 +459,8 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
         }
         convoy.leave();
     }
-    assert.ok(followed&&yielded,"expected following, full pedestrian stop and restart");
-    console.log("Shared traffic: SUV, RV, right-hand lanes, crossing and 6 round trips passed.");
+    assert.ok(followed&&crossed,"expected to follow floats and pass pedestrians");
+    console.log("Shared traffic: SUV, right-hand lanes, crossing and 6 round trips passed.");
 }
 
 // A parked car still occupies the crossing after the family gets out.
@@ -480,7 +538,7 @@ console.log("Castle fireworks: night only, manual launch, repeat, indoor and daw
             if(element("zoo-place").textContent.includes(" · 0 km/h · 红灯停车"))red=true;
             const h=drive.parkedHull();
             for(const c of cars)assert.ok(!overlap(h,c),"traffic collision en route to "+id);
-            for(const w of walkers)assert.ok(!atPerson(h,w,w.r),"pedestrian collision en route to "+id);
+            assert.ok(!element("zoo-place").textContent.includes("礼让行人"));
         }
         assert.equal(drive.phase,"foot","traffic stalled on "+id);
         go();

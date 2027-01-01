@@ -4,7 +4,7 @@ import {groundEffects} from "./zootopia-climate.js?v=2";
 import {atDoor,placesToVisit,fields} from "./zootopia-avenue.js?v=2";
 import {familyTime} from "./zootopia-bonds.js?v=4";
 import {seatBody,footboard} from "./zootopia-seats.js?v=1";
-import {treeClear,coast} from "./zootopia-roads.js?v=2";
+import {treeClear} from "./zootopia-roads.js?v=2";
 import {townSites,selection,guide as walkingGuide,pickSurface,halo} from "./zootopia-access.js?v=2";
 import { createGlide } from "./zootopia-glide.js?v=1";
 import { destinations, roomName, createDeckFamily } from "./zootopia-penthouse.js?v=3";
@@ -80,7 +80,7 @@ const overviewDestinations = {
 };
 
 async function begin() {
-    const startupRequiredIds = ["stage","start","hint","map","book","map-panel","map-art","map-compat","shops","fields","cycle","night-castle","parade","visit-tools","plan"];
+    const startupRequiredIds = ["stage","start","hint","map","book","map-panel","return","town","valley","island","shops","fields","cycle","night-castle","parade","visit-tools","plan"];
     const missingStartupIds = startupRequiredIds.filter(id => !document.getElementById("zoo-" + id));
     if (missingStartupIds.length) throw Error("启动元素缺失：" + missingStartupIds.join(", "));
     T.ColorManagement.legacyMode = false;
@@ -679,7 +679,14 @@ async function begin() {
     function openPanel(panel, trigger) {
         if(panel)get("pets").hidden=true;
         clearInput();
+        if (panel !== mapPanel && mapPanel.open) mapPanel.close();
         mapPanel.hidden = panel !== mapPanel;
+        if (panel === mapPanel) {
+            get("return").hidden = mode !== "trip";
+            const x = mode === "trip" ? trip.position.x : player.position.x;
+            selectRegion(x >= 350 ? "zoo-island" : x >= 210 ? "zoo-valley" : "zoo-town");
+            if (!mapPanel.open) mapPanel.showModal();
+        }
         guide.hidden = panel !== guide;
         get("map").setAttribute("aria-expanded", String(panel === mapPanel));
         get("book").setAttribute("aria-expanded", String(panel === guide));
@@ -687,7 +694,6 @@ async function begin() {
             focusAfterPanel = trigger;
             panel.querySelector(".zoo-dismiss").focus();
             if (panel === mapPanel) {
-                drawMap();
                 // Fetch the optional stage graph while the map is open.
                 warmTravel().catch(()=>{});
             }
@@ -699,6 +705,42 @@ async function begin() {
     }
     function togglePanel(panel, trigger) {
         openPanel(panel.hidden ? panel : null, trigger);
+    }
+    // One region menu for the overview, walking and travelling. Keep the
+    // town places tied to their real entry points and the shops to their IDs.
+    const regionButtons = [...mapPanel.querySelectorAll("nav button")];
+    function selectRegion(id) {
+        for (const button of regionButtons) {
+            const key = button.getAttribute("aria-controls");
+            document.getElementById(key).hidden = key !== id;
+            button.setAttribute("aria-pressed",String(key === id));
+        }
+        mapPanel.querySelector(".map-scroll").scrollTop = 0;
+    }
+    for (const button of regionButtons) button.onclick = () => selectRegion(button.getAttribute("aria-controls"));
+    mapPanel.addEventListener("cancel", event => { event.preventDefault(); openPanel(null); });
+    function returnToTown() {
+        if (mode === "trip") returnFromTrip();
+    }
+    get("return").onclick = () => { openPanel(null); returnToTown(); };
+    for (const row of mapPanel.querySelectorAll("[data-places]")) {
+        for (const id of row.dataset.places.split(" ")) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.dataset.place = id;
+            button.textContent = id === "tower" ? "天际塔" : places[id].name;
+            button.onclick = () => { returnToTown(); navigateToPlace(id); };
+            row.append(button);
+        }
+    }
+    for (const button of mapPanel.querySelectorAll("[data-drive]")) {
+        button.onclick = () => {
+            const id = button.dataset.drive;
+            if (mode === "trip") {
+                openPanel(null);
+                trip.routeTo(id);
+            } else enterTrip(id);
+        };
     }
     let trip, loadingTrip=false, preparing, wildlife;
     let visit=null;
@@ -715,7 +757,7 @@ async function begin() {
     };
     for(const [id,name] of [...placesToVisit.map(q=>[q.id,q.name]),...fields]){
         const button=document.createElement("button");
-        button.dataset.visit=id;button.textContent=name;button.onclick=()=>enterVisit(id);
+        button.dataset.visit=id;button.textContent=name;button.onclick=()=>{returnToTown();enterVisit(id);};
         get(fields.some(q=>q[0]===id)?"fields":"shops").append(button);
     }
     async function enterVisit(id){
@@ -758,7 +800,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=23");
+    const warmTravel=()=>import("./zootopia-trip.js?v=24");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -769,7 +811,7 @@ async function begin() {
         const away=mode==="trip";
         const allowed=!treehouse?.active&&!loadingTrip&&!room&&mapPanel.hidden&&guide.hidden&&
             (mode==="walk"&&jump.progress===1&&player.position.y<.65||
-             away&&trip.phase==="foot"&&!trip.paused);
+             away&&trip.phase==="foot");
         return {allowed,away,trip,p:player.position,yaw:player.rotation.y,
             others:world.residents.filter(r=>!away||followers.has(r)).map(r=>r.actor.root.position)};
     }
@@ -824,7 +866,7 @@ async function begin() {
             for(const {mesh} of details)mesh.visible=true;
             endMoment();boardingTransition();
             mode="trip";park.classList.add("on-trip");
-            get("map").textContent="旅行地图";
+            get("map").textContent="地图";
             get("travel").textContent="开回树屋";
             get("status").hidden=true;
             if(!trip.enter(id,followedResidents())){returnFromTrip();return;}
@@ -837,15 +879,15 @@ async function begin() {
             notice("旅行地图加载遇到问题，请再点一次自驾。",4);
         } finally {loadingTrip=false;}
     }
-    for(const b of mapPanel.querySelectorAll("[data-trip]"))b.onclick=()=>enterTrip(b.dataset.trip);
+    for(const b of mapPanel.querySelectorAll("[data-trip]"))b.onclick=()=>{returnToTown();enterTrip(b.dataset.trip);};
     get("travel").onclick=()=>mode==="trip"?trip.routeTo("home"):enterTrip("garage");
-    get("map").addEventListener("click", () => mode==="trip"?trip.panel():togglePanel(mapPanel, get("map")));
+    get("map").addEventListener("click", () => togglePanel(mapPanel, get("map")));
     get("book").addEventListener("click", () => togglePanel(guide, get("book")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=7"),import("./zootopia-streets.js?v=6")]).then(([{festival},{streets}])=>{
+        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=8"),import("./zootopia-streets.js?v=7")]).then(([{festival},{streets}])=>{
             parade=festival(world.outside);
             parade.streets=streets(scene,parade);
             parade.route(trip?.parkedAt);
@@ -874,6 +916,7 @@ async function begin() {
         updateFieldOfView();updateCamera(1,true);updateInterface();
     }
     get("parade").onclick=async()=>{
+        returnToTown();
         if(startButton.disabled||loadingTrip)return;
         if(mode==="intro")start();
         if(mode!=="walk"||room){notice("先回到小镇再去看花车吧。");return;}
@@ -1058,11 +1101,12 @@ async function begin() {
         if(!auto)automatic(false);
         weatherIndex=index;
         get("weather").textContent=weather[index].name;
-        get("night-castle").textContent=index===2?"去城堡看烟花":"切到星夜看烟花";
+        get("night-castle").title=index===2?"去城堡看烟花":"切到星夜看烟花";
         if(index!==2)get("burst").hidden=true;
     }
     get("weather").addEventListener("click",()=>setWeather((weatherIndex+1)%weather.length));
     get("night-castle").onclick=()=>{
+        returnToTown();
         if(mode!=="walk"&&mode!=="intro"){notice("先结束乘坐再去看烟花吧。");return;}
         if(startButton.disabled)return;
         navigateToPlace("castle");
@@ -1961,9 +2005,10 @@ async function begin() {
         if (treehouse?.active) return;
         if(visit&&event.key==="Escape"){leaveVisit();return;}
         if (event.key === "Escape") {
+            if (!mapPanel.hidden) { event.preventDefault(); openPanel(null); return; }
             if(bond.current||!moments.hidden){endMoment();return;}
             if(route.goal){route.stop();updateInterface();return;}
-            if(mode==="trip"){trip.panel();return;}
+            if(mode==="trip"){togglePanel(mapPanel,get("map"));return;}
             if (mapPanel.hidden && guide.hidden) {
                 if(mode==="parade")parade.requestExit();
                 else if (overview) setPlan(false);
@@ -2636,127 +2681,6 @@ async function begin() {
         }
     }
 
-    const mapState = { scale: 1, panX: 0, panY: 0, pointers: new Map(), moved: false, lastX: 0, lastY: 0, pinch: null, facilities: true };
-    // The merged mainland spans roughly x=-116..552 and z=-151..146.
-    // Keep the whole diorama inside the 840x600 canvas at the default zoom,
-    // so the eastern camp and dinosaur island are reachable by a normal drag.
-    const mapProjection = { cx: 218, cz: 0, sx: 1.05, sz: 1.67 };
-    const mapBase = (x, z) => [420 + (x - mapProjection.cx) * mapProjection.sx, 300 + (z - mapProjection.cz) * mapProjection.sz];
-    const mapPlaces = {
-        ...places,
-        camp: { name: "森林露营谷", x: 268.57, z: -61.81 },
-        dino: { name: "远古恐龙岛", x: 465.75, z: -26.23 },
-        cove: { name: "海盗岛", x: 444.99, z: 52.09 },
-        range: { name: "野生动物园", x: 246.84, z: 44.31 },
-        frost: { name: "冰雪山谷", x: 299.41, z: 75.53 },
-        future: { name: "星际未来城", x: 410.54, z: -72.06 },
-    };
-    function mapPoint(x, z) {
-        const [u, v] = mapBase(x, z);
-        return [420 + (u - 420) * mapState.scale + mapState.panX, 300 + (v - 300) * mapState.scale + mapState.panY];
-    }
-    function drawMap() {
-        const map = get("map-art");
-        const context = map.getContext("2d");
-        const project = (x, z) => [(x - mapProjection.cx) * mapProjection.sx, (z - mapProjection.cz) * mapProjection.sz];
-        const scale = mapState.scale;
-        const names = {castle:"城堡",treehouse:"树屋",wheel:"摩天轮",carousel:"木马",dock:"码头",airfield:"飞行站",coaster:"过山车",cups:"茶杯",rocket:"飞船",pirate:"海盗船",balloon:"风车花田",jungle:"小火车",tower:"天际塔",fishing:"钓鱼",dive:"潜水",camp:"露营谷",dino:"恐龙岛",cove:"海盗岛",range:"动物园",frost:"冰雪山谷",future:"未来城"};
-        const tones = {castle:"#d85d75",treehouse:"#6a9b54",wheel:"#d8874f",carousel:"#d9a03c",dock:"#368ea4",airfield:"#6274b7",coaster:"#cf654d",cups:"#df7fa1",rocket:"#6677b7",pirate:"#5b708d",balloon:"#c77a3f",jungle:"#4d9b72",tower:"#7c68a8",fishing:"#378a9b",dive:"#277f8c",camp:"#e17b35",dino:"#228761",cove:"#c2583e",range:"#6b9b45",frost:"#6da9cf",future:"#6575b9"};
-        const drawShadow = (x,y,w,h=7,alpha="#21433842") => { context.fillStyle=alpha; context.beginPath(); context.ellipse(x+4,y+6,w,h,0,0,Math.PI*2); context.fill(); };
-        const prism = (x,y,w,h,color,roof=0) => {
-            drawShadow(x,y,w*.7,5);
-            context.fillStyle=color;
-            context.beginPath(); context.moveTo(x-w/2,y); context.lineTo(x+w/2,y); context.lineTo(x+w/2-5,y-h); context.lineTo(x-w/2-5,y-h); context.closePath(); context.fill();
-            context.fillStyle="#ffffff55";
-            context.beginPath(); context.moveTo(x-w/2-5,y-h); context.lineTo(x+w/2-5,y-h); context.lineTo(x+w/2+4,y-h-6); context.lineTo(x-w/2+4,y-h-6); context.closePath(); context.fill();
-            if(roof){ context.fillStyle=roof; context.beginPath(); context.moveTo(x-w*.62,y-h-6); context.lineTo(x,y-h-16); context.lineTo(x+w*.62,y-h-6); context.closePath(); context.fill(); }
-        };
-        const tree = (x,y,s=1) => {
-            drawShadow(x,y,8*s,3*s,"#21433835");
-            context.fillStyle="#8a5d3d"; context.fillRect(x-2*s,y-17*s,4*s,17*s);
-            context.fillStyle="#4f9560";
-            context.beginPath(); context.moveTo(x,y-52*s); context.lineTo(x-19*s,y-20*s); context.lineTo(x+19*s,y-20*s); context.closePath(); context.fill();
-            context.fillStyle="#6dae63";
-            context.beginPath(); context.moveTo(x,y-42*s); context.lineTo(x-15*s,y-13*s); context.lineTo(x+15*s,y-13*s); context.closePath(); context.fill();
-        };
-        const facility = (id,x,y) => {
-            const tone=tones[id]||"#4b7c68";
-            drawShadow(x,y,13,5);
-            if(id==="castle"){
-                prism(x,y,34,27,"#f3c58e","#d85d75");
-                for(const dx of [-12,12]){ context.fillStyle="#efb276"; context.fillRect(x+dx-5,y-43,10,43); context.fillStyle="#d85d75"; context.beginPath(); context.moveTo(x+dx-8,y-43);context.lineTo(x+dx,y-55);context.lineTo(x+dx+8,y-43);context.closePath();context.fill(); }
-            }else if(id==="treehouse"){
-                context.fillStyle="#8a5d3d";context.fillRect(x-3,y-36,6,36);context.fillStyle="#9d7048";context.fillRect(x-18,y-40,36,9);context.fillStyle="#6a9b54";context.beginPath();context.arc(x,y-50,19,0,Math.PI*2);context.fill();context.fillStyle="#9fd17d";context.beginPath();context.arc(x-8,y-57,8,0,Math.PI*2);context.fill();
-            }else if(id==="wheel"){
-                context.strokeStyle="#d8874f";context.lineWidth=5;context.beginPath();context.arc(x,y-29,24,0,Math.PI*2);context.stroke();context.strokeStyle="#efbb77";context.lineWidth=2;for(let i=0;i<8;i++){const a=i*Math.PI/4;context.beginPath();context.moveTo(x,y-29);context.lineTo(x+24*Math.cos(a),y-29+24*Math.sin(a));context.stroke();}context.fillStyle="#a56b4e";context.fillRect(x-4,y-7,8,7);
-            }else if(id==="airfield"){
-                context.fillStyle="#c9d5dc";context.fillRect(x-29,y-6,58,8);context.fillStyle="#6274b7";context.fillRect(x-8,y-38,16,32);context.fillStyle="#8ba2ca";context.beginPath();context.moveTo(x-8,y-26);context.lineTo(x-30,y-18);context.lineTo(x-30,y-13);context.lineTo(x-8,y-17);context.moveTo(x+8,y-26);context.lineTo(x+30,y-18);context.lineTo(x+30,y-13);context.lineTo(x+8,y-17);context.fill();
-            }else if(id==="dock"||id==="fishing"||id==="dive"){
-                context.fillStyle="#73c1c5";context.beginPath();context.ellipse(x,y-4,24,12,0,0,Math.PI*2);context.fill();context.strokeStyle="#d6f1d2";context.lineWidth=2;context.stroke();context.fillStyle=tone;context.fillRect(x-16,y-14,32,5);
-            }else if(id==="tower"){
-                prism(x,y,23,58,tone,"#d9b1e4");context.fillStyle="#dcecff99";for(let i=0;i<4;i++)context.fillRect(x-7,y-14-i*11,14,4);context.fillStyle="#e4b9f0";context.beginPath();context.moveTo(x,y-75);context.lineTo(x-8,y-58);context.lineTo(x+8,y-58);context.closePath();context.fill();
-            }else if(id==="balloon"){
-                context.fillStyle="#f4b177";context.beginPath();context.ellipse(x,y-36,13,18,0,0,Math.PI*2);context.fill();context.strokeStyle="#c77a3f";context.lineWidth=2;context.stroke();context.fillStyle="#8a5d3d";context.fillRect(x-7,y-15,14,8);context.strokeStyle="#8a5d3d";context.beginPath();context.moveTo(x-7,y-15);context.lineTo(x-10,y-28);context.moveTo(x+7,y-15);context.lineTo(x+10,y-28);context.stroke();
-            }else if(id==="carousel"){
-                context.fillStyle="#d9a03c";context.fillRect(x-3,y-37,6,37);context.fillStyle="#f5c86b";context.beginPath();context.moveTo(x-23,y-35);context.quadraticCurveTo(x,y-51,x+23,y-35);context.lineTo(x+17,y-30);context.quadraticCurveTo(x,y-42,x-17,y-30);context.closePath();context.fill();
-            }else if(id==="coaster"){
-                context.strokeStyle="#cf654d";context.lineWidth=4;context.beginPath();context.moveTo(x-28,y-4);context.quadraticCurveTo(x-13,y-45,x,y-12);context.quadraticCurveTo(x+13,y+13,x+29,y-34);context.stroke();context.strokeStyle="#f4d19a";context.lineWidth=2;context.stroke();
-            }else if(id==="pirate"){
-                prism(x,y,29,18,tone,"#7e4d55");context.fillStyle="#e9c07d";context.fillRect(x-2,y-40,4,22);context.fillStyle="#f3d49a";context.beginPath();context.moveTo(x+2,y-39);context.lineTo(x+18,y-31);context.lineTo(x+2,y-23);context.closePath();context.fill();
-            }else if(id==="jungle"){
-                context.strokeStyle="#4d9b72";context.lineWidth=5;context.beginPath();context.moveTo(x-28,y-5);context.lineTo(x-10,y-29);context.lineTo(x+9,y-10);context.lineTo(x+28,y-39);context.stroke();context.fillStyle="#e7b768";context.beginPath();context.arc(x+4,y-14,7,0,Math.PI*2);context.fill();
-            }else if(id==="rocket"){
-                context.fillStyle="#6677b7";context.beginPath();context.moveTo(x,y-54);context.quadraticCurveTo(x+14,y-38,x+10,y-12);context.lineTo(x-10,y-12);context.quadraticCurveTo(x-14,y-38,x,y-54);context.closePath();context.fill();context.fillStyle="#f5c86b";context.beginPath();context.moveTo(x-7,y-10);context.lineTo(x,y+7);context.lineTo(x+7,y-10);context.closePath();context.fill();
-            }else if(id==="cups"){
-                prism(x,y,28,16,"#df7fa1","#f6c0ce");for(const dx of [-9,0,9]){context.fillStyle="#fff0d8";context.beginPath();context.arc(x+dx,y-20,5,0,Math.PI*2);context.fill();}
-            }else prism(x,y,25,19,tone,"#f4d19a");
-            context.fillStyle="#fff8e9e8";context.font=`bold ${scale>1.5?12:10}px sans-serif`;context.textAlign="center";context.textBaseline="middle";
-            const label=names[id]||id,width=Math.max(38,context.measureText(label).width+14);context.fillRect(x-width/2,y-71,width,18);context.fillStyle="#244638";context.fillText(label,x,y-62);
-        };
-        context.clearRect(0,0,map.width,map.height);
-        context.save();
-        context.translate(420+mapState.panX,300+mapState.panY); context.scale(scale,scale);
-        const backdrop=context.createLinearGradient(-420,-300,420,300);backdrop.addColorStop(0,"#dff2cf");backdrop.addColorStop(.52,"#bfe3b0");backdrop.addColorStop(1,"#9ecb9f");context.fillStyle=backdrop;context.fillRect(-420,-300,840,600);
-        // A warm miniature-island base gives the map a diorama feel.
-        context.fillStyle="#a8d391";context.strokeStyle="#f2dfb3";context.lineWidth=8;context.beginPath();
-        coast.forEach(([x,z],i)=>{const [px,py]=project(x,z);if(i)context.lineTo(px,py);else context.moveTo(px,py);});
-        context.closePath();context.fill();context.stroke();
-        const [lx,ly]=project(lake.x,lake.z);context.fillStyle="#6fbcc2";context.beginPath();context.ellipse(lx,ly,lake.rx*mapProjection.sx,lake.rz*mapProjection.sz,0,0,Math.PI*2);context.fill();context.strokeStyle="#c7ead2";context.lineWidth=4;context.stroke();
-        // Roads are raised ribbons with a dashed center, like a tiny park model.
-        context.lineCap="round";context.lineJoin="round";
-        for(const path of world.paths){context.beginPath();for(const [i,[x,z]] of path.entries())i?context.lineTo(...project(x,z)):context.moveTo(...project(x,z));context.strokeStyle="#6d6a57";context.lineWidth=17;context.stroke();context.strokeStyle="#f7e7c3";context.lineWidth=11;context.stroke();context.strokeStyle="#d1b783";context.lineWidth=1.5;context.setLineDash([7,8]);context.stroke();context.setLineDash([]);}
-        // The merged island's ring road connects every outer district.
-        context.beginPath();
-        for(let i=0;i<=160;i++){const a=i*Math.PI*2/160,x=350-122*Math.cos(a),z=-83*Math.sin(a),[px,py]=project(x,z);i?context.lineTo(px,py):context.moveTo(px,py);}
-        context.strokeStyle="#6d6a57";context.lineWidth=13;context.stroke();context.strokeStyle="#f7e7c3";context.lineWidth=8;context.stroke();context.strokeStyle="#d1b783";context.lineWidth=1.4;context.setLineDash([6,7]);context.stroke();context.setLineDash([]);
-        const treeGroups=[[-19,-12,11],[-14,-14,9],[18,-8,10],[-19,11,12],[-10,11,9],[28,29,12],[14,27,9],[36,11,8],[17,28,10]];
-        for(const [gx,gz,count] of treeGroups)for(let i=0;i<count;i++){const ang=i*2.399+gx*.1,r=1.1+(i%4)*.55,[x,y]=project(gx+Math.cos(ang)*r,gz+Math.sin(ang)*r);tree(x,y,.72+(i%3)*.12);}
-        if(mapState.facilities)for(const [id,place] of Object.entries(mapPlaces)){const [x,y]=project(place.x,place.z);facility(id,x,y);}
-        const actor=shoreReturn?.position??(room?places[room]:player.getWorldPosition(anchor));const [px,py]=project(actor.x,actor.z);context.fillStyle="#fff7df";context.strokeStyle="#244638";context.lineWidth=2.5;context.beginPath();context.moveTo(px,py-23);context.lineTo(px+11,py+7);context.lineTo(px,py+2);context.lineTo(px-11,py+7);context.closePath();context.fill();context.stroke();context.fillStyle="#d85d75";context.beginPath();context.arc(px,py-3,4,0,Math.PI*2);context.fill();
-        context.fillStyle="#244638";context.font="bold 18px sans-serif";context.textAlign="left";context.textBaseline="top";context.fillText("风铃小镇",-386,-278);context.font="11px sans-serif";context.fillStyle="#527464";context.fillText("微缩景观地图 · 点击设施前往",-386,-256);
-        context.restore();
-        const scaleLabel=get("map-scale");if(scaleLabel)scaleLabel.textContent=Math.round(scale*100)+"%";
-    }
-    function setMapScale(next, anchorX = 420, anchorY = 300) {
-        const beforeX = (anchorX - 420 - mapState.panX) / mapState.scale;
-        const beforeY = (anchorY - 300 - mapState.panY) / mapState.scale;
-        mapState.scale = T.MathUtils.clamp(next, .82, 3.2);
-        mapState.panX = anchorX - 420 - beforeX * mapState.scale;
-        mapState.panY = anchorY - 300 - beforeY * mapState.scale;
-        drawMap();
-    }
-    function resetMapView() { mapState.scale = 1; mapState.panX = mapState.panY = 0; drawMap(); }
-    const mapCanvas = get("map-art");
-    mapCanvas.addEventListener("wheel", event => { event.preventDefault(); const r = mapCanvas.getBoundingClientRect(); setMapScale(mapState.scale * (event.deltaY < 0 ? 1.14 : .88), (event.clientX - r.left) * mapCanvas.width / r.width, (event.clientY - r.top) * mapCanvas.height / r.height); }, { passive: false });
-    mapCanvas.addEventListener("pointerdown", event => { mapCanvas.setPointerCapture(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); mapState.moved = false; mapState.lastX = event.clientX; mapState.lastY = event.clientY; mapCanvas.classList.add("is-dragging"); });
-    mapCanvas.addEventListener("pointermove", event => { if (!mapState.pointers.has(event.pointerId)) return; const previous = mapState.pointers.get(event.pointerId); mapState.pointers.set(event.pointerId, [event.clientX, event.clientY]); const dx = event.clientX - previous[0], dy = event.clientY - previous[1]; if (Math.abs(dx) + Math.abs(dy) > 1) mapState.moved = true; if (mapState.pointers.size === 1) { mapState.panX += dx * mapCanvas.width / mapCanvas.clientWidth; mapState.panY += dy * mapCanvas.height / mapCanvas.clientHeight; drawMap(); } else if (mapState.pointers.size === 2) { const points = [...mapState.pointers.values()]; const distance = Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]); if (!mapState.pinch) mapState.pinch = { distance, scale: mapState.scale }; else setMapScale(mapState.pinch.scale * distance / mapState.pinch.distance); } });
-    function finishMapPointer(event) { const wasMoved = mapState.moved; mapState.pointers.delete(event.pointerId); if (!mapState.pointers.size) { mapState.pinch = null; mapCanvas.classList.remove("is-dragging"); } if (wasMoved) return; const r = mapCanvas.getBoundingClientRect(); const px = (event.clientX - r.left) * mapCanvas.width / r.width, py = (event.clientY - r.top) * mapCanvas.height / r.height; const worldX = ((px - 420 - mapState.panX) / mapState.scale) / mapProjection.sx + mapProjection.cx, worldZ = ((py - 300 - mapState.panY) / mapState.scale) / mapProjection.sz + mapProjection.cz; let nearest = null, distance = 5.8; for (const [id, place] of Object.entries(mapPlaces)) { const d = Math.hypot(worldX - place.x, worldZ - place.z); if (d < distance) { nearest = id; distance = d; } } if (nearest) ["camp","dino","cove","range","frost","future"].includes(nearest) ? enterTrip(nearest) : navigateToPlace(nearest); }
-    mapCanvas.addEventListener("pointerup", finishMapPointer); mapCanvas.addEventListener("pointercancel", finishMapPointer);
-    get("map-plus").onclick = () => setMapScale(mapState.scale * 1.25);
-    get("map-minus").onclick = () => setMapScale(mapState.scale * .8);
-    get("map-home").onclick = resetMapView;
-    get("map-layer").onclick = event => { mapState.facilities = !mapState.facilities; event.currentTarget.setAttribute("aria-pressed", String(mapState.facilities)); event.currentTarget.textContent = mapState.facilities ? "设施" : "自然"; drawMap(); };
-
     function updateFieldOfView() {
         const portrait = camera.aspect < .85;
         const rideView = passenger && ["park", "wheel", "flight", "carousel"].includes(mode);
@@ -2978,42 +2902,40 @@ async function begin() {
         }
         avenue?.userData.lamps?.(sky.night,elapsed,mode==="trip"?trip.position:player.position);
         if(mode==="trip") {
-            if(!trip.paused) {
-                trip.tick(Math.min(trip.auto ? .85 : .36,frameTime),horizontal,forward,cameraYaw,tilt,zoom,weatherIndex);
-                if(messageUntil && activeTime>messageUntil)get("status").hidden=true;
-                park.classList.toggle("in-adventure",mode==="trip"&&!!trip.rideScene);
-                if(mode==="trip"&&trip.rideScene){
-                    get("status").hidden=true;
-                    renderer.render(trip.rideScene,camera);
-                    frameRequested=requestAnimationFrame(frame);
-                    return;
-                }
-                if(mode==="trip"){
-                    const p=trip.position;
-                    world.outside.visible=!trip.onRiver&&p.x<195;
-                    if(world.outside.visible){
-                        world.park.setRange(camera.position,level>=2?45:88);
-                        if(trip.phase==="foot")cutDepth.value=camera.position.distanceTo(p)-.6;
-                    }
-                    scene.fog.density=level>=4?.034:level>=2?.024:.016;
-                    seasonEffects.update(camera,elapsed,sky.night,!trip.onRiver&&p.x<112,renderer.getPixelRatio());
-                    const light=preset();
-                    sky.update(light,.19,elapsed,true,renderer.getPixelRatio());
-                    fireworks.update(weatherIndex===2&&sky.night>.65,world.outside.visible&&!trip.onRiver,frameTime,camera.aspect<.85);
-                    sky.centerOn(camera);
-                    scene.background.copy(sky.horizon);
-                    scene.fog.color.copy(sky.horizon);
-                    fill.intensity=light.ambient;sun.intensity=light.sun;
-                    world.water.uniforms.time.value=elapsed;
-                    animals(Math.min(.2,frameTime),p);
-                }else{
-                    // A town stop can disembark during trip.tick. Reapply the
-                    // walking visibility ranges before that very first draw.
-                    cullOutside();
-                    trip.outside(true,player.position,sky.night>.48);
-                }
-                renderTown();
+            trip.tick(Math.min(trip.auto ? .85 : .36,frameTime),horizontal,forward,cameraYaw,tilt,zoom,weatherIndex);
+            if(messageUntil && activeTime>messageUntil)get("status").hidden=true;
+            park.classList.toggle("in-adventure",mode==="trip"&&!!trip.rideScene);
+            if(mode==="trip"&&trip.rideScene){
+                get("status").hidden=true;
+                renderer.render(trip.rideScene,camera);
+                frameRequested=requestAnimationFrame(frame);
+                return;
             }
+            if(mode==="trip"){
+                const p=trip.position;
+                world.outside.visible=!trip.onRiver&&p.x<195;
+                if(world.outside.visible){
+                    world.park.setRange(camera.position,level>=2?45:88);
+                    if(trip.phase==="foot")cutDepth.value=camera.position.distanceTo(p)-.6;
+                }
+                scene.fog.density=level>=4?.034:level>=2?.024:.016;
+                seasonEffects.update(camera,elapsed,sky.night,!trip.onRiver&&p.x<112,renderer.getPixelRatio());
+                const light=preset();
+                sky.update(light,.19,elapsed,true,renderer.getPixelRatio());
+                fireworks.update(weatherIndex===2&&sky.night>.65,world.outside.visible&&!trip.onRiver,frameTime,camera.aspect<.85);
+                sky.centerOn(camera);
+                scene.background.copy(sky.horizon);
+                scene.fog.color.copy(sky.horizon);
+                fill.intensity=light.ambient;sun.intensity=light.sun;
+                world.water.uniforms.time.value=elapsed;
+                animals(Math.min(.2,frameTime),p);
+            }else{
+                // A town stop can disembark during trip.tick. Reapply the
+                // walking visibility ranges before that very first draw.
+                cullOutside();
+                trip.outside(true,player.position,sky.night>.48);
+            }
+            renderTown();
             frameRequested=requestAnimationFrame(frame);
             return;
         }

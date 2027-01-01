@@ -5,19 +5,27 @@ const trip = readFileSync(new URL("../js/zootopia-trip.js", import.meta.url), "u
 const html = readFileSync(new URL("../zootopia.html", import.meta.url), "utf8");
 const css = readFileSync(new URL("../css/zootopia.css", import.meta.url), "utf8");
 
-assert.match(html, /css\/zootopia\.css\?v=21/);
-assert.match(html, /js\/zootopia\.js\?v=94/);
+assert.match(html, /css\/zootopia\.css\?v=22/);
+const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+const main = readFileSync(new URL("../js/zootopia.js", import.meta.url), "utf8");
+const version = html.match(/js\/zootopia\.js\?v=\d+/)?.[0];
+assert.ok(version && worker.includes(version), "page and offline shell must agree");
+for(const name of ["drive","sports","streets"]) {
+    const ref = trip.match(new RegExp("zootopia-"+name+"\\.js\\?v=\\d+"))?.[0];
+    assert.ok(ref, name+" needs a versioned reference");
+    assert.ok(worker.includes(ref));
+    if(name==="streets")assert.ok(main.includes(ref));
+}
 assert.doesNotMatch(html, /data-to="garage"/);
 assert.match(css, /#trip-wheelhouse[^}]*display:none!important/);
-assert.match(css, /#trip-swap[^}]*display:none!important/);
+assert.doesNotMatch(css, /#trip-swap[^}]*display:none!important/);
 assert.match(trip, /get\("wheelhouse"\)\.hidden=true/);
 assert.match(trip, /点击目的地自动行驶　·　到达后全家下车/);
-assert.match(trip, /const fresh=automaticFallback\(p,bays\[target\]\)/);
 assert.doesNotMatch(trip, /notice\("前方有障碍/);
-assert.match(trip, /function routeClear\(x,z,r=rv\?3\.04:2\.74\)/);
-assert.match(trip, /function automaticFallback\(start,end\)/);
 assert.match(trip, /get\("go"\)\.hidden=true/);
 assert.match(trip, /get\("look"\)\.hidden=true/);
 assert.doesNotMatch(trip, /这里没有通往目的地的宽路/);
 assert.doesNotMatch(trip, /路线调整中/);
-console.log("Automatic family driving UI and obstacle recovery passed.");
+assert.doesNotMatch(trip,/换房车|家庭房车/);
+assert.match(trip,/get\("look"\)\.hidden=!rafting/);
+console.log("Automatic driving UI and cache versions passed.");

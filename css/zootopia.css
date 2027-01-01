@@ -131,7 +131,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo-family-copy strong { font-size: 13px; }
 .zoo-family-copy small { font-size: 11px; opacity: .78; }
 .zoo #zoo-season { background: #d7f3aa; transition: background-color .25s; }
-#zoo-map-panel { width: min(760px, calc(100% - 32px)); max-height: calc(100% - 112px); }
 .zoo-panel {
     position: absolute;
     z-index: 7;
@@ -149,14 +148,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 }
 .zoo-panel h2 { margin: 0 38px 12px 0; font-size: 24px; }
 .zoo .zoo-dismiss { position: absolute; top: 12px; right: 12px; font-size: 18px; padding: 5px 9px; }
-#zoo-map-art { display: block; width: 100%; height: auto; min-height: 0; aspect-ratio: 1.4; border-radius: 12px; background: #dcefc7; box-shadow: inset 0 0 0 1px #c7d9b6, 0 5px 16px #36574822; touch-action: none; cursor: grab; }
-#zoo-map-art.is-dragging { cursor: grabbing; }
-.zoo-map-tools { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-.zoo-map-tools button { min-width: 34px; min-height: 32px; padding: 4px 9px; border-radius: 10px; font-weight: 700; }
-.zoo-map-tools button:first-child, .zoo-map-tools button:nth-child(3) { font-size: 20px; line-height: 1; padding-inline: 8px; }
-.zoo-map-tools button:nth-child(4) { margin-left: auto; }
-.zoo-map-tools button[aria-pressed="false"] { opacity: .56; }
-#zoo-map-scale { min-width: 42px; text-align: center; color: #527464; font-size: 12px; font-variant-numeric: tabular-nums; }
 .zoo-route-note { margin: 9px 2px 0; color: #567064; font-size: 12px; line-height: 1.45; }
 .zoo-stamps { list-style: none; padding: 0; margin: 0; font-size: 14px; }
 .zoo-stamps li { padding: 10px 0; border-bottom: 1px solid #ded5bc; }
@@ -250,9 +241,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
         max-height: calc(100% - 65px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
         padding: 12px;
     }
-    #zoo-map-panel { width: calc(100% - 24px); max-height: calc(100% - 138px); }
-    #zoo-map-title { margin: 0 38px 10px 0; font-size: 20px; }
-    #zoo-map-art { max-height: calc(100dvh - 132px); object-fit: contain; }
     .zoo .zoo-dismiss { top: 4px; right: 6px; }
 }
 
@@ -361,27 +349,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 .zoo.on-trip :is(.zoo-actions,.zoo-family,.zoo-shore,#zoo-book,#zoo-season,h1) { display:none!important }
 .zoo.on-trip .zoo-status { top:25%; }
 .zoo.on-trip #zoo-place { margin-top:5px }
-#zoo-travel,.trip-links button,.zoo #trip-go,.zoo #trip-leave { background:#19584c; color:#fff7dd }
+#zoo-travel,.zoo #trip-go { background:#19584c; color:#fff7dd }
 .zoo #trip-go {background:#a94725; min-width:94px}
 #trip-pack { position:absolute;left:16px;top:82px;background:#123d36d9;color:#fff6dc;font-weight:bold;font-size:12px;border-radius:18px;padding:7px 12px;pointer-events:none }
 #trip-controls { position:absolute; bottom:max(34px,calc(env(safe-area-inset-bottom) + 21px));left:0;right:0;pointer-events:none }
-#trip-controls>div,.trip-links {display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+#trip-controls>div {display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 #trip-controls button,#trip-pins button {pointer-events:auto;box-shadow:0 3px 8px #162d363d;touch-action:manipulation}
 #trip-dest button.on {background:#ffbe55}
 #trip-pins button {position:absolute;transform:translate(-50%,-50%);font-size:12px;background:#195442eb;color:#fff7da;padding:7px 11px}
-#trip-panel { z-index:12;color:#16463a;top:50%;transform:translateY(-50%);max-height:92%;background:#fff8e6;overflow:auto;touch-action:pan-y }
-#trip-panel svg {display:block;width:100%;margin:10px auto}
-#trip-panel strong {display:block;margin-top:10px;font-size:13px}
-#trip-panel button,.trip-links button {font-size:12px;padding:8px 12px;min-height:34px}
-.zoo .trip-links button {background:#23695b;color:#fff9e9}
-#trip-panel .trip-links {justify-content:start}
-.trip-x {position:absolute;top:12px;right:12px}
-#trip-leave,#trip-backtown {margin-top:10px;flex:1}
-#trip-bag {font-size:12px}
-#zoo-map-panel .trip-links {margin:0 0 10px}
 @media(max-height:510px),(max-width:720px){
     #trip-pack { top:88px;left:10px;font-size:10px;padding:5px 8px }
-    #trip-panel {display:block;padding:14px;width:min(400px,95vw);right:2.5vw}
     #trip-controls button {font-size:12px;padding:9px 11px}
     .zoo.on-trip .zoo-status {top:28%;font-size:11px;max-width:80vw}
     #trip-pins button {font-size:11px;padding:6px 8px}
@@ -394,8 +371,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 @media(max-height:510px){
     .zoo.on-trip #trip-pack{top:64px}
     .zoo.on-trip .zoo-status{top:24%}
-    #trip-panel h2{display:block}
-    #zoo-map-panel .trip-links{grid-column:1/-1}
 }
 
 /* Keep the same companion controls while the camera moves to the balcony. */
@@ -428,18 +403,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 }
 @media(max-width:375px){.pet-titlebar{left:10px;transform:none}.pet-titlebar strong{font-size:15px}}
 #trip-solar{pointer-events:auto;align-self:center;background:#313565;color:white;padding:10px;border-radius:20px;text-decoration:none;font-size:13px;font-weight:bold}
-#zoo-map-panel{touch-action:pan-y}
-#zoo-map-panel .trip-links{justify-content:start}
-.zoo #shows button,.zoo #zoo-burst{background:#614184;color:#fff2ca;flex:1}
 .zoo #zoo-burst{flex:initial}
-.zoo #quick-trails button{background:#ffebc1;color:#613e20}
 .zoo.on-float :is(#zoo-map,#zoo-book,#zoo-family){display:none!important}
 .zoo.on-float #zoo-action{background:#933d58}
 .zoo.in-adventure #zoo-weather{display:none!important}
-#zoo-map-panel :is(#trip-routes,#quick-trails)::before{width:100%;font-size:12px;font-weight:bold;padding:3px 0}
-#trip-routes::before{content:"全家自驾"}
-#quick-trails::before{content:"直接游玩"}
-#zoo-map-panel .trip-links button{flex:auto;min-height:35px;padding-inline:9px}
 @media(max-width:580px){
     .zoo.in-adventure #zoo-place{max-width:46vw;white-space:normal;font-size:11px}
 }
@@ -450,7 +417,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
     min-height:38px;
     margin-right:46px;
 }
-#zoo-map-title{font-size:20px}
 
 /* Keep the active ride and alternate choice in the thumb zone. */
 .zoo :is(#zoo-next,#trip-next) {background:#ffe2a0;color:#59340f;min-height:42px}
@@ -490,7 +456,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 #zoo-visit #zoo-visit-exit{background:#84482a}
 #zoo-visit-tip{margin:3px 0;padding:6px 13px;border-radius:18px;background:#1a433ade;font-size:13px;text-align:center;max-width:95vw}
 #zoo-visit-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:auto}
-#trip-wheelhouse,#trip-wheelhouse[hidden],#trip-swap,#trip-awning,#trip-horn,#trip-lamps,#trip-stop,#trip-cycle,#zoo-visit[hidden]{display:none!important}
+#trip-wheelhouse,#trip-wheelhouse[hidden],#trip-awning,#trip-horn,#trip-lamps,#trip-stop,#trip-cycle,#zoo-visit[hidden]{display:none!important}
 #trip-wheelhouse button{background:#fcf1ce;color:#214a41}
 #trip-wheelhouse #trip-stop{background:#a43e26;color:white}
 @media(pointer:coarse),(max-width:600px){
@@ -502,3 +468,70 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 
 /* 游园手册从界面移除，保留内部印章状态以兼容旧存档。 */
 #zoo-book,#zoo-guide{display:none!important}
+
+#trip-swap:not([hidden]){background:#ffe5a3;color:#3e3521;border-color:#fff3cb}
+
+/* The same regional directory opens from the overview, on foot and on a trip. */
+#zoo-map-panel {
+    position:fixed; inset:0; margin:auto; padding:0; overflow:hidden;
+    width:min(790px, 96vw); max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    height:min(640px, 90vh); height:min(640px, 92dvh);
+    max-height:calc(100% - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border:1px solid #f8ebc9; border-radius:22px; background:#fff8e8;
+    display:flex; flex-direction:column; box-shadow:0 14px 54px #132e255c;
+    font-family:"Nunito","Microsoft YaHei",sans-serif;
+}
+#zoo-map-panel::backdrop {background:#0a29276e}
+#zoo-map-panel header,#zoo-map-panel footer,#zoo-map-panel h3 {
+    display:flex; align-items:center; gap:8px; flex:none;
+}
+#zoo-map-panel header {padding:10px 16px 6px}
+#zoo-map-panel h2 {margin:0 auto 0 0; font-size:20px; letter-spacing:.03em}
+#zoo-map-panel button {touch-action:manipulation; border:0; font-size:14px; line-height:1.25}
+#zoo-map-panel button:focus-visible {outline:3px solid #eaa638; outline-offset:-2px}
+#zoo-map-panel .zoo-dismiss {position:static; padding:0; width:40px; height:40px; background:#f2e6c8; font-size:24px}
+#zoo-return {background:transparent; padding:6px; color:#27695b}
+#zoo-map-panel nav {
+    display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px;
+    margin:0 14px 4px; border-radius:15px; background:#f0e7cf;
+}
+#zoo-map-panel nav button {min-height:40px; background:transparent; border-radius:12px; padding:5px}
+#zoo-map-panel nav button[aria-pressed=true] {background:#205649; color:#fff8dc; box-shadow:0 2px 4px #14342c26}
+#zoo-map-panel .map-scroll {flex:auto; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; padding:6px 16px 18px; scrollbar-color:#d2c8a9 transparent}
+#zoo-map-panel section {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 22px}
+#zoo-map-panel section:not(#zoo-town)>div:first-child {grid-column:1/-1}
+#zoo-map-panel h3 {margin:0 0 6px; font-size:16px; min-height:32px}
+#zoo-map-panel h3:before {content:""; width:5px; height:15px; border-radius:4px; background:#d68c45}
+#zoo-map-panel section>div:nth-child(2n) h3:before {background:#548b75}
+#zoo-map-panel section>div:nth-child(3n) h3:before {background:#5f94af}
+#zoo-map-panel .map-links {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px}
+#zoo-map-panel .map-links button {
+    min-height:44px; background:#fffef7; color:#21483b; border:1px solid #e5dabc;
+    border-radius:12px; padding:6px 3px; box-shadow:0 2px #725d2510;
+}
+#zoo-map-panel .map-links button:is(:hover,:active) {background:#ffecb9; border-color:#e6b968}
+#zoo-map-panel h3 button,#zoo-map-panel footer button {background:#d9eddf; border-radius:12px; font-size:13px; min-height:38px; padding:6px 11px}
+#zoo-map-panel h3 button {margin-left:auto}
+#zoo-map-panel footer {padding:8px 15px; border-top:1px solid #e7dcbf; color:#5a705f; font-size:13px}
+#zoo-map-panel footer span {margin-right:auto}
+#zoo-map-panel footer button {min-height:40px}
+@media(max-width:690px){
+    #zoo-map-panel section {grid-template-columns:1fr}
+    #zoo-map-panel .map-scroll {padding-inline:12px}
+    #zoo-map-panel header {padding-inline:12px}
+    #zoo-map-panel nav {margin-inline:10px}
+}
+@media(max-height:480px){
+    #zoo-map-panel {height:96dvh; border-radius:16px}
+    #zoo-map-panel header {padding:2px 12px}
+    #zoo-map-panel h2 {font-size:17px}
+    #zoo-map-panel nav {margin-bottom:0; padding:2px}
+    #zoo-map-panel nav button {min-height:35px}
+    #zoo-map-panel footer {padding:3px 12px}
+    #zoo-map-panel footer button {min-height:34px}
+}
+@media(max-width:370px){
+    #zoo-map-panel .map-links button {font-size:13px}
+    #zoo-map-panel footer {font-size:12px; gap:4px; padding-inline:9px}
+    #zoo-map-panel h2 {font-size:17px}
+}

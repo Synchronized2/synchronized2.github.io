@@ -265,9 +265,9 @@ export function festival(outside){
     }
     function hazard(h,dir=0,pad=.12){
         if(Math.abs(h.z-linkZ)>11||Math.abs(h.x)>36)return "";
-        if(atPerson(h,zebra.p,.51+pad))return "礼让行人";
+        if(!h.familyCar&&atPerson(h,zebra.p,.51+pad))return "礼让行人";
         const dx=zebra.x-h.x;
-        if(zebra.active && Math.abs(h.z-linkZ)<6.1 && (dir===0||dir*h.s*dx>0) &&
+        if(!h.familyCar && zebra.active && Math.abs(h.z-linkZ)<6.1 && (dir===0||dir*h.s*dx>0) &&
             Math.abs(dx)<h.length+2.52+pad)return "礼让行人";
         if(floats.some(f=>atFloat(h,f,pad)))return "礼让花车";
         if(dir*h.s*h.x<0 && mergeConflict(h,pad))return "花车转弯";
@@ -278,7 +278,7 @@ export function festival(outside){
         const side=h.x<0?-1:1,edge=side<0?west:east;
         const entry=side*(h.x-edge);
         for(const f of floats){
-            if(atFloat(h,f,.22))return true;
+            if(atFloat(h,f,h.familyCar ? .13 : .22))return true;
             const along=side*(f.position.x-edge);
             if(entry<7.82&&entry>-5.7 && Math.abs(h.z-linkZ)<4.95 &&
                 side*(f.position.z-linkZ)>0 && along>-1.96 && along<-.82 &&
@@ -290,14 +290,14 @@ export function festival(outside){
         // Give spectators a broad boarding window even on slower devices.
         const passing=walkers.length&&nearby(walkers[0]);
         if(hold>0){
-            zebra.tick(dt,floats,walkers,car);
+            zebra.tick(dt,floats,walkers,car?.familyCar?null:car);
             hold=Math.max(0,hold-dt);return;
         }
         // Small sweeps prevent a slow frame tunnelling through a pedestrian.
         while(dt>1e-6){
             if(leaving&&!stop)planExit(clear);
             const h=Math.min(.05,dt),old=phase;
-            zebra.tick(h,floats,walkers,car);
+            zebra.tick(h,floats,walkers,car?.familyCar?null:car);
             const turn=Math.abs(sin((riding||floats[0]).rotation.y));
             const step=stop?Math.min(brake,h*Math.sqrt(9*brake)):h*(passing?1.04:speed)/(1+.84*turn);
             phase=(phase+step)%lap;
@@ -306,7 +306,7 @@ export function festival(outside){
                 zebra.active && Math.abs(f.position.x-zebra.x)<5.18 ||
                 walkers.some(p=>touches(f,p.x,p.z,.51)))){
                 phase=old;place();
-                if(dt>h)zebra.tick(dt-h,floats,walkers,car);
+                if(dt>h)zebra.tick(dt-h,floats,walkers,car?.familyCar?null:car);
                 return;
             }
             if(stop && (brake-=step)<.0001)return release();

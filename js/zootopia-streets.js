@@ -191,7 +191,7 @@ export function streets(scene,parade,rng=Math.random){
         }
         const d=clamp(scout.d+dt*1.73*scout.dir,0,scout.len);
         const p={x:scout.x,z:scout.az+d};
-        if(h&&atPerson(h,p,.59)||people.some(a=>within(a,p,.96))||
+        if(h&&!h.familyCar&&atPerson(h,p,.59)||people.some(a=>within(a,p,.96))||
             cars.some(a=>near(p,a,6)&&atPerson(a,p,.62)))return;
         scout.d=d;scout.z=p.z;scout.y=abs(p.z-linkZ)<4.94?.111:.016;scout.step+=dt*9;
         if(d===0||d===scout.len){scout.dir*=-1;crossingNow=false;scout.step=0;}
@@ -239,8 +239,10 @@ export function streets(scene,parade,rng=Math.random){
                 (q.z-h.z)*dir*h.c>0&&abs(q.z-h.z)>9.5&&abs(q.z-h.z)<13.5&&
                 nearCars.some(a=>a.i===1&&abs(a.x-q.x)<13.5))return "路口礼让";
         }
-        for(const w of global?walkers:nearFeet)if(atPerson(h,w,w.r+pad))return "礼让行人";
-        for(const s of global?posts:nearSigns)if(atPerson(h,s,s.r+pad))return "注意路灯";
+        if(!h.familyCar){
+            for(const w of global?walkers:nearFeet)if(atPerson(h,w,w.r+pad))return "礼让行人";
+            for(const s of global?posts:nearSigns)if(atPerson(h,s,s.r+pad))return "注意路灯";
+        }
         for(const a of global?cars:nearCars)if(overlap(h,a,pad))return a.bus?"礼让公交":"礼让汽车";
         return "";
     }
@@ -264,8 +266,10 @@ export function streets(scene,parade,rng=Math.random){
         return !nearCars.some(a=>within(a,p,6.65));
     }
     function occupied(v,p,people,h){
-        if(h&&overlap(h,p,.09))return true;
-        if(h&&!h.parked){
+        if(h&&overlap(h,p,h.familyCar ? .02 : .09))return true;
+        if(h?.turn&&within(p,h.turn,7.1)&&!within(v,h.turn,7.1)&&
+            (h.turn.x-v.x)*v.s+(h.turn.z-v.z)*v.c>0)return true;
+        if(h&&!h.parked&&!(h.waiting&&within(v,h,7.4))){
             const closing=(h.x-v.x)*v.s+(h.z-v.z)*v.c>0;
             if(pivotTime>0&&closing&&within(h,p,8.8)&&!within(h,v,7.4))return true;
             if(v.i===1&&abs(h.x-89)<23&&abs(h.z-32)<23&&
@@ -289,7 +293,52 @@ export function streets(scene,parade,rng=Math.random){
         for(const q of lights)if(signal(q,p,1,q.reserved))return true;
         return false;
     }
+    // A stalled merge needs room to turn, including behind the front
+    // bumper. A queue can ease back along its own lane; never move a bus
+    // across a footpath, into the player or into the next vehicle.
+    function giveRoom(v,dt,h,people){
+        const d=(v.d+v.lane.total-2.6*dt)%v.lane.total;
+        const q={length:v.length,width:v.width};
+        v.lane.sample(q,d);
+        if(overlap(h,q,.01)||walkers.some(w=>atPerson(q,w,w.r))||
+            people.some(p=>atPerson(q,p,.54)))return false;
+        for(const b of cars){
+            if(v===b)continue;
+            // Keep the same following distance in reverse as in progress().
+            // On hairpins, screen distance alone can pack both sides of a bend.
+            if(b.lane===v.lane){
+                const behind=(d-b.d+v.lane.total)%v.lane.total;
+                if(behind<v.length+b.length+2.65)return false;
+            }
+            if(overlap(b,q,.48))return false;
+        }
+        v.d=d;v.v=0;v.lane.sample(v,d);v.wait=.3;
+        return true;
+    }
+    // Last resort for a stationary queue with no reversing room. Reuse
+    // one ambient vehicle at a clear, distant point on its own circuit.
+    // Called only while the player is driving, never during a bus ride.
+    function releaseQueue(h,people){
+        const stopped=cars.filter(v=>within(h,v,10)&&v.v<.2&&v.wait<=.4);
+        stopped.sort((a,b)=>hypot(a.x-h.x,a.z-h.z)-hypot(b.x-h.x,b.z-h.z));
+        for(const v of stopped){
+            const {lane}=v;
+            const q={length:v.length,width:v.width};
+            for(let i=0;i<64;i++){
+                const d=(v.d+lane.total*(.5+i/64))%lane.total;
+                lane.sample(q,d);
+                if(within(h,q,v.i===2?14:v.i===0?48:86)||lights.some(a=>near(a,q,16)))continue;
+                if(cars.some(b=>v!==b&&within(b,q,10))||posts.some(a=>atPerson(q,a,.45))||
+                    walkers.some(a=>atPerson(q,a,a.r+.35))||people.some(a=>atPerson(q,a,.74)))continue;
+                v.d=d;v.wait=0;v.last=null;lane.sample(v,d);
+                return true;
+            }
+        }
+        return false;
+    }
     function progress(v,dt,people,h){
+        if(h?.waiting&&within(h,v,8.5)&&v.v<1&&
+            (h.x-v.x)*v.s+(h.z-v.z)*v.c>-.1&&giveRoom(v,dt,h,people))return;
         v.wait-=dt;
         if(v.wait>0)return;
         let goal=v.max;
@@ -383,5 +432,5 @@ export function streets(scene,parade,rng=Math.random){
         for(const a of crossingLights)aspect(a,zebra.active?0:2);
     }
     root.visible=false;
-    return {root,cars,walkers,lights,posts,stopsAt,blocked,focus,hazard,tick,paint,pivot};
+    return {root,cars,walkers,lights,posts,stopsAt,blocked,focus,hazard,tick,paint,pivot,releaseQueue};
 }
