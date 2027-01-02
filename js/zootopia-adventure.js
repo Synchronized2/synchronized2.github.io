@@ -1259,6 +1259,13 @@ function buggy(parent, i, round) {
     return g;
 }
 function motors(round) {
+    const raceModes = {
+        easy: { name: "轻松", ai: 0.86, player: 1.08, laps: 1, bump: 0.78 },
+        normal: { name: "标准", ai: 1, player: 1, laps: 2, bump: 0.93 },
+        hard: { name: "挑战", ai: 1.16, player: 1.03, laps: 3, bump: 1.08 },
+    };
+    let difficulty = "normal";
+    const raceMode = () => raceModes[difficulty] || raceModes.normal;
     const s = stage(0xa0d7ef, 0.013),
         { land } = s;
     const riders = colors.map((_, i) => ({ g: buggy(s.scene, i, round), v: vec(), speed: 0, i }));
@@ -1300,8 +1307,9 @@ function motors(round) {
         a.g.position.addScaledVector(n, (space - d) * 0.5);
         b.g.position.addScaledVector(n, (d - space) * 0.5);
         if (inward < 0) {
-            a.v.addScaledVector(n, -inward * 0.93);
-            b.v.addScaledVector(n, inward * 0.93);
+            const rebound = raceMode().bump;
+            a.v.addScaledVector(n, -inward * rebound);
+            b.v.addScaledVector(n, inward * rebound);
             if (round && !a.i && inward < -1.8) hits++;
         }
     }
@@ -1343,7 +1351,13 @@ function motors(round) {
                 } else {
                     const a = Math.atan2(p.x, p.z),
                         lane = p.length();
-                    r.speed = damp(r.speed, i ? 12.43 + 1.13 * i : 11.3 + o.y * 6, 2.4, dt);
+                    const mode = raceMode();
+                    r.speed = damp(
+                        r.speed,
+                        i ? (12.43 + 1.13 * i) * mode.ai : (11.3 + o.y * 6) * mode.player,
+                        2.4,
+                        dt,
+                    );
                     // The joystick and arrow-key convention uses positive x for
                     // right.  The old negative multiplier sent the kart left
                     // when the player pressed right, which made steering feel
@@ -1398,11 +1412,18 @@ function motors(round) {
                 ];
             }
             o.look(first.g, 7.15, 0.37);
+            const mode = raceMode();
             return [
                 "左右换道，向前加速，向后减速",
-                "第 " + Math.min(2, 1 + Math.floor(first.angle / tau)) + " 圈 / 2",
-                first.angle >= 2 * tau,
+                mode.name + " · 第 " + Math.min(mode.laps, 1 + Math.floor(first.angle / tau)) + " 圈 / " + mode.laps,
+                first.angle >= mode.laps * tau,
             ];
+        },
+        setDifficulty(level) {
+            if (raceModes[level]) difficulty = level;
+        },
+        getDifficulty() {
+            return { id: difficulty, ...raceMode() };
         },
     };
 }

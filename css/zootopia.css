@@ -472,6 +472,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #ffce85; outline-offs
 #trip-swap:not([hidden]){background:#ffe5a3;color:#3e3521;border-color:#fff3cb}
 #trip-boost:not([hidden]){background:linear-gradient(135deg,#65e7ff,#1677d2);color:#fff;border-color:#bff7ff;box-shadow:0 0 12px #55dfff88}
 #trip-boost:not([hidden]):active{transform:translateY(1px) scale(.97)}
+#trip-race:not([hidden]){background:linear-gradient(135deg,#ffc857,#d87921);color:#fff;border-color:#ffe5a0}
+#trip-race:not([hidden]):active{transform:translateY(1px) scale(.97)}
 
 /* The same regional directory opens from the overview, on foot and on a trip. */
 #zoo-map-panel {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-system-v147-nitro-routing";
+const CACHE_NAME = "solar-system-v148-race-difficulty";
 const CHARACTER_CACHE = "zootopia-characters-v1";
 const TEXTURE_CACHE = "solar-system-textures-v1";
 const APP_SHELL = [
@@ -26,7 +26,7 @@ const APP_SHELL = [
     "./zootopia.html",
     "./css/zootopia.css?v=22",
     "./images/zootopia-icon.svg",
-    "./js/zootopia.js?v=100",
+    "./js/zootopia.js?v=101",
     "./js/zootopia-company.js?v=2",
     "./js/zootopia-rainwear.js?v=4",
     "./js/zootopia-guests.js?v=3",
@@ -52,8 +52,8 @@ const APP_SHELL = [
     "./js/zootopia-dive.js?v=6",
     "./js/zootopia-roads.js?v=2",
     "./js/zootopia-drive.js?v=1",
-    "./js/zootopia-trip.js?v=28",
-    "./js/zootopia-adventure.js?v=8",
+    "./js/zootopia-trip.js?v=29",
+    "./js/zootopia-adventure.js?v=9",
     "./js/zootopia-giants.js?v=2",
     "./js/zootopia-festival.js?v=10",
     "./js/zootopia-sports.js?v=1",

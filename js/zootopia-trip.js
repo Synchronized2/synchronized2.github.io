@@ -9,7 +9,7 @@ import {createFormation} from "./zootopia-party.js?v=5";
 import {instanceParts} from "./zootopia-art.js?v=5";
 import {group,box,ball,drum,buildIsles,ground,road,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=8";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=9";
 import {surrey,signals,sightseeing,honk} from "./zootopia-transit.js?v=2";
 const trails={...activities,...gates};
 const T=window.THREE;
@@ -251,6 +251,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     let camp,dino,active=false;
     const rides=new Map(),built=new Set(["garage","camp","dino"]);
     let ride,done=false,rideTime=0;
+    const raceLevels=["easy","normal","hard"],raceNames={easy:"轻松",normal:"标准",hard:"挑战"};
+    let raceDifficulty="normal";
     function prepare(id){
         if(!built.has(id)){decorate(id,pads[id]);built.add(id);}
         // Register solid props before choosing a landing slot, even on direct visits.
@@ -263,6 +265,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         focus=id;done=false;rideTime=0;
         phase="adventure";poseReset();
         for(const {actor} of people)actor.root.visible=true;
+        if(id==="kart")ride.setDifficulty?.(raceDifficulty);
         ride.start(people);
         hud();
     }
@@ -395,6 +398,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("wheelhouse").hidden=true;
         get("boost").hidden=!drive||bike;
         write(get("boost"),nitro>0?"氮气喷射中":"氮气加速 ∞");
+        get("race").hidden=true;
         get("go").hidden=false;
         get("look").hidden=true;
         get("cycle").hidden=!drive||!!target||abs(speed)>.45;
@@ -407,6 +411,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("board").hidden=true;
         targetRing(null);
         get("again").hidden=!ride||!done;
+        get("race").hidden=true;
         const gallery=ride?.exhibits;
         get("giants").hidden=!gallery||!!view;
         get("previous").hidden=get("species").hidden=!gallery;
@@ -427,6 +432,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             return;
         }
         if(ride){
+            if(ride.kind==="kart"){
+                const race=ride.getDifficulty?.();
+                get("race").hidden=!race;
+                if(race)write(get("race"),"赛车难度 · "+(raceNames[race.id]||race.name));
+            }
             write(get("go"),gallery?"离馆":done?"回到步道":"结束游玩");
             get("go").disabled=false;
             for(const key of ["swap","awning","dest","cancel","pins"])get(key).hidden=true;
@@ -1076,6 +1086,13 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(stop&&cmd!=="look"&&cmd!=="go"&&cmd!=="close"){notice("请先下车或返回出发地。");return;}
         if(cmd==="boost"&&phase==="drive"&&!bike){
             nitro=Math.max(nitro,1.45);boostFx();notice("氮气启动！无限使用",.8);
+        }
+        else if(cmd==="race"&&ride?.kind==="kart"){
+            const index=raceLevels.indexOf(raceDifficulty);
+            raceDifficulty=raceLevels[(index+1)%raceLevels.length];
+            ride.setDifficulty?.(raceDifficulty);
+            done=false;rideTime=0;poseReset();ride.start(people);
+            notice("赛车场难度："+(raceNames[raceDifficulty]||raceDifficulty),1.2);
         }
         else if(cmd==="swap"&&canSwap()){
             gold=!gold;
