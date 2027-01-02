@@ -206,22 +206,72 @@ export function goldenSpyder(scene){
 // changes the rider's body scale or camera framing.
 export function tank(scene){
     const root=group(scene),body=group(root),wheels=[],knuckles=[];
-    const olive=0x718b55,light=0xa8b873,dark=0x263b2c,metal=0x4e6145,
-        rubber=0x202621,red=0xd76b55;
+    const olive=0x73855d,light=0xb2b38b,shadow=0x4a5947,dark=0x202823,
+        metal=0x596557,rubber=0x1d211e,red=0xd26a58,glass=0x6f9084;
     root.name="六一坦克";
     root.visible=false;
-    box(body,dark,0,.18,0,2.08,.18,3.82);
-    box(body,olive,0,.52,-.04,1.72,.56,2.82);
-    box(body,light,0,.84,.18,1.30,.32,1.66).rotation.x=-.08;
-    box(body,metal,0,1.02,-.58,.92,.20,.82);
-    const turret=group(root,0,1.10,.05);
-    drum(turret,olive,0,0,0,.70,.42);
-    drum(turret,light,0,.22,0,.54,.08);
-    rod(turret,metal,[0,.20,.20],[0,.20,1.72],.14);
-    rod(turret,light,[0,.20,1.70],[0,.20,2.02],.18);
-    box(turret,red,0,.28,1.98,.24,.06,.12);
-    const steering=wheel(root,0,1.08,.20,.14);
-    rod(body,dark,[0,1.08,.20],[0,.78,.45],.035);
+    // Hull and angled glacis, keeping the main battle tank's long low profile.
+    box(body,dark,0,.18,0,2.68,.20,4.82);
+    box(body,shadow,0,.43,-.08,2.42,.40,4.28);
+    box(body,olive,0,.72,-.14,2.20,.43,3.52);
+    const glacis=box(body,light,0,.91,1.46,2.14,.25,1.12);glacis.rotation.x=-.23;
+    const rearDeck=box(body,shadow,0,.91,-1.56,2.12,.25,.82);rearDeck.rotation.x=.15;
+    box(body,metal,0,1.04,-.31,1.28,.12,1.74);
+    // Side skirts and a continuous dark track bed.
+    for(const side of [-1,1]){
+        const x=side*1.34;
+        box(body,rubber,x,.53,0,.38,.92,4.52);
+        box(body,shadow,x,.82,0,.405,.13,4.32);
+        box(body,shadow,x,.24,0,.405,.13,4.30);
+        for(let i=-7;i<=7;i++){
+            const z=i*.285;
+            box(body,i%2?olive:light,x,.97,z,.42,.075,.22);
+            box(body,i%2?olive:light,x,.095,z,.42,.075,.22);
+        }
+        // Six road wheels plus enlarged idler and drive sprocket.
+        for(const [z,r] of [[-1.94,.46],[-1.22,.36],[-.58,.36],[.08,.36],[.74,.36],[1.38,.36],[1.94,.46]]){
+            const hub=group(root,x,.51,z),rim=group(hub);
+            const disc=(color,dx,rr,w)=>{drum(rim,color,dx*side,0,0,rr,w).rotation.z=Math.PI/2;};
+            disc(rubber,0,r,.23);disc(light,.145,r*.78,.05);disc(metal,.18,r*.43,.032);
+            for(let spoke=0;spoke<8;spoke++){
+                const a=tau*spoke/8;
+                rod(rim,shadow,[side*.202,0,0],[side*.202,.20*Math.sin(a),.20*Math.cos(a)],.018);
+            }
+            wheels.push(hub);
+            if(Math.abs(z)>1.8)knuckles.push(hub);
+        }
+    }
+    // Low turret ring, faceted turret block and broad side armour.
+    const turret=group(root,0,1.12,.02);
+    drum(turret,shadow,0,0,0,.88,.18);
+    box(turret,olive,0,.23,-.02,1.62,.52,1.70);
+    box(turret,light,0,.48,.72,1.35,.18,.42).rotation.x=-.16;
+    box(turret,shadow,0,.48,-.74,1.35,.18,.38).rotation.x=.16;
+    for(const side of [-1,1]){
+        box(turret,light,side*.82,.29,-.03,.12,.42,1.36);
+        box(turret,metal,side*.91,.16,-.03,.08,.22,1.13);
+        for(const z of [-.42,.05,.52])box(turret,shadow,side*.91,.40,z,.035,.08,.24);
+    }
+    // Long gun, mantlet and the small coaxial gun above the turret.
+    drum(turret,metal,0,.28,.72,.27,.24);
+    rod(turret,shadow,[0,.29,.83],[0,.29,2.86],.135);
+    rod(turret,light,[0,.29,2.78],[0,.29,3.05],.16);
+    drum(turret,metal,0,.28,3.03,.18,.16);
+    rod(turret,dark,[.32,.72,.17],[.32,.72,.72],.035);
+    box(turret,glass,0,.59,-.05,.34,.08,.45);
+    drum(turret,shadow,0,.57,-.08,.29,.12);
+    // Commander cupola, machine gun, stowage and twin radio aerials.
+    drum(turret,metal,0,.68,-.30,.25,.13);
+    rod(turret,dark,[0,.72,-.30],[0,.72,.25],.035);
+    box(turret,light,.42,.57,-.43,.26,.14,.52);
+    box(turret,light,-.42,.57,-.43,.26,.14,.52);
+    for(const side of [-1,1]){
+        rod(turret,dark,[side*.48,.55,-.60],[side*.48,.55,-1.08],.045);
+        box(turret,metal,side*.56,.45,-.98,.20,.17,.52);
+        rod(turret,dark,[side*.52,.73,-.48],[side*.52,1.56,-.48],.018);
+    }
+    const steering=wheel(root,0,1.02,.20,.14);
+    rod(body,dark,[0,1.02,.20],[0,.78,.45],.035);
     for(const side of [-1,1]){
         const x=side*.99;
         box(body,rubber,x,.51,0,.25,.72,3.28);
@@ -234,10 +284,13 @@ export function tank(scene){
             if(Math.abs(z)>1)knuckles.push(hub);
         }
     }
-    // A low rear bumper and two soft red lamps make reversing readable.
-    box(body,dark,0,.43,-1.92,1.92,.16,.13);
-    for(const x of [-.58,.58])box(body,red,x,.54,-1.99,.23,.12,.035);
-    const brakes=box(root,red,0,.54,-1.99,.42,.12,.035);brakes.visible=false;
+    // Rear exhausts and soft lamps finish the vehicle without adding controls.
+    box(body,dark,0,.50,-2.34,2.10,.16,.14);
+    for(const x of [-.62,.62]){
+        drum(body,metal,x,.58,-2.39,.13,.12);
+        box(body,red,x,.60,-2.46,.24,.12,.035);
+    }
+    const brakes=box(root,red,0,.54,-2.46,.42,.12,.035);brakes.visible=false;
     instanceParts(body);instanceParts(turret);
     return {root,steering,wheels,knuckles,brakes,boosters:[],seat:{x:0,y:.72,z:-.20,floor:.43}};
 }
