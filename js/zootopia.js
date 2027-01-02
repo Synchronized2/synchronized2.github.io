@@ -16,7 +16,7 @@ import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=6";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
     byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=48";
-import { airfield, createFlight } from "./zootopia-flight.js?v=8";
+import { airfield, createFlight } from "./zootopia-flight.js?v=9";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=5";
 import { createZootopiaMusic } from "./zootopia-music.js?v=3";
@@ -28,6 +28,8 @@ const startButton = get("start");
 const actionButton = get("action");
 const jumpButton = get("jump");
 const viewButton = get("view");
+const planToggle = get("plan-toggle");
+const planeShapeButton = get("plane-shape");
 const companionButton = get("companion");
 const musicButton = get("music");
 const mapPanel = get("map-panel");
@@ -82,7 +84,7 @@ const remoteDistricts=new Set(Object.keys(overviewDestinations));
 const mapNames={home:"树屋",tower:"天际塔",...Object.fromEntries(Object.entries(overviewDestinations).map(([id,p])=>[id,p.name]))};
 
 async function begin() {
-    const startupRequiredIds = ["stage","start","hint","map","book","map-panel","return","town","valley","island","shops","fields","cycle","night-castle","parade","visit-tools","plan"];
+    const startupRequiredIds = ["stage","start","hint","map","book","map-panel","return","town","valley","island","shops","fields","cycle","night-castle","parade","visit-tools","plan","plan-toggle","plane-shape"];
     const missingStartupIds = startupRequiredIds.filter(id => !document.getElementById("zoo-" + id));
     if (missingStartupIds.length) throw Error("启动元素缺失：" + missingStartupIds.join(", "));
     T.ColorManagement.legacyMode = false;
@@ -237,7 +239,7 @@ async function begin() {
     let room = null;
     let treehouse = null;
     let hint = null;
-    let passenger = false, rideViewYaw = 0, rideViewTilt = 0;
+    let passenger = false, towerFirstPerson = false, rideViewYaw = 0, rideViewTilt = 0;
     let cameraYaw = .015;
     let tilt = .285;
     let zoom = 1;
@@ -825,7 +827,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=30");
+    const warmTravel=()=>import("./zootopia-trip.js?v=31");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -894,7 +896,7 @@ async function begin() {
             get("map").textContent="地图";
             get("status").hidden=true;
             if(!trip.enter(id,followedResidents(),direct)){returnFromTrip();return;}
-            get("travel").textContent=trip.phase==="drive"?"开回树屋":"家庭汽车";
+            get("travel").textContent=trip.phase==="drive"?"下车":"上车";
             watchingStreet=waiting=false;
             parade.root.visible=true;
             updateInterface();resize();
@@ -913,7 +915,12 @@ async function begin() {
             else trip.jumpTo(area||id);
         } else enterTrip(id);
     };
-    get("travel").onclick=()=>mode==="trip"?trip.routeTo("home"):enterTrip("garage");
+    get("travel").onclick=()=>{
+        if(mode!=="trip"){enterTrip("garage");return;}
+        trip.action();
+        get("travel").textContent=trip.phase==="drive"?"下车":"上车";
+        updateInterface();
+    };
     get("map").addEventListener("click", () => togglePanel(mapPanel, get("map")));
     get("book").addEventListener("click", () => togglePanel(guide, get("book")));
     for (const button of document.querySelectorAll(".zoo-dismiss")) button.addEventListener("click", () => openPanel(null));
@@ -1013,6 +1020,7 @@ async function begin() {
         tilt = mode === "dive" ? .37 : mode === "intro" ? .285 : mode === "tower" ? .22 : mode === "glide" ? .41 : mode === "towerDeck" ? .37 : room ? .26 : destination === "dock" ? .29 : destination === "airfield" ? .275 : .094;
         zoom = 1;
         passenger = false;
+        if(mode === "towerDeck") towerFirstPerson = false;
         player.visible = mode !== "tower";
     }
     function start() {
@@ -1828,7 +1836,18 @@ async function begin() {
             zoom=1;cameraYaw=castlePortrait?(weatherIndex===2?0:.22):.045;tilt=castlePortrait?.26:.094;
             updateCamera(1,true);updateInterface();return;
         }
-        if (mode==="towerDeck") { setPlan(!overview); return; }
+        if (mode==="towerDeck") {
+            if (overview) {
+                towerFirstPerson = true;
+                setPlan(false);
+            } else {
+                towerFirstPerson = !towerFirstPerson;
+                updateFieldOfView();
+                updateCamera(1,true);
+                updateInterface();
+            }
+            return;
+        }
         if (mode==="glide") {
             frontView = !frontView;
             cameraYaw = 0;
@@ -1849,6 +1868,19 @@ async function begin() {
         player.visible = !passenger;
         updateCamera(1, true);
         updateInterface();
+    });
+    planeShapeButton.addEventListener("click", () => {
+        if (mode !== "flight" || flight.phase !== "cruise") return;
+        const next = world.aircraft.shape === "j16" ? "classic" : "j16";
+        world.aircraft.setShape?.(next);
+        planeShapeButton.textContent = next === "j16" ? "切回双翼机" : "切换歼16";
+        updateCamera(1,true);
+        updateInterface();
+        notice(next === "j16" ? "已切换歼16形态。" : "已切回风铃双翼机。",1.5);
+    });
+    planToggle.addEventListener("click", () => {
+        if (mode !== "towerDeck") return;
+        setPlan(!overview);
     });
 
     function navigateToPlace(id) {
@@ -1905,7 +1937,12 @@ async function begin() {
         updateMapDestinationLabels();
         updateMoments();
         get("travel").hidden=mode!=="trip" && (mode!=="walk"||!!room||!guide.hidden||!mapPanel.hidden);
+        planeShapeButton.hidden=mode!=="flight"||flight.phase!=="cruise";
+        if(mode==="flight") planeShapeButton.textContent=world.aircraft.shape==="j16"?"切回双翼机":"切换歼16";
+        planToggle.hidden=mode!=="towerDeck";
+        if(mode==="towerDeck") planToggle.textContent=overview?"退出户型全景":"户型全景";
         if(mode==="trip") {
+            get("travel").textContent=trip.phase==="drive"?"下车":"上车";
             targetRing(null);
             joystick.hidden=false;
             get("keys").hidden=false;
@@ -1958,7 +1995,7 @@ async function begin() {
         get("burst").hidden=mode!=="walk"||!!room||weatherIndex!==2||hint!=="castle"||sky.night<.65;
         viewButton.hidden = (mode === "intro" || (mode === "walk" && hint!=="castle") || mode === "fishing" || (mode === "tower" && !outing.guests.length));
         get("pack").hidden = mode !== "fishing";
-        const viewText = mode==="parade" ? (familyCamera?"看街景":"看家人") : mode==="walk" && hint==="castle" ? (castlePortrait?"回到六一":weatherIndex===2?"看烟花":"城堡全景") : mode==="towerDeck" ? (overview ? "回到六一" : "户型全景") :
+        const viewText = mode==="parade" ? (familyCamera?"看街景":"看家人") : mode==="walk" && hint==="castle" ? (castlePortrait?"回到六一":weatherIndex===2?"看烟花":"城堡全景") : mode==="towerDeck" ? (overview ? "回到第一人称" : towerFirstPerson ? "第三人称" : "第一人称") :
             mode==="glide" ? (frontView ? "看前方" : outing.guests.length ? "看家人" : "看六一") : mode === "tower" ? (passenger ? "看家人" : "看风景") : mode === "dive" ? (passenger ? "看自己" : "看小鱼") : passenger ? "外景视角" : mode === "flight" ? "驾驶舱视角" : "乘客视角";
         if (viewButton.textContent !== viewText) viewButton.textContent = viewText;
         const panelOpen = !mapPanel.hidden || !guide.hidden;
@@ -2484,6 +2521,16 @@ async function begin() {
                 const distance = Math.max(21,25/camera.aspect)/Math.tan(camera.fov*Math.PI/360)+4;
                 look.set(skyTower.x,world.tower.deckY,skyTower.z+.8);
                 wanted.set(0,.965,.262).multiplyScalar(distance).add(look);
+            } else if (towerFirstPerson) {
+                // The deck uses the same eye-level first-person framing as
+                // the treehouse rooms. The camera sits at the boy's eyes and
+                // looks through the corridor instead of orbiting behind him.
+                wanted.copy(anchor);
+                wanted.y += 1.47;
+                look.copy(wanted);
+                look.x += Math.sin(cameraYaw)*5.2;
+                look.y += Math.sin(tilt)*5.2;
+                look.z += Math.cos(cameraYaw)*5.2;
             } else {
                 const distance = Math.max(6.5,4.25/camera.aspect)*zoom;
                 look.copy(anchor);

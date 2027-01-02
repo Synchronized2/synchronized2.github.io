@@ -1,4 +1,4 @@
-import {formula,goldenSpyder} from "./zootopia-sports.js?v=1";
+import {formula,goldenSpyder,tank} from "./zootopia-sports.js?v=2";
 import {overlap} from "./zootopia-streets.js?v=9";
 import {controls as poseControls,span} from "./zootopia-action.js?v=1";
 import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?v=2";
@@ -67,8 +67,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     garage(pads.garage);
     const suv=vehicle(scene,false),cars=[suv],bag=loadPack();
     const soloKey="zootopia-solo-car-v1";
-    let racer,spyder,gold=false;
-    try{gold=localStorage.getItem(soloKey)==="gold";}catch{}
+    let racer,spyder,tankCar,vehicleKind="formula";
+    try{
+        const saved=localStorage.getItem(soloKey);
+        vehicleKind=saved==="gold"||saved==="tank"?saved:"formula";
+    }catch{}
     const hull={},probe={familyCar:true},pedestrians=[],walkingParty=[];
     const streets=parade?.streets;
     let traffic="",trafficUntil=0,braking=false;
@@ -215,9 +218,10 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(bike&&!cycle){cycle=surrey(scene);cycle.root.name="家庭脚踏车";cars.push(cycle);}
         let next=bike?cycle:suv;
         if(!bike&&people.length===1){
-            if(gold&&!spyder){spyder=goldenSpyder(scene);cars.push(spyder);}
-            if(!gold&&!racer){racer=formula(scene);cars.push(racer);}
-            next=gold?spyder:racer;
+            if(!racer){racer=formula(scene);cars.push(racer);}
+            if(!spyder){spyder=goldenSpyder(scene);cars.push(spyder);}
+            if(!tankCar){tankCar=tank(scene);cars.push(tankCar);}
+            next=vehicleKind==="gold"?spyder:vehicleKind==="tank"?tankCar:racer;
         }
         if(car===next)return;
         next.root.position.copy(car.root.position);
@@ -328,8 +332,14 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     function dry(x,z){
         return x<152 ? crossing(x,z,.45)||townWalk(x,z)&&treeClear(x,z,.28) : clear(x,z);
     }
-    function pass(x,z){return !aroundCar(x,z)&&!parade?.blocked(x,z)&&!streets?.blocked(x,z)&&dry(x,z);}
+    let unloading=false;
+    function pass(x,z){return (unloading||!aroundCar(x,z))&&!parade?.blocked(x,z)&&!streets?.blocked(x,z)&&dry(x,z);}
     const formation=createFormation(pass,groundY,[]);
+    // Exiting a parked car is allowed to use the space immediately beside its
+    // own hull. Static buildings, water, parade barriers and other vehicles
+    // remain blocking hazards.
+    const exitPass=(x,z)=>!parade?.blocked(x,z)&&!streets?.blocked(x,z)&&dry(x,z);
+    const exitFormation=createFormation(exitPass,groundY,[]);
     function locate(p) {
         if(p.x<95)return "town";
         if(p.x<155&&abs(p.z-linkZ)<6)return "bridge";
@@ -459,7 +469,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             get("next").hidden=!choices.multiple||!!footpath.goal;
             get("board").hidden=!focus||!!footpath.goal;
             targetRing(choices.current,footpath.goal);
-            label=gates[focus]?gates[focus][1]:focus?taskInfo(focus,bag).name:parked&&gap(car.root.position,root.position)<10?(people.length===1?"上车":"全家上车"):"叫车上车";
+            label=gates[focus]?gates[focus][1]:focus?taskInfo(focus,bag).name:"上车";
             if(nearestStop()>=0&&!focus&&streets){
                 label="等公交";get("board").hidden=false;
             }
@@ -468,11 +478,12 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             }
             keys="点设施游玩　·　点地面走动　·　摇杆接管";
         }else if(drive) {
-            label="停车下车";
+            label="下车";
             place=car.root.name+" · "+Math.round(abs(speed)*3.6)+" km/h";
             place+=" · "+(traffic||names[locate(car.root.position)]||"环岛公路");
-            keys=people.length===1?"点击目的地自动行驶　·　到达后自动下车":"点击目的地自动行驶　·　到达后全家下车";
-            get("go").hidden=true;
+            keys=people.length===1?"点击地图自动驾驶　·　随时可下车":"点击地图自动驾驶　·　全家随时可下车";
+            get("go").hidden=false;
+            get("go").disabled=false;
             get("look").hidden=true;
         }else if(rafting) {
             label="返回码头";place="激流勇进 · 晶石 "+score+" / 8";
@@ -489,7 +500,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("cancel").hidden=!job||job.finished;
         get("awning").hidden=true;
         get("swap").hidden=!canSwap();
-        write(get("swap"),gold?"换方程式赛车":"换黄金兰博基尼");
+        const nextVehicle=vehicleKind==="formula"?"黄金版兰博基尼":vehicleKind==="gold"?"坦克":"方程式赛车";
+        write(get("swap"),"换"+nextVehicle);
         // Destination routing is selected from the regional map. The old
         // two-button fixed route strip is intentionally kept empty.
         get("dest").hidden=true;
@@ -596,10 +608,12 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         for(const d of [3.6,4.6,5.6])for(let i=0;i<20;i++)
             exits.push({x:p.x+d*cos(i*PI/10),z:p.z+d*sin(i*PI/10)});
         for(const q of exits) {
-            if(!pass(q.x,q.z)||busy(q.x,q.z,.43))continue;
-            formation.arrange(friends,q,a);
+            if(!exitPass(q.x,q.z)||busy(q.x,q.z,.43))continue;
+            exitFormation.arrange(friends,q,a,true);
             if(friends.some(r=>!r.slot))continue;
+            unloading=true;
             scatter(q.x,q.z,station?pads[station].yaw:a+PI);
+            unloading=false;
             stamp("motor");
             if(q.x<94)exit?.(true);
             return true;
@@ -1111,8 +1125,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             notice("已换上"+(raceVehicleNames[raceVehicle]||raceVehicle),1.2);
         }
         else if(cmd==="swap"&&canSwap()){
-            gold=!gold;
-            try{localStorage.setItem(soloKey,gold?"gold":"formula");}catch{}
+            vehicleKind=vehicleKind==="formula"?"gold":vehicleKind==="gold"?"tank":"formula";
+            try{localStorage.setItem(soloKey,vehicleKind);}catch{}
             pickVehicle();
             if(phase==="drive")seats(car.root);
         }else if(cmd==="cycle"&&phase==="drive"&&!target&&abs(speed)<.45){

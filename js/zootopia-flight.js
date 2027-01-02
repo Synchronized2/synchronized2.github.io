@@ -342,8 +342,61 @@ export function buildAirfield(parent, kit, glowing, planks) {
     bar(plane, [0,.66,-1.47], [0,.16,-1.58], .039, gold);
     mesh(plane, "sphere", 0x3d3e3b, 0, .118, -1.59, .07, .12, .12);
     const [pilotSeat, frontPassengerSeat, rearLeftSeat, rearRightSeat] = seats;
+    const flightDetails = dressPlane(plane,kit,glowing,rotor);
+    // Keep the original biplane art available as one switchable group. Seats
+    // and the cockpit camera remain shared by both aircraft forms.
+    const legacy = new T.Group();
+    legacy.name = "风铃双翼机外壳";
+    while (plane.children.length) legacy.add(plane.children[0]);
+    plane.add(legacy);
+    const cabin = new T.Group();
+    cabin.name = "飞机座舱";
+    plane.add(cabin);
+    for (const passengerSeat of seats) cabin.add(passengerSeat);
+    cabin.add(view);
+
+    // Stylised J-16 inspired silhouette. This is an original low-poly
+    // children’s attraction model, built from primitives rather than copied
+    // source artwork. The twin engines, swept wings and twin fins make the
+    // alternate form readable from the ground and in flight.
+    const fighter = new T.Group();
+    fighter.name = "歼16形态";
+    plane.add(fighter);
+    const grey = 0x607184, greyLight = 0x9caab4, navy = 0x263747, glowBlue = 0x7fd9e8;
+    const rounded = (color,x,y,z,sx,sy,sz) => mesh(fighter,"rounded",color,x,y,z,sx,sy,sz,true);
+    rounded(navy,0,.79,-.03,.56,.39,2.62);
+    rounded(grey,0,.91,.62,.43,.21,1.70).rotation.x=-.10;
+    const nose = mesh(fighter,new T.ConeGeometry(.06,.94,16),greyLight,0,.83,1.83,1,1,1,true);
+    nose.rotation.x=Math.PI/2;
+    const canopy = rounded(0x83c4d2,0,1.14,.47,.31,.13,.72);
+    canopy.material.transparent=true;canopy.material.opacity=.62;canopy.material.depthWrite=false;
+    for(const side of [-1,1]){
+        const wing=rounded(grey,side*.82,.76,.12,1.28,.055,.92);
+        wing.rotation.y=side*.25;
+        const edge=rounded(greyLight,side*1.46,.73,-.18,.42,.036,.35);
+        edge.rotation.y=side*.35;
+        const engine=new T.CylinderGeometry(.19,.24,1.46,16).rotateX(Math.PI/2);
+        mesh(fighter,engine,navy,side*.30,.71,-1.24,1,1,1,true);
+        mesh(fighter,new T.CylinderGeometry(.13,.15,.04,16).rotateX(Math.PI/2),glowBlue,side*.30,.71,-1.98,1,1,1);
+        const fin=rounded(navy,side*.39,1.15,-1.07,.06,.50,.40);
+        fin.rotation.z=side*.22;
+        rounded(greyLight,side*.92,.70,-1.46,.44,.05,.33).rotation.y=side*.28;
+        rounded(greyLight,side*.53,.84,1.16,.31,.045,.31).rotation.y=side*.36;
+        rounded(0xd9e7ea,side*.94,.80,.18,.06,.018,.42).rotation.y=side*.25;
+    }
+    rounded(0xd9e7ea,0,.995,1.20,.08,.025,.31);
+    instanceParts(fighter);
+    fighter.visible=false;
+    function setShape(shape="classic"){
+        const j16=shape==="j16";
+        legacy.visible=!j16;
+        fighter.visible=j16;
+        plane.userData.aircraftShape=j16?"歼16":"风铃双翼机";
+        return plane.userData.aircraftShape;
+    }
+    setShape("classic");
     return { plane, seat: pilotSeat, seats, pilotSeat, frontPassengerSeat, rearLeftSeat, rearRightSeat,
-        view, rotor, sleeve, ...dressPlane(plane,kit,glowing,rotor) };
+        view, rotor, sleeve, setShape, get shape(){return plane.userData.aircraftShape;}, ...flightDetails };
 }
 
 export function createFlight({ plane, rotor, sleeve, needles, sweep }) {

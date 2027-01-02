@@ -200,3 +200,44 @@ export function goldenSpyder(scene){
     instanceParts(trim);
     return {root,wheels,knuckles,brakes,steering,boosters:[],seat:{x:.418,y:.678,z:-.054,floor:.444}};
 }
+
+// A compact, toy-like tank for solo driving. It uses the same metre scale and
+// seat contract as the F1 and golden sports car, so changing form never
+// changes the rider's body scale or camera framing.
+export function tank(scene){
+    const root=group(scene),body=group(root),wheels=[],knuckles=[];
+    const olive=0x718b55,light=0xa8b873,dark=0x263b2c,metal=0x4e6145,
+        rubber=0x202621,red=0xd76b55;
+    root.name="六一坦克";
+    root.visible=false;
+    box(body,dark,0,.18,0,2.08,.18,3.82);
+    box(body,olive,0,.52,-.04,1.72,.56,2.82);
+    box(body,light,0,.84,.18,1.30,.32,1.66).rotation.x=-.08;
+    box(body,metal,0,1.02,-.58,.92,.20,.82);
+    const turret=group(root,0,1.10,.05);
+    drum(turret,olive,0,0,0,.70,.42);
+    drum(turret,light,0,.22,0,.54,.08);
+    rod(turret,metal,[0,.20,.20],[0,.20,1.72],.14);
+    rod(turret,light,[0,.20,1.70],[0,.20,2.02],.18);
+    box(turret,red,0,.28,1.98,.24,.06,.12);
+    const steering=wheel(root,0,1.08,.20,.14);
+    rod(body,dark,[0,1.08,.20],[0,.78,.45],.035);
+    for(const side of [-1,1]){
+        const x=side*.99;
+        box(body,rubber,x,.51,0,.25,.72,3.28);
+        box(body,metal,x,.51,0,.07,.48,3.04);
+        for(const z of [-1.22,-.61,0,.61,1.22]){
+            const hub=group(root,x,.51,z);
+            const disc=(color,dx,r,w)=>{drum(hub,color,dx*side,0,0,r,w).rotation.z=Math.PI/2;};
+            disc(rubber,0,.30,.20);disc(light,.125,.22,.035);disc(metal,.15,.11,.026);
+            wheels.push(hub);
+            if(Math.abs(z)>1)knuckles.push(hub);
+        }
+    }
+    // A low rear bumper and two soft red lamps make reversing readable.
+    box(body,dark,0,.43,-1.92,1.92,.16,.13);
+    for(const x of [-.58,.58])box(body,red,x,.54,-1.99,.23,.12,.035);
+    const brakes=box(root,red,0,.54,-1.99,.42,.12,.035);brakes.visible=false;
+    instanceParts(body);instanceParts(turret);
+    return {root,steering,wheels,knuckles,brakes,boosters:[],seat:{x:0,y:.72,z:-.20,floor:.43}};
+}

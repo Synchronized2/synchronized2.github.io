@@ -84,6 +84,7 @@ for(let mask=0;mask<8;mask++){
         assert.equal(trip.car.name,"黄金版兰博基尼");
         assert.ok(!initial.visible&&at.equals(trip.car.position)&&boy.actor.root.parent===trip.car);
         assert.equal(store.get("zootopia-solo-car-v1"),"gold");
+        click("swap");assert.equal(trip.car.name,"六一坦克");
         click("swap");assert.equal(trip.car,initial);
     }else{
         click("swap");assert.equal(trip.car.name,"家庭越野车");
@@ -273,8 +274,8 @@ const scene=new THREE.Scene();
 const car=vehicle(scene,false),raft=buildRiver(scene);
 const pos=new THREE.Vector3();
 const models=["boy","father","mother","sister"];
-const {formula,goldenSpyder}=await import("../js/zootopia-sports.js");
-const singles=[formula(scene),goldenSpyder(scene)];
+const {formula,goldenSpyder,tank}=await import("../js/zootopia-sports.js");
+const singles=[formula(scene),goldenSpyder(scene),tank(scene)];
 for(const [i,id] of models.entries()){
     const bytes=readFileSync(new URL("../models/characterkit-"+id+".glb",import.meta.url));
     const model=parseBoy(new Uint8Array(bytes).buffer);
