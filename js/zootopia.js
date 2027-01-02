@@ -16,7 +16,7 @@ import { createFishing } from "./zootopia-lake.js?v=5";
 import { createDive } from "./zootopia-dive.js?v=6";
 import { createWorld, walkHeight, walkingSurface, keepBuildingsOutsideCamera, treehouseChime, treeJumpLanding, canWalk, places, inLake, lake, dockPoint, spawn,
     byLake, atBerth, fishingSpot, stumpAt, skyTower } from "./zootopia-world.js?v=48";
-import { airfield, createFlight } from "./zootopia-flight.js?v=9";
+import { airfield, createFlight } from "./zootopia-flight.js?v=10";
 import { createSky, sunDirection, castleNight } from "./zootopia-sky.js?v=5";
 import { seasons } from "./zootopia-seasons.js?v=5";
 import { createZootopiaMusic } from "./zootopia-music.js?v=3";

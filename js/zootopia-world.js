@@ -6,7 +6,7 @@ import {highway,crossing} from "./zootopia-roads.js?v=2";
 import { buildIsland, insidePark } from "./zootopia-island.js?v=13";
 import { createSeasons } from "./zootopia-seasons.js?v=5";
 import { crownGeometry, instanceParts, boundInstances, villageHouse, orchard, dressWheel, dressRabbit, treeLodge, roomDecor } from "./zootopia-art.js?v=5";
-import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=8";
+import { airfield, airfieldWalkHeight, buildAirfield, clearOfHangarWalls, keepHangarOutsideCamera } from "./zootopia-flight.js?v=10";
 import { moonDirection } from "./zootopia-sky.js?v=5";
 import { buildCarousel, carouselGround } from "./zootopia-carousel.js?v=7";
 
