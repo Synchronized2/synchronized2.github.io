@@ -9,7 +9,7 @@ import {createFormation} from "./zootopia-party.js?v=5";
 import {instanceParts} from "./zootopia-art.js?v=5";
 import {group,box,ball,drum,buildIsles,ground,road,stops,vehicle,seat,sit,row,support,clearSteps,rod,part,tau} from "./zootopia-isles.js?v=6";
 import {activities,buildCamp,buildDino,buildRiver,makeProps,taskInfo,loadPack,savePack} from "./zootopia-trails.js?v=7";
-import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=9";
+import {gates,decorate,buildAdventure,stepAdventure} from "./zootopia-adventure.js?v=10";
 import {surrey,signals,sightseeing,honk} from "./zootopia-transit.js?v=2";
 const trails={...activities,...gates};
 const T=window.THREE;
@@ -252,7 +252,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     const rides=new Map(),built=new Set(["garage","camp","dino"]);
     let ride,done=false,rideTime=0;
     const raceLevels=["easy","normal","hard"],raceNames={easy:"轻松",normal:"标准",hard:"挑战"};
-    let raceDifficulty="normal";
+    const raceVehicles=["kart","formula","gold"],raceVehicleNames={kart:"卡丁车",formula:"F1方程式赛车",gold:"黄金版兰博基尼"};
+    let raceDifficulty="normal",raceVehicle="kart";
     function prepare(id){
         if(!built.has(id)){decorate(id,pads[id]);built.add(id);}
         // Register solid props before choosing a landing slot, even on direct visits.
@@ -265,7 +266,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         focus=id;done=false;rideTime=0;
         phase="adventure";poseReset();
         for(const {actor} of people)actor.root.visible=true;
-        if(id==="kart")ride.setDifficulty?.(raceDifficulty);
+        nitro=0;
+        if(id==="kart"){
+            ride.setDifficulty?.(raceDifficulty);
+            ride.setVehicle?.(raceVehicle);
+        }
         ride.start(people);
         hud();
     }
@@ -396,7 +401,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         // Family driving is destination-based. Keep manual vehicle controls
         // out of the UI so the automatic route is the only driving flow.
         get("wheelhouse").hidden=true;
-        get("boost").hidden=!drive||bike;
+        const race=ride?.kind==="kart";
+        get("boost").hidden=!((drive&&!bike)||race);
         write(get("boost"),nitro>0?"氮气喷射中":"氮气加速 ∞");
         get("race").hidden=true;
         get("go").hidden=false;
@@ -412,6 +418,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         targetRing(null);
         get("again").hidden=!ride||!done;
         get("race").hidden=true;
+        get("race-car").hidden=true;
         const gallery=ride?.exhibits;
         get("giants").hidden=!gallery||!!view;
         get("previous").hidden=get("species").hidden=!gallery;
@@ -433,9 +440,11 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         }
         if(ride){
             if(ride.kind==="kart"){
-                const race=ride.getDifficulty?.();
+                const race=ride.getDifficulty?.(),carChoice=ride.getVehicle?.();
                 get("race").hidden=!race;
+                get("race-car").hidden=!carChoice;
                 if(race)write(get("race"),"赛车难度 · "+(raceNames[race.id]||race.name));
+                if(carChoice)write(get("race-car"),"赛车 · "+(raceVehicleNames[carChoice.id]||carChoice.name));
             }
             write(get("go"),gallery?"离馆":done?"回到步道":"结束游玩");
             get("go").disabled=false;
@@ -1084,7 +1093,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(cmd==="backtown"){exit?.();return;}
         if(b.dataset.stop!=null){if(!bus)callBus(+b.dataset.stop);else notice("到站下车后再换乘吧。");return;}
         if(stop&&cmd!=="look"&&cmd!=="go"&&cmd!=="close"){notice("请先下车或返回出发地。");return;}
-        if(cmd==="boost"&&phase==="drive"&&!bike){
+        if(cmd==="boost"&&((phase==="drive"&&!bike)||ride?.kind==="kart")){
             nitro=Math.max(nitro,1.45);boostFx();notice("氮气启动！无限使用",.8);
         }
         else if(cmd==="race"&&ride?.kind==="kart"){
@@ -1093,6 +1102,13 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             ride.setDifficulty?.(raceDifficulty);
             done=false;rideTime=0;poseReset();ride.start(people);
             notice("赛车场难度："+(raceNames[raceDifficulty]||raceDifficulty),1.2);
+        }
+        else if(cmd==="race-car"&&ride?.kind==="kart"){
+            const index=raceVehicles.indexOf(raceVehicle);
+            raceVehicle=raceVehicles[(index+1)%raceVehicles.length];
+            ride.setVehicle?.(raceVehicle);
+            done=false;rideTime=0;poseReset();ride.start(people);
+            notice("已换上"+(raceVehicleNames[raceVehicle]||raceVehicle),1.2);
         }
         else if(cmd==="swap"&&canSwap()){
             gold=!gold;
@@ -1297,7 +1313,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             for(let i=0;i<steps;i++){
                 if(!done)rideTime+=dt/steps;
                 ride.skipPose=i<steps-1;
-                state=stepAdventure(ride,people,camera,done?0:dt/steps,x,y,yaw,pitch,zoom,rideTime,view);
+                state=stepAdventure(ride,people,camera,done?0:dt/steps,x,y,yaw,pitch,zoom,rideTime,view,nitro>0&&ride.kind==="kart");
                 done=done||state[2];
             }
             const place=ride.exhibits?.close&&!view?state[1]+" · 点它打招呼":

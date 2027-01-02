@@ -2,6 +2,7 @@
 import { group, part, box, ball, cone, drum, rod, pine, seat, sit, tau, row, support, clearSteps, shade, wheel } from "./zootopia-isles.js?v=6";
 import { instanceParts } from "./zootopia-art.js?v=5";
 import { bays, buildGiants } from "./zootopia-giants.js?v=2";
+import { formula, goldenSpyder } from "./zootopia-sports.js?v=1";
 const T = window.THREE;
 const { sin, cos, PI, abs, hypot } = Math,
     { clamp, damp } = T.MathUtils;
@@ -19,7 +20,7 @@ export const gates = {
     safari: ["range", "野生动物园", 0, 0],
     giants: ["range", "史前巨兽馆", -6, 4.34],
     ice: ["frost", "冰雪山谷", 0, -5],
-    kart: ["frost", "卡丁车", -7, 1],
+    kart: ["frost", "F1车赛", -7, 1],
     bump: ["frost", "碰碰车", 7, 1],
     sub: ["cove", "海底潜水艇", -7, 1],
     splash: ["cove", "水上乐园", 0, 0],
@@ -1268,34 +1269,126 @@ function motors(round) {
     const raceMode = () => raceModes[difficulty] || raceModes.normal;
     const s = stage(0xa0d7ef, 0.013),
         { land } = s;
-    const riders = colors.map((_, i) => ({ g: buggy(s.scene, i, round), v: vec(), speed: 0, i }));
+    const familyRiders = colors.map((_, i) => ({ g: buggy(s.scene, i, round), v: vec(), speed: 0, i }));
+    const aiColors = [0x6de7ff, 0xff78b7, 0xffd05a];
+    const aiRiders = aiColors.map((_, i) => ({
+        g: buggy(s.scene, i + 1, false),
+        v: vec(),
+        speed: 0,
+        i: familyRiders.length + i,
+        ai: true,
+        aiIndex: i,
+    }));
+    const riders = [...familyRiders, ...aiRiders];
+    const formulaCar = round ? null : formula(s.scene);
+    const goldCar = round ? null : goldenSpyder(s.scene);
+    const raceVehicles = round
+        ? null
+        : { kart: familyRiders[0].g, formula: formulaCar.root, gold: goldCar.root };
+    const vehicleNames = { kart: "卡丁车", formula: "F1方程式赛车", gold: "黄金版兰博基尼" };
+    let vehicle = "kart";
     const radius = round ? 12 : 27;
-    drum(land, round ? 0x24395f : 0x8abd66, 0, -0.18, 0, 120, 0.32);
-    if (!round) drum(land, 0x3b7464, 0, 0.02, 0, 19, 0.068);
-    for (let j = 0; j < 128; j++) {
-        const a = (tau * j) / 128;
-        const section = (r, y, w, h, d, c) => {
-            box(land, c, r * sin(a), y, r * cos(a), w, h, d).rotation.y = a;
-        };
-        if (!round) {
-            section(radius, 0, 1.64, 0.07, 13, 0x59606c);
-            if (j % 2) section(radius, 0.045, 1, 0.02, 0.12, cream);
-            section(radius - 6.74, 0.29, 1.12, 0.59, 0.46, j % 2 ? red : cream);
-            if (!(j % 5)) pine(land, 16 * sin(a), 16 * cos(a), 5.6);
-        } else if (j % 4 === 0) section(6, 0.006, 0.49, 0.021, 0.47, colors[j % 3]);
-        section(round ? 12.3 : 33.74, 0.37, round ? 0.68 : 1.77, 0.78, 0.46, round ? colors[j % 4] : j % 2 ? red : cream);
-        if (j % 5 === 0) {
-            const r = round ? 14 : 37;
-            drum(land, ink, r * sin(a), 2.35, r * cos(a), 0.119, 4.69);
-            ball(land, colors[j % 4], r * sin(a), 4.82, r * cos(a), 0.48);
+    const track = round
+        ? null
+        : new T.CatmullRomCurve3(
+              [
+                  [-27, -17],
+                  [-10, -17],
+                  [3, -15],
+                  [14, -8],
+                  [8, -2],
+                  [22, 2],
+                  [29, 10],
+                  [18, 15],
+                  [3, 12],
+                  [-3, 7],
+                  [-16, 9],
+                  [-29, 4],
+                  [-34, -5],
+              ].map(([x, z]) => vec(x, 0, z)),
+              true,
+              "centripetal",
+              0.28,
+          );
+    const trackLength = track?.getLength() || 1;
+    function trackPoint(u, offset = 0) {
+        const p = track.getPointAt(((u % 1) + 1) % 1),
+            tangent = track.getTangentAt(((u % 1) + 1) % 1).normalize(),
+            normal = vec(tangent.z, 0, -tangent.x);
+        p.addScaledVector(normal, offset);
+        return { p, tangent, normal, yaw: Math.atan2(tangent.x, tangent.z) };
+    }
+    function boostFx(r) {
+        if (r.boostFx) return r.boostFx;
+        const g = new T.Group(),
+            mat = new T.MeshBasicMaterial({ color: 0x5fe9ff, transparent: true, opacity: 0.88 });
+        g.name = r.ai ? "赛车手氮气喷焰" : "赛车氮气喷焰";
+        for (const x of [-0.42, 0.42]) {
+            const flame = new T.Mesh(new T.ConeGeometry(0.14, 0.72, 8), mat);
+            flame.rotation.x = -PI / 2;
+            flame.position.set(x, 0.41, -1.32);
+            g.add(flame);
+            const glow = new T.Mesh(
+                new T.SphereGeometry(0.16, 8, 5),
+                new T.MeshBasicMaterial({ color: 0xffdf6e, transparent: true, opacity: 0.82 }),
+            );
+            glow.position.set(x, 0.41, -1.63);
+            g.add(glow);
+        }
+        g.visible = false;
+        r.g.add(g);
+        r.boostFx = g;
+        return g;
+    }
+    if (round) {
+        drum(land, 0x24395f, 0, -0.18, 0, 120, 0.32);
+    } else {
+        box(land, 0x78a878, 0, -0.18, 0, 105, 0.32, 96);
+        for (let j = 0; j < 160; j++) {
+            const u = j / 160,
+                q = trackPoint(u),
+                step = trackLength / 160;
+            box(land, 0x59606c, q.p.x, 0, q.p.z, 8.8, 0.07, step * 1.22).rotation.y = q.yaw;
+            if (j % 2 === 0)
+                box(land, cream, q.p.x, 0.047, q.p.z, 0.14, 0.022, step * 0.44).rotation.y = q.yaw;
+            for (const side of [-1, 1]) {
+                const curb = q.p.clone().addScaledVector(q.normal, side * 4.57);
+                box(land, j % 2 ? red : cream, curb.x, 0.16, curb.z, 0.31, 0.27, step * 1.1).rotation.y = q.yaw;
+            }
+            if (j % 18 === 0) {
+                const tree = q.p.clone().addScaledVector(q.normal, 8.6);
+                pine(land, tree.x, tree.z, 4.4 + (j % 3) * 0.45);
+            }
+        }
+        const start = trackPoint(0);
+        for (let i = -3; i <= 3; i++) {
+            const p = start.p.clone().addScaledVector(start.normal, i * 0.92);
+            box(land, i % 2 ? ink : cream, p.x, 0.08, p.z, 0.72, 0.05, 0.58).rotation.y = start.yaw;
+        }
+        for (const u of [0.19, 0.48, 0.72]) {
+            const q = trackPoint(u), p = q.p.clone().addScaledVector(q.normal, 6.25);
+            drum(land, ink, p.x, 1.55, p.z, 0.12, 2.9);
+            ball(land, colors[Math.floor(u * 10) % colors.length], p.x, 3.1, p.z, 0.35);
         }
     }
-    if (!round)
-        for (let i = 0; i < 16; i++)
-            for (let j = 0; j < 2; j++)
-                box(land, (i + j) % 2 ? cream : ink, 0.41 + j * 0.78, 0.059, 21.1 + i * 0.78, 0.78, 0.02, 0.78);
-    stands(land, round);
-    let cars,hits,lift;
+    if (round) {
+        drum(land, 0x3b7464, 0, 0.02, 0, 19, 0.068);
+        for (let j = 0; j < 128; j++) {
+            const a = (tau * j) / 128;
+            const section = (r, y, w, h, d, c) => {
+                box(land, c, r * sin(a), y, r * cos(a), w, h, d).rotation.y = a;
+            };
+            if (j % 4 === 0) section(6, 0.006, 0.49, 0.021, 0.47, colors[j % 3]);
+            section(12.3, 0.37, 0.68, 0.78, 0.46, colors[j % 4]);
+            if (j % 5 === 0) {
+                const r = 14;
+                drum(land, ink, r * sin(a), 2.35, r * cos(a), 0.119, 4.69);
+                ball(land, colors[j % 4], r * sin(a), 4.82, r * cos(a), 0.48);
+            }
+        }
+        stands(land, true);
+    }
+    let cars, hits, lift;
     function bump(a, b) {
         const n = a.g.position.clone().sub(b.g.position),
             d = n.length(),
@@ -1316,23 +1409,51 @@ function motors(round) {
     return {
         ...s,
         start(team) {
-            hits=lift=0;
-            cars = riders.slice(0, team.length);
-            riders.forEach(({ g }, i) => (g.visible = i < team.length));
+            hits = lift = 0;
+            const familyCount = team.length;
+            if (!round) {
+                for (const root of Object.values(raceVehicles)) root.visible = false;
+                familyRiders[0].g = raceVehicles[vehicle];
+            }
+            const family = riders.slice(0, familyCount);
+            cars = round ? family : family.concat(aiRiders);
+            riders.forEach((r) => (r.g.visible = false));
             cars.forEach((r, i) => {
-                const a = (i * PI) / 2;
-                r.g.position.set(round ? 6 * sin(a) : 0, round ? 0 : 0.045, round ? 6 * cos(a) : 22.5 + 3 * i);
-                r.g.rotation.y = round ? a + PI : PI / 2;
+                const slot = r.ai ? familyCount + r.aiIndex : i;
+                if (round) {
+                    const a = (i * PI) / 2;
+                    r.g.position.set(6 * sin(a), 0, 6 * cos(a));
+                    r.g.rotation.y = a + PI;
+                } else {
+                    r.startU = ((1 - slot * 0.038) % 1 + 1) % 1;
+                    r.laneOffset = slot % 2 ? -1.42 : 1.42;
+                    const q = trackPoint(r.startU, r.laneOffset);
+                    r.g.position.copy(q.p);
+                    r.g.position.y = 0.045;
+                    r.g.rotation.y = q.yaw;
+                }
+                r.g.visible = true;
                 r.v.set(0, 0, 0);
                 r.speed = 0;
+                r.distance = 0;
                 r.angle = 0;
-                const id=team[i].id;
-                const helm=r.helm=r.g.getObjectByName("helm");
-                const [y,z,size]={boy:[.334,.23,1],father:[.494,.29,1.24],mother:[.453,.32,1.18],sister:[.25,.195,.76]}[id];
-                helm.parent.position.set(0,1.056+y,z);
-                helm.scale.setScalar(size);
+                r.boost = 0;
+                r.boostCooldown = r.ai ? 2.2 + r.aiIndex * 1.15 : Infinity;
+                r.helm = r.g.getObjectByName("helm");
+                if (r.helm) r.helm.rotation.z = 0;
                 clearSteps(r.g);
-                seatWithStep(team[i], r.g, i, 0, 1.056, 0, round ? .516 : .35);
+                if (r.ai) {
+                    if (r.helm) r.helm.parent.position.set(0, 1.39, 0.25);
+                    boostFx(r).visible = false;
+                    return;
+                }
+                const id = team[i].id;
+                const [y, z, size] = { boy: [0.334, 0.23, 1], father: [0.494, 0.29, 1.24], mother: [0.453, 0.32, 1.18], sister: [0.25, 0.195, 0.76] }[id];
+                if (r.helm) {
+                    r.helm.parent.position.set(0, 1.056 + y, z);
+                    r.helm.scale.setScalar(size);
+                }
+                seatWithStep(team[i], r.g, i, 0, 1.056, 0, round ? 0.516 : 0.35);
             });
         },
         frame(o) {
@@ -1348,76 +1469,60 @@ function motors(round) {
                     } else g.rotation.y -= o.x * dt * 2.72;
                     const speed = i ? 4.7 : 9 * o.y;
                     v.lerp(vec(sin(g.rotation.y) * speed, 0, cos(g.rotation.y) * speed), 1 - Math.exp(-dt * 2.23));
+                    p.addScaledVector(v, dt);
                 } else {
-                    const a = Math.atan2(p.x, p.z),
-                        lane = p.length();
                     const mode = raceMode();
-                    r.speed = damp(
-                        r.speed,
-                        i ? (12.43 + 1.13 * i) * mode.ai : (11.3 + o.y * 6) * mode.player,
-                        2.4,
-                        dt,
-                    );
-                    // The joystick and arrow-key convention uses positive x for
-                    // right.  The old negative multiplier sent the kart left
-                    // when the player pressed right, which made steering feel
-                    // mirrored.  Keep the track tangent unchanged and apply
-                    // the input in the same screen direction as every other
-                    // ride.
-                    const turn = i ? (22.5 + 3 * i - lane) * 1.8 : o.x * 6;
-                    v.set(cos(a) * r.speed + sin(a) * turn, 0, -sin(a) * r.speed + cos(a) * turn);
-                    g.rotation.y = Math.atan2(v.x, v.z);
-                    r.angle += (r.speed * dt) / lane;
-                }
-                r.helm.rotation.z=damp(r.helm.rotation.z,.45*(i?.36*sin(o.t*2+i):o.x),8,dt);
-                p.addScaledVector(v, dt);
-            }
-            for (let j = 0; j < 4; j++) {
-                for (const a of cars) for (const b of cars) if (a.i < b.i) bump(a, b);
-                for (const { g, v } of cars) {
-                    const p = g.position,
-                        r = hypot(p.x, p.z),
-                        d = clamp(r, round ? 0 : 22, round ? 10.8 : 32);
-                    if (r !== d) {
-                        const n = vec(p.x / r, 0, p.z / r);
-                        p.addScaledVector(n, d - r);
-                        if (v.dot(n) * (r - d) > 0) v.addScaledVector(n, -1.82 * v.dot(n));
+                    let boosting = false;
+                    if (r.ai) {
+                        r.boostCooldown -= dt;
+                        if (r.boost <= 0 && r.boostCooldown <= 0) {
+                            r.boost = 1.18;
+                            r.boostCooldown = 5.6 + r.aiIndex * 0.9;
+                        }
+                        r.boost = Math.max(0, r.boost - dt);
+                        boosting = r.boost > 0;
+                        const lane = (r.aiIndex % 2 ? -1 : 1) * (1.45 + 0.5 * sin(o.t * 0.73 + r.aiIndex));
+                        r.laneOffset = damp(r.laneOffset, lane, 2.4, dt);
+                    } else {
+                        boosting = !!o.boost;
+                        r.laneOffset = clamp(r.laneOffset + o.x * dt * 3.1, -2.55, 2.55);
                     }
+                    const base = r.ai ? (12.43 + 1.13 * r.aiIndex) * mode.ai : (11.3 + o.y * 6) * mode.player;
+                    r.speed = damp(r.speed, base * (boosting ? 1.32 : 1), 2.4, dt);
+                    r.distance += r.speed * dt;
+                    r.angle = (r.distance / trackLength) * tau;
+                    r.u = (r.startU + r.distance / trackLength) % 1;
+                    const q = trackPoint(r.u, r.laneOffset);
+                    p.copy(q.p);
+                    p.y = 0.045;
+                    g.rotation.y = q.yaw;
+                    v.copy(q.tangent).multiplyScalar(r.speed);
+                    if (r.helm) r.helm.rotation.z = damp(r.helm.rotation.z, r.ai ? 0.16 * sin(o.t * 2 + i) : 0.45 * o.x, 8, dt);
+                    const fx = boostFx(r);
+                    fx.visible = boosting;
+                    if (boosting) fx.scale.setScalar(0.86 + 0.18 * sin(o.t * 28));
                 }
             }
+            for (let j = 0; j < 4; j++) for (const a of cars) for (const b of cars) if (a.i < b.i) bump(a, b);
             const first = cars[0];
             if (round) {
-                // A second driver can cross the portrait sightline. Raise
-                // the boom before their helmet covers the leading child.
-                const yaw=first.g.rotation.y;
-                let block=0;
-                for(const other of cars){
-                    if(other===first)continue;
-                    const dx=other.g.position.x-first.g.position.x,dz=other.g.position.z-first.g.position.z;
-                    const near=dx*sin(yaw)+dz*cos(yaw),side=dx*cos(yaw)-dz*sin(yaw);
-                    if(near>0&&near<6)block=Math.max(block,clamp((1.65-abs(side))/.95,0,1)*clamp((5.9-near)/2.4,0,1));
+                const yaw = first.g.rotation.y;
+                let block = 0;
+                for (const other of cars) {
+                    if (other === first) continue;
+                    const dx = other.g.position.x - first.g.position.x,
+                        dz = other.g.position.z - first.g.position.z,
+                        near = dx * sin(yaw) + dz * cos(yaw),
+                        side = dx * cos(yaw) - dz * sin(yaw);
+                    if (near > 0 && near < 6) block = Math.max(block, clamp((1.65 - abs(side)) / 0.95, 0, 1) * clamp((5.9 - near) / 2.4, 0, 1));
                 }
-                lift=damp(lift,block,block>lift?18:4,dt);
-                orbit(
-                    o.camera,
-                    first.g.position.clone().multiplyScalar(o.view ? 1 : 0.86).add(vec(0,o.view?1.21:.21,0)),
-                    o.view ? first.g.rotation.y : first.g.rotation.y + PI + o.yaw,
-                    o.view ? .41+.42*lift : clamp(.75+o.pitch-.33,.51,1.17),
-                    (o.view ? 5.53 : 13.5)*clamp(o.zoom,.86,1.23),
-                );
-                return [
-                    "前后驾驶，左右转向，碰到家人会弹开",
-                    "碰了 " + hits + " 次 · " + Math.max(0, 45 - Math.floor(o.t)) + " 秒",
-                    o.t >= 45,
-                ];
+                lift = damp(lift, block, block > lift ? 18 : 4, dt);
+                orbit(o.camera, first.g.position.clone().multiplyScalar(o.view ? 1 : 0.86).add(vec(0, o.view ? 1.21 : 0.21, 0)), o.view ? first.g.rotation.y : first.g.rotation.y + PI + o.yaw, o.view ? 0.41 + 0.42 * lift : clamp(0.75 + o.pitch - 0.33, 0.51, 1.17), (o.view ? 5.53 : 13.5) * clamp(o.zoom, 0.86, 1.23));
+                return ["前后驾驶，左右转向，碰到家人会弹开", "碰了 " + hits + " 次 · " + Math.max(0, 45 - Math.floor(o.t)) + " 秒", o.t >= 45];
             }
             o.look(first.g, 7.15, 0.37);
             const mode = raceMode();
-            return [
-                "左右换道，向前加速，向后减速",
-                mode.name + " · 第 " + Math.min(mode.laps, 1 + Math.floor(first.angle / tau)) + " 圈 / " + mode.laps,
-                first.angle >= mode.laps * tau,
-            ];
+            return ["沿直道、S 弯和发夹弯竞速，左右换道", mode.name + " · 第 " + Math.min(mode.laps, 1 + Math.floor(first.distance / trackLength)) + " 圈 / " + mode.laps + " · 电脑赛车手 " + aiRiders.length + " 名", first.distance >= mode.laps * trackLength];
         },
         setDifficulty(level) {
             if (raceModes[level]) difficulty = level;
@@ -1425,9 +1530,14 @@ function motors(round) {
         getDifficulty() {
             return { id: difficulty, ...raceMode() };
         },
+        setVehicle(kind) {
+            if (!round && raceVehicles[kind]) vehicle = kind;
+        },
+        getVehicle() {
+            return { id: vehicle, name: vehicleNames[vehicle] };
+        },
     };
 }
-
 function stars(g) {
     const pts = [];
     for (let i = 0; i < 1300; i++) {
@@ -1681,7 +1791,7 @@ export function buildAdventure(id) {
     instanceParts(ride.rig);
     return ride;
 }
-export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t, view) {
+export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t, view, boost = false) {
     const look = (rig, d, h) =>
         orbit(
             camera,
@@ -1690,7 +1800,7 @@ export function stepAdventure(ride, team, camera, dt, x, y, yaw, pitch, zoom, t,
             view ? clamp(.37+pitch-.33,.235,.92) : Math.max(h + pitch - 0.33, .21),
             (view ? (ride.kind==="city"?7.35:ride.kind==="kart"?4.4:5.89) : d) * clamp(zoom, 0.86, 1.4),
         );
-    const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, look, skipPose:ride.skipPose });
+    const status = ride.frame({ camera, dt, x, y, yaw, pitch, zoom, t, view, boost, look, skipPose:ride.skipPose });
     if(!ride.skipPose)team.forEach(({ actor }, i) =>
         actor.animate(
             t + i * 0.13,
