@@ -1,8 +1,8 @@
 import {formula,goldenSpyder} from "./zootopia-sports.js?v=1";
-import {overlap} from "./zootopia-streets.js?v=8";
+import {overlap} from "./zootopia-streets.js?v=9";
 import {controls as poseControls,span} from "./zootopia-action.js?v=1";
 import {selection,guide,trailSites,halo,pickSurface} from "./zootopia-access.js?v=2";
-import {carHull} from "./zootopia-traffic.js?v=2";
+import {carHull,atFloat} from "./zootopia-traffic.js?v=2";
 import {east,aisle,home,towerBay,linkZ,crossing,highway,forestRoad,townClear,treeClear} from "./zootopia-roads.js?v=2";
 import {navigate,segmentClear,townGround} from "./zootopia-drive.js?v=1";
 import {createFormation} from "./zootopia-party.js?v=5";
@@ -74,6 +74,22 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
     let traffic="",trafficUntil=0,braking=false;
     // A tiny shared lamp per pair, no point lights or per-frame materials.
     suv.root.name="家庭越野车";
+    function ensureBoostFx(v){
+        if(v.boostFx)return v.boostFx;
+        const g=new T.Group();g.name="无限氮气喷焰";
+        const mat=new T.MeshBasicMaterial({color:0x5fe9ff,transparent:true,opacity:.9});
+        const glow=new T.Mesh(new T.SphereGeometry(.22,10,6),new T.MeshBasicMaterial({color:0xffdf6e,transparent:true,opacity:.85}));
+        for(const x of [-.48,.48]){
+            const flame=new T.Mesh(new T.ConeGeometry(.18,.92,9),mat);
+            flame.rotation.x=-PI/2;flame.position.set(x,.45,-2.16);g.add(flame);
+            const halo=glow.clone();halo.position.set(x,.45,-2.48);halo.scale.set(.72,.72,1.25);g.add(halo);
+        }
+        g.visible=false;v.root.add(g);v.boostFx=g;return g;
+    }
+    function boostFx(){
+        const g=ensureBoostFx(car);g.visible=phase==="drive"&&!bike&&nitro>0;
+        if(g.visible)g.scale.setScalar(.88+.16*sin(t*28));
+    }
     const lamps=suv.brakes=new T.InstancedMesh(new T.BoxGeometry(.32,.18,.035),
         new T.MeshBasicMaterial({color:0xff3226}),2);
     for(let j=0;j<2;j++)lamps.setMatrixAt(j,new T.Matrix4().makeTranslation(j?-.91:.91,1,-2.05));
@@ -230,6 +246,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("pins").append(label);pins.push({p,label});
     }
     let cycle,car=suv,people=[],friends=[],phase="foot",job=null,zone="garage";
+    let nitro=0;
     let t=0,route=[],parked=false,speed=0,target=null,view=0,focus=null,river,score=0,age=0;
     let camp,dino,active=false;
     const rides=new Map(),built=new Set(["garage","camp","dino"]);
@@ -376,6 +393,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         // Family driving is destination-based. Keep manual vehicle controls
         // out of the UI so the automatic route is the only driving flow.
         get("wheelhouse").hidden=true;
+        get("boost").hidden=!drive||bike;
+        write(get("boost"),nitro>0?"氮气喷射中":"氮气加速 ∞");
         get("go").hidden=false;
         get("look").hidden=true;
         get("cycle").hidden=!drive||!!target||abs(speed)>.45;
@@ -452,10 +471,13 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         get("awning").hidden=true;
         get("swap").hidden=!canSwap();
         write(get("swap"),gold?"换方程式赛车":"换黄金兰博基尼");
-        get("dest").hidden=!drive;
+        // Destination routing is selected from the regional map. The old
+        // two-button fixed route strip is intentionally kept empty.
+        get("dest").hidden=true;
         get("look").hidden=!rafting;
         write(get("look"),view?"看前方":"看家人");
         get("pins").hidden=!foot;
+        boostFx();
         for(const button of get("dest").children)button.classList.toggle("on",button.dataset.to===target);
     }
     function poseReset() {footpath.stop();choices.reset();view=0;reset();}
@@ -475,13 +497,40 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(phase==="river")river.g.visible=false;
         land.visible=true;
         const p=spots[key];
-        if(!p)return;
+        if(!p)return false;
         zone=p.id;prepare(zone);
         scatter(p.x,p.z,p.yaw);
         focus=key;
-        if(gates[key])return;
+        if(gates[key])return true;
         const info=taskInfo(key,bag);
         if(info.need)notice(info.need);
+        return true;
+    }
+    // A map jump is a scene transfer, not a hidden vehicle trip. The family
+    // arrives at the district entrance on foot and can start the car later.
+    function enterArea(id) {
+        const pad=pads[id];
+        if(!pad)return false;
+        if(phase==="river")river.g.visible=false;
+        land.visible=true;
+        prepare(id);
+        nitro=0;boostFx();
+        car.root.visible=false;
+        const p=pad.pos(0,11.55);
+        zone=id;
+        scatter(p.x,p.z,p.yaw);
+        focus=id;
+        return true;
+    }
+    function jumpTo(id) {
+        if(!active||phase==="drive"||phase==="bus")return false;
+        if(ride||phase==="river"||job)back();
+        if(trails[id]) {
+            const ok=visit(id);
+            if(ok&&(gates[id]||id==="raft"))beginTask(id);
+            return ok;
+        }
+        return enterArea(id);
     }
     function seats(parent,raft=false) {
         clearSteps(parent);
@@ -581,6 +630,18 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         }
         return false;
     }
+    function hitDynamic(x,z,yaw,dx,dz){
+        const h=carHull(probe,x,z,yaw,false);
+        for(const v of streets?.cars||[]){
+            if(v.knocked||!overlap(h,v,.24))continue;
+            if(streets.knockout?.(v,dx,dz,12.5)){notice("氮气撞飞了车辆！",.7);return true;}
+        }
+        for(const f of parade?.floats||[]){
+            if(f.knocked||!atFloat(h,f,.24))continue;
+            if(parade.knockout?.(f,dx,dz,11.5)){notice("花车被撞飞啦！",.7);return true;}
+        }
+        return false;
+    }
     function driveStep(dt,x,y){
         const p=car.root.position,ox=p.x,oz=p.z,a=car.root.rotation.y;
         priority=Math.max(0,priority-dt);
@@ -614,6 +675,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             halt=false;
         }
         const before=speed;
+        const boosting=nitro>0&&!bike&&!halt;
         let a=car.root.rotation.y,ds=0,dx,dz;
         if(t>trafficUntil)traffic="";
         braking=false;
@@ -640,13 +702,14 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 car.brakes.visible=true;return;
             }
             a+=clamp(turn,-dt*2.65,dt*2.65);
-            const desired=reverse?3:abs(turn)>.62?0:abs(turn)>.14?6:p.x<91?10:20;
-            speed=T.MathUtils.damp(speed,bike?Math.min(6.2,desired):desired,5,dt);
+            const desired=boosting?36:(reverse?3:abs(turn)>.62?0:abs(turn)>.14?6:p.x<91?10:20);
+            speed=T.MathUtils.damp(speed,bike?Math.min(6.2,desired):desired,boosting?11:5,dt);
             ds=abs(turn)>.62?0:Math.min(d,Math.max(.01,speed*dt));
             dx=ds*(q.x-p.x)/d;dz=ds*(q.z-p.z)/d;
             if(reverse)ds=-ds;
         }else{
-            speed=T.MathUtils.damp(speed,y*(bike?(y<0?3:6.2):y<0?7:p.x<91?11:18),y?3.6:6,dt);
+            const manualTarget=boosting?36:y*(bike?(y<0?3:6.2):y<0?7:p.x<91?11:18);
+            speed=T.MathUtils.damp(speed,manualTarget,boosting?11:(y?3.6:6),dt);
             if(abs(speed)<.035&&!y)speed=0;
             a-=x*dt*(1.76-.04*abs(speed))*(speed<-.1?-1:1);
             // Ease into the right-hand lane on a straight approach. Any
@@ -668,8 +731,13 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 const vx=dx/travel,vz=dz/travel;
                 const range=Math.min(target?gap(p,route[0]):Infinity,streets?30:9,1.17+speed*speed/15);
                 for(let d=.35;d<range+.35;d+=d<5?.35:.74){
-                    const obstruction=danger(p.x+d*vx,p.z+d*vz,a,dir,.18);
+                    const sampleX=p.x+d*vx,sampleZ=p.z+d*vz;
+                    if(boosting&&hitDynamic(sampleX,sampleZ,a,vx,vz))continue;
+                    const obstruction=danger(sampleX,sampleZ,a,dir,.18);
                     if(!obstruction)continue;
+                    if(boosting&&/(汽车|公交|花车)/.test(obstruction)){
+                        hitDynamic(sampleX,sampleZ,a,vx,vz);continue;
+                    }
                     const limit=Math.sqrt(13*Math.max(0,d-1.12));
                     if(limit<abs(speed)){
                         traffic=obstruction;trafficUntil=t+.55;
@@ -681,7 +749,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
                 }
             }
             // Also protect the swept tail when turning in place or reversing.
-            const contact=danger(p.x+dx,p.z+dz,a,dir,.125);
+            const contactHit=boosting&&hitDynamic(p.x+dx,p.z+dz,a,dx,dz);
+            const contact=contactHit?"":danger(p.x+dx,p.z+dz,a,dir,.125);
             if(contact){
                 traffic=contact;trafficUntil=t+.55;speed=0;car.brakes.visible=true;
                 return;
@@ -1005,7 +1074,10 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         if(cmd==="backtown"){exit?.();return;}
         if(b.dataset.stop!=null){if(!bus)callBus(+b.dataset.stop);else notice("到站下车后再换乘吧。");return;}
         if(stop&&cmd!=="look"&&cmd!=="go"&&cmd!=="close"){notice("请先下车或返回出发地。");return;}
-        if(cmd==="swap"&&canSwap()){
+        if(cmd==="boost"&&phase==="drive"&&!bike){
+            nitro=Math.max(nitro,1.45);boostFx();notice("氮气启动！无限使用",.8);
+        }
+        else if(cmd==="swap"&&canSwap()){
             gold=!gold;
             try{localStorage.setItem(soloKey,gold?"gold":"formula");}catch{}
             pickVehicle();
@@ -1037,7 +1109,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         hud();
     }
     get("ui").addEventListener("click",controls);
-    function enter(id,guests) {
+    function enter(id,guests,direct=false) {
         pedestrians.length=0;
         for(const r of world.residents||[])if(!guests.includes(r)){
             r.actor.root.visible=true;
@@ -1055,6 +1127,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         active=true;get("ui").hidden=false;land.visible=true;
         if(river)river.g.visible=false;
         phase="foot";zone=locate(root.position);
+        if(direct&&pads[id])return enterArea(id);
         if(trails[id]){
             visit(id);
             if(gates[id]||id==="raft")beginTask(id);
@@ -1084,8 +1157,8 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
             body.scale.copy(r.scale);body.visible=r.visible;
             actor.animate(0,.25,0,false,0,null,0,"walk");
         }
-        people=[];friends=[];job=null;active=false;ride=null;
-        get("ui").hidden=true;
+        people=[];friends=[];job=null;active=false;ride=null;nitro=0;
+        get("boost").hidden=true;get("ui").hidden=true;
     }
     function cameraAt(yaw,pitch,zoom) {
         const ride=phase==="drive"||phase==="river",rafting=phase==="river";
@@ -1199,6 +1272,7 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         for(const r of people)r.motion?.reset();
         facing=heading+yaw;
         t+=dt;
+        nitro=Math.max(0,nitro-dt);
         if(stop){transit(dt,yaw,pitch,zoom,weather===2);return;}
         if(ride){
             let state;
@@ -1344,10 +1418,10 @@ export function createTrip({scene,camera,world,parade,notice,stamp,reset,exit,to
         }
         return carHull(hull,p.x,p.z,car.root.rotation.y,false);
     }
-    return {scene,enter,leave,tick,action,tap,routeTo,outside,aroundCar,parkedHull,
+    return {scene,enter,leave,tick,action,tap,routeTo,jumpTo,teleportTo:enterArea,outside,aroundCar,parkedHull,
         get rideScene(){return ride?.scene;},
         get position(){return ride?spots[focus]:phase==="river"?pads.dino:bus?bus.g.position:stop?root.position:phase==="drive"?car.root.position:root.position;},
         get parkedAt(){return parked?car.root.position:null;},get car(){return car.root;},get phase(){return phase;},
         get onRiver(){return phase==="river";},
-        get auto(){return stop||target;},drivable,pass};
+        get auto(){return stop||target;},areaOf(id){return trails[id]?.[0]||null;},drivable,pass};
 }

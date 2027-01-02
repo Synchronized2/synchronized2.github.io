@@ -78,6 +78,8 @@ const overviewDestinations = {
     frost: { name: "冰雪山谷", x: 299.41, z: 75.53, cx: 299.41, cz: 75.53, ride: true },
     future: { name: "星际未来城", x: 410.54, z: -72.06, cx: 410.54, cz: -72.06, ride: true },
 };
+const remoteDistricts=new Set(Object.keys(overviewDestinations));
+const mapNames={home:"树屋",tower:"天际塔",...Object.fromEntries(Object.entries(overviewDestinations).map(([id,p])=>[id,p.name]))};
 
 async function begin() {
     const startupRequiredIds = ["stage","start","hint","map","book","map-panel","return","town","valley","island","shops","fields","cycle","night-castle","parade","visit-tools","plan"];
@@ -733,14 +735,37 @@ async function begin() {
             row.append(button);
         }
     }
+    function selectMapDestination(id) {
+        const area=remoteDistricts.has(id)?id:null;
+        if(mode==="trip") {
+            openPanel(null);
+            if(trip.phase==="drive") {
+                if(area)trip.routeTo(area);
+                else if(id==="home"||id==="tower")trip.routeTo(id);
+                return;
+            }
+            if(area)trip.teleportTo(area);
+            else {
+                returnFromTrip();
+                navigateToPlace(id==="home"?"treehouse":id);
+            }
+            return;
+        }
+        if(area)enterTrip(area,true);
+        else navigateToPlace(id==="home"?"treehouse":id);
+    }
+    function updateMapDestinationLabels() {
+        const driving=mode==="trip"&&trip?.phase==="drive";
+        for(const button of mapPanel.querySelectorAll("[data-drive]")) {
+            const id=button.dataset.drive;
+            const name=mapNames[id]||id;
+            button.textContent=driving
+                ? (id==="home"?"自动驾驶回树屋":"自动驾驶到"+name)
+                : (id==="home"?"回到树屋":"进入"+name);
+        }
+    }
     for (const button of mapPanel.querySelectorAll("[data-drive]")) {
-        button.onclick = () => {
-            const id = button.dataset.drive;
-            if (mode === "trip") {
-                openPanel(null);
-                trip.routeTo(id);
-            } else enterTrip(id);
-        };
+        button.onclick = () => selectMapDestination(button.dataset.drive);
     }
     let trip, loadingTrip=false, preparing, wildlife;
     let visit=null;
@@ -800,7 +825,7 @@ async function begin() {
         resize();updateCamera(1,true);updateInterface();boardingTransition();canvas.focus({preventScroll:true});
     }
     get("visit-exit").onclick=leaveVisit;
-    const warmTravel=()=>import("./zootopia-trip.js?v=27");
+    const warmTravel=()=>import("./zootopia-trip.js?v=28");
     function prepareRoads(){
         return preparing??=Promise.all([warmTravel(),prepareParade()]).then(([{createTrip}])=>{
             trip=createTrip({scene,camera,world,parade,notice,stamp,reset:tripView,exit:returnFromTrip,townWalk:canWalk,height:walkHeight});
@@ -847,7 +872,7 @@ async function begin() {
         if(stop){notice("已到"+stop.name+"站，全家都下车啦。");return;}
         notice(here?"已回到步行模式，点「家庭汽车」继续开车。":"回到小镇啦！");
     }
-    async function enterTrip(id) {
+    async function enterTrip(id,direct=false) {
         if(loadingTrip)return;
         if(mode==="intro")start();
         if(mode!=="walk"||room||jump.progress<1||treehouse?.active){
@@ -867,9 +892,9 @@ async function begin() {
             endMoment();boardingTransition();
             mode="trip";park.classList.add("on-trip");
             get("map").textContent="地图";
-            get("travel").textContent="开回树屋";
             get("status").hidden=true;
-            if(!trip.enter(id,followedResidents())){returnFromTrip();return;}
+            if(!trip.enter(id,followedResidents(),direct)){returnFromTrip();return;}
+            get("travel").textContent=trip.phase==="drive"?"开回树屋":"家庭汽车";
             watchingStreet=waiting=false;
             parade.root.visible=true;
             updateInterface();resize();
@@ -879,7 +904,15 @@ async function begin() {
             notice("旅行地图加载遇到问题，请再点一次自驾。",4);
         } finally {loadingTrip=false;}
     }
-    for(const b of mapPanel.querySelectorAll("[data-trip]"))b.onclick=()=>{returnToTown();enterTrip(b.dataset.trip);};
+    for(const b of mapPanel.querySelectorAll("[data-trip]"))b.onclick=()=>{
+        const id=b.dataset.trip;
+        const area=remoteDistricts.has(id)?id:null;
+        if(mode==="trip") {
+            openPanel(null);
+            if(trip.phase==="drive")trip.routeTo(area||trip.areaOf?.(id)||id);
+            else trip.jumpTo(area||id);
+        } else enterTrip(id);
+    };
     get("travel").onclick=()=>mode==="trip"?trip.routeTo("home"):enterTrip("garage");
     get("map").addEventListener("click", () => togglePanel(mapPanel, get("map")));
     get("book").addEventListener("click", () => togglePanel(guide, get("book")));
@@ -887,7 +920,7 @@ async function begin() {
 
     const arrivalYaw = { jungle: Math.PI, fishing: -1.18, dive: -1.16, treehouse: -.53, carousel: 1.41, airfield: 1.88, dock: -.93, tower: Math.PI };
     function prepareParade(){
-        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=9"),import("./zootopia-streets.js?v=8")]).then(([{festival},{streets}])=>{
+        return paradeLoad??=Promise.all([import("./zootopia-festival.js?v=10"),import("./zootopia-streets.js?v=9")]).then(([{festival},{streets}])=>{
             parade=festival(world.outside);
             parade.streets=streets(scene,parade);
             parade.route(trip?.parkedAt);
@@ -1009,7 +1042,7 @@ async function begin() {
         updateCompanionButton();
         canvas.focus({ preventScroll: true });
         orientCamera();
-        notice("点家庭汽车，可以带家人开车去露营和恐龙岛。", 4);
+        notice("打开地图选择景区，步行时直接进入，开车时自动驾驶到达。", 4);
         if(!navigator.connection?.saveData){
             const warm=()=>Promise.all([warmTravel(),prepareParade()]).catch(()=>{});
             if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:4000});
@@ -1869,6 +1902,7 @@ async function begin() {
         return nearbyResident ? "resident" : null;
     }
     function updateInterface() {
+        updateMapDestinationLabels();
         updateMoments();
         get("travel").hidden=mode!=="trip" && (mode!=="walk"||!!room||!guide.hidden||!mapPanel.hidden);
         if(mode==="trip") {

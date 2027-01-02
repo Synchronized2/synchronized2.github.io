@@ -96,7 +96,7 @@ for(let mask=0;mask<8;mask++){
     assert.ok(trip.car.position.equals(stopped));
     go();tick();
     assert.ok(trip.car.position.equals(stopped));
-    assert.ok(!element("trip-dest").hidden);
+    assert.equal(element("trip-dest").hidden,true);
     route("camp");
     assert.ok(element("trip-dest").hidden);
     if(!mask){
@@ -107,7 +107,7 @@ for(let mask=0;mask<8;mask++){
         if(id==="feed"){
             go();
             route("dino");
-            assert.ok(element("trip-dest").hidden);
+            assert.equal(element("trip-dest").hidden,true);
         }
         visit(id);tick();
         const info=taskInfo(id,loadPack());
@@ -182,6 +182,21 @@ for(let mask=0;mask<8;mask++){
         for(const r of team)assert.equal(r.actor.root.parent,outside,id);
     }
     console.log("20 region shortcuts with four travelers passed.");
+}
+// A scenic-area map jump keeps the family on foot and leaves the vehicle parked.
+{
+    team=[boy,...family];
+    assert.ok(trip.enter("camp",family,true));
+    assert.equal(trip.phase,"foot");
+    assert.ok(Math.abs(trip.position.x-map.pads.camp.x)<24);
+    assert.equal(trip.car.visible,false);
+    trip.leave();
+    assert.ok(trip.enter("dino",family,true));
+    assert.equal(trip.phase,"foot");
+    assert.ok(Math.abs(trip.position.x-map.pads.dino.x)<24);
+    assert.equal(trip.car.visible,false);
+    trip.leave();
+    console.log("Direct on-foot camp and dinosaur transfers passed.");
 }
 // Start off the paved lanes and from a walled pocket, not just from a
 // preselected garage. Never accept cancelling a route as an arrival.

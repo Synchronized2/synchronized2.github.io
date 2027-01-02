@@ -214,7 +214,7 @@ export function streets(scene,parade,rng=Math.random){
     }
     function blocked(x,z,r=.43){
         const p={x,z};
-        for(const a of cars)if(near(a,p,5)&&atPerson(a,p,r))return true;
+        for(const a of cars)if(!a.knocked&&near(a,p,5)&&atPerson(a,p,r))return true;
         for(const w of walkers)if(within(w,p,r+w.r))return true;
         for(const s of posts)if(within(s,p,r+s.r))return true;
         return false;
@@ -232,7 +232,7 @@ export function streets(scene,parade,rng=Math.random){
             const gap=(h.x-x)*s+(h.z-z)*c;
             const stop=lane===2?6.45:9.4;
             if(gap<stop||gap>stop+1.35||abs((h.x-x)*c-(h.z-z)*s)>4||dir*(h.s*s+h.c*c)>-.45)continue;
-            for(const v of nearCars)if(v.i===lane&&near(v,{x,z},7)&&
+            for(const v of nearCars)if(!v.knocked&&v.i===lane&&near(v,{x,z},7)&&
                 ((v.x-x)*s+(v.z-z)*c)>(v.s*s+v.c*c>0?-4.78:-.36))return "车辆转弯";
         }
         if(dir)for(const q of nearLights){
@@ -286,7 +286,7 @@ export function streets(scene,parade,rng=Math.random){
             }
         }
         for(const a of cars){
-            if(a===v||!near(a,p,10))continue;
+            if(a===v||a.knocked||!near(a,p,10))continue;
             // Let the leading car pull away from a close follower, even
             // when its rear swings slightly as it leaves a curved queue.
             const ahead=a.lane===v.lane?(a.d-v.d+v.lane.total)%v.lane.total:0;
@@ -327,6 +327,7 @@ export function streets(scene,parade,rng=Math.random){
         const stopped=cars.filter(v=>within(h,v,10)&&v.v<.2&&v.wait<=.4);
         stopped.sort((a,b)=>hypot(a.x-h.x,a.z-h.z)-hypot(b.x-h.x,b.z-h.z));
         for(const v of stopped){
+            if(v.knocked)continue;
             const {lane}=v;
             const q={length:v.length,width:v.width};
             for(let i=0;i<64;i++){
@@ -377,6 +378,28 @@ export function streets(scene,parade,rng=Math.random){
             lane.sample(v,v.d);
         }
     }
+    // Nitro impacts temporarily lift an ambient vehicle above the road,
+    // spin it, then return it to a distant point on its own lane. Buildings
+    // never enter this path and remain protected by the road collider.
+    function knockout(v,dx,dz,power=11.5){
+        if(!v||v.knocked)return false;
+        const n=Math.hypot(dx,dz)||1;
+        v.knocked={t:0,vx:dx/n*power,vz:dz/n*power,vy:5.4,lift:0};
+        v.v=0;v.wait=1.15;v.last=null;
+        return true;
+    }
+    function animateKnockout(v,dt){
+        const k=v.knocked;
+        if(!k)return false;
+        k.t+=dt;k.vy-=15.2*dt;k.lift=Math.max(0,k.lift+k.vy*dt);
+        v.x+=k.vx*dt;v.z+=k.vz*dt;
+        v.g.rotation.x+=dt*8.4;v.g.rotation.z+=dt*6.1;
+        if(k.t>=1.08){
+            const d=(v.d+v.lane.total*.37)%v.lane.total;
+            v.lane.sample(v,d);v.knocked=null;v.lift=0;v.g.rotation.x=0;v.g.rotation.z=0;
+        }
+        return true;
+    }
     function tick(dt,people,h){
         clock+=dt;pivotTime=max(0,pivotTime-dt);
         cross(dt,h,people);
@@ -395,7 +418,9 @@ export function streets(scene,parade,rng=Math.random){
             const delta=Math.atan2(sin(yaw-w.facing),cos(yaw-w.facing));
             w.facing+=clamp(delta,-dt*6,dt*6);
         }
-        for(const a of cars)progress(a,dt,people,h);
+        for(const a of cars){
+            if(!animateKnockout(a,dt))progress(a,dt,people,h);
+        }
     }
     const beams=new window.THREE.InstancedMesh(new window.THREE.BoxGeometry(.34,.15,.055),new window.THREE.MeshBasicMaterial({color:0xffefac}),cars.length*2);
     beams.frustumCulled=false;beams.visible=false;root.add(beams);
@@ -406,7 +431,8 @@ export function streets(scene,parade,rng=Math.random){
         for(const a of cars){
             a.g.visible=within(a,p,83);
             if(!a.g.visible)continue;
-            a.g.position.set(a.x,ground(a.x,a.z,a.i),a.z);
+            a.g.position.set(a.x,ground(a.x,a.z,a.i)+(a.knocked?.lift||0),a.z);
+            if(!a.knocked){a.g.rotation.x=0;a.g.rotation.z=0;}
             a.g.rotation.y=Math.atan2(a.s,a.c);
             if(night)for(const side of [-1,1]){
                 const d=a.length-.05,w=side*a.width*.63;
@@ -437,5 +463,5 @@ export function streets(scene,parade,rng=Math.random){
         for(const a of crossingLights)aspect(a,zebra.active?0:2);
     }
     root.visible=false;
-    return {root,cars,walkers,lights,posts,stopsAt,blocked,focus,hazard,tick,paint,pivot,releaseQueue};
+    return {root,cars,walkers,lights,posts,stopsAt,blocked,focus,hazard,tick,paint,pivot,releaseQueue,knockout};
 }

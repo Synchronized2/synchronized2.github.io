@@ -183,7 +183,22 @@ export function festival(outside){
     let west=left,east=right,lap=0,phase=0,hold=0,riding=null,leaving=false;
     let team=[],stop=null,brake=0;
     function place(){
-        floats.forEach((f,i)=>onRoad(f,(phase+i*lap/floats.length)%lap,west,east));
+        floats.forEach((f,i)=>{if(!f.knocked)onRoad(f,(phase+i*lap/floats.length)%lap,west,east);});
+    }
+    function knockout(f,dx,dz,power=10.5){
+        if(!f||f.knocked)return false;
+        const n=Math.hypot(dx,dz)||1;
+        f.knocked={t:0,vx:dx/n*power,vz:dz/n*power,vy:5.1,lift:0};
+        return true;
+    }
+    function animateKnockout(f,dt){
+        const k=f.knocked;
+        if(!k)return false;
+        k.t+=dt;k.vy-=15.2*dt;k.lift=Math.max(0,k.lift+k.vy*dt);
+        f.position.x+=k.vx*dt;f.position.z+=k.vz*dt;
+        f.position.y=.104+k.lift;f.rotation.x+=dt*7.5;f.rotation.z+=dt*5.4;
+        if(k.t>=1.08){f.knocked=null;f.position.y=.104;f.rotation.x=0;f.rotation.z=0;place();}
+        return true;
     }
     // A car left in the avenue keeps its parking place. Turn back before it.
     function route(car){
@@ -199,7 +214,7 @@ export function festival(outside){
     route(null);
     function blocked(x,z,pad=.4){
         return root.visible && (Math.hypot(x-zebra.x,z-zebra.p.z)<pad+.39 ||
-            Math.abs(z-linkZ)<6 && floats.some(f=>touches(f,x,z,pad)));
+            Math.abs(z-linkZ)<6 && floats.some(f=>!f.knocked&&touches(f,x,z,pad)));
     }
     function curb(p){
         return p.x>=west+1 && p.x<=east-1 && Math.abs(p.x)<=21 &&
@@ -268,7 +283,7 @@ export function festival(outside){
         const side=h.x<0?-1:1,edge=side<0?west:east;
         const entry=side*(h.x-edge);
         if(entry<7.82||entry>9.08+pad||Math.abs(h.z-linkZ)>4.8)return false;
-        return floats.some(f=>side*(f.position.x-edge)>-7.6 &&
+        return floats.some(f=>!f.knocked&&side*(f.position.x-edge)>-7.6 &&
             (side*(f.position.z-linkZ)>=0 || Math.abs(sin(f.rotation.y))>.01));
     }
     function hazard(h,dir=0,pad=.12){
@@ -277,7 +292,7 @@ export function festival(outside){
         const dx=zebra.x-h.x;
         if(!h.familyCar && zebra.active && Math.abs(h.z-linkZ)<6.1 && (dir===0||dir*h.s*dx>0) &&
             Math.abs(dx)<h.length+2.52+pad)return "礼让行人";
-        if(floats.some(f=>atFloat(h,f,pad)))return "礼让花车";
+        if(floats.some(f=>!f.knocked&&atFloat(h,f,pad)))return "礼让花车";
         if(dir*h.s*h.x<0 && mergeConflict(h,pad))return "花车转弯";
         return "";
     }
@@ -286,7 +301,8 @@ export function festival(outside){
         const side=h.x<0?-1:1,edge=side<0?west:east;
         const entry=side*(h.x-edge);
         for(const f of floats){
-            if(atFloat(h,f,h.familyCar ? .13 : .22))return true;
+            if(!f.knocked&&atFloat(h,f,h.familyCar ? .13 : .22))return true;
+            if(f.knocked)continue;
             const along=side*(f.position.x-edge);
             if(entry<7.82&&entry>-5.7 && Math.abs(h.z-linkZ)<4.95 &&
                 side*(f.position.z-linkZ)>0 && along>-1.96 && along<-.82 &&
@@ -309,10 +325,11 @@ export function festival(outside){
             const turn=Math.abs(sin((riding||floats[0]).rotation.y));
             const step=stop?Math.min(brake,h*Math.sqrt(9*brake)):h*(passing?1.04:speed)/(1+.84*turn);
             phase=(phase+step)%lap;
+            for(const f of floats)animateKnockout(f,h);
             place();
-            if(yieldToCar(car) || floats.some(f=>
+            if(yieldToCar(car) || floats.some(f=>!f.knocked&&(
                 zebra.active && Math.abs(f.position.x-zebra.x)<5.18 ||
-                walkers.some(p=>touches(f,p.x,p.z,.51)))){
+                walkers.some(p=>touches(f,p.x,p.z,.51))))){
                 phase=old;place();
                 if(dt>h)zebra.tick(dt-h,floats,walkers,car?.familyCar?null:car);
                 return;
@@ -339,7 +356,7 @@ export function festival(outside){
             eye.x+=cos(angle)*over*.52;
         }
     }
-    return {root,floats,zebra,hazard,route,blocked,curb,nearby,watch,board,tick,camera,
+    return {root,floats,zebra,hazard,route,blocked,curb,nearby,watch,board,tick,camera,knockout,
         get riding(){return riding;},get leaving(){return leaving;},
         requestExit(){if(riding){leaving=true;hold=0;}},
         pose(i,t){return {outing:true,wave:sin(t*2+i*1.8)>.03,look:.35*sin(t*1.2+i*1.35)};}
